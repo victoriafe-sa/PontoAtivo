@@ -23,4 +23,4 @@ e nas demonstrações; [`experimentos/agentes/`](../../experimentos/agentes/) gu
 
 O [agente de imagem e fluxo multimodal](../entregas/semana-06/multimodalidade-imagem-texto/README.md)
 leem cartazes e reutilizam a Análise e a Validação sobre a transcrição visual.
-A execução inicial é pelo terminal, separada da busca documental e do mapa.
+Rodam pelo terminal e pela aba Dúvidas do site, onde a pessoa anexa o cartaz à pergunta; esse fluxo não usa a busca documental nem o mapa.

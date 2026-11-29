@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 from ..configuracao import Settings
@@ -22,11 +23,15 @@ AVISO = (
 
 
 def responder_imagem(pergunta: str, conteudo: bytes, *,
-                     agente: AgenteImagem, cliente_texto: LLMClient) -> dict:
+                     agente: AgenteImagem, cliente_texto: LLMClient,
+                     ao_extrair: Callable[[dict], None] | None = None) -> dict:
+    """``ao_extrair`` recebe a extração antes da Análise; a interface mostra a leitura enquanto espera."""
     verificar_pergunta(pergunta)
     if len(pergunta) > 1000:
         raise ValueError("Use uma pergunta de até 1.000 caracteres.")
     extracao = agente.extrair(conteudo)
+    if ao_extrair is not None:
+        ao_extrair(extracao)
     resultado = {"modalidades": ["texto", "imagem"], "pergunta": pergunta,
                  "extracao": extracao, "avisos": [AVISO, *extracao["alertas"]]}
     if extracao["legibilidade"] == "ilegivel":
