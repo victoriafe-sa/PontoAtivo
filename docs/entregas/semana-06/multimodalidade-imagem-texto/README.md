@@ -14,8 +14,8 @@ não uma fonte oficial verificada.
 - Campos ausentes são listas vazias; campos preenchidos são listas de passagens
   literais da transcrição. A transcrição preserva as relações entre atividades.
 - Não usa a base vetorial nem associa automaticamente o cartaz a um local do mapa.
-- Nesta etapa, execução por terminal e função Python. Upload na interface fica
-  com a tarefa de integração; não está implementado nesta entrega técnica.
+- Execução pelo terminal, por função Python ou pela aba **Dúvidas** do site
+  (veja [Na interface](#na-interface)).
 
 `AgenteImagem(cliente).extrair(bytes)` retorna a extração estruturada com hash
 SHA-256 da imagem original e modelo utilizado. A imagem é decodificada,
@@ -52,6 +52,34 @@ que a imagem e a resposta não contenham dados pessoais reais.
 O envio segue a [API de visão do Ollama](https://github.com/ollama/ollama/blob/main/docs/capabilities/vision.mdx):
 imagem em base64 no campo `images` da mensagem. O fluxo de texto sem imagens
 mantém o payload anterior.
+
+## Na interface
+
+Na aba **Dúvidas**, o botão de imagem ao lado da pergunta anexa um cartaz (também
+dá para arrastar o arquivo ou colar com Ctrl+V). O navegador confere tipo e tamanho
+e mostra a prévia com nome, formato, tamanho e dimensões. Com a imagem anexada, a
+pergunta vai para o fluxo do cartaz, e não para a busca nos documentos.
+
+`POST /api/perguntar-imagem` recebe `{"pergunta": "...", "imagem": "<base64>"}`.
+Antes de chamar o modelo, o servidor confere origem, tamanho do corpo, pergunta
+(até 1.000 caracteres e sem termos impróprios) e imagem (`preparar_imagem`). Se
+algo estiver errado, responde em JSON com status 400, 403 ou 413 e o campo `erro`.
+Depois responde em NDJSON, uma linha por etapa, para a tela mostrar o progresso real:
+
+| Etapa | Conteúdo | Na tela |
+|---|---|---|
+| `lendo` | — | Imagem enviada; começa a leitura do cartaz |
+| `extracao` | `extracao`: legibilidade, texto, campos e alertas | Mostra "O que li no cartaz" |
+| `analisando` | — (não vem quando o cartaz é ilegível) | Análise e Validação em andamento |
+| `resposta` | `modo`, `resposta`, `itens`, `avisos`, `extracao` | Conclusões com o estado e as passagens do cartaz, mais os avisos |
+| `erro` | `erro` | Mensagem de erro; `ExtracaoInvalida`, `LLMUnavailable` e falhas inesperadas |
+
+Os itens chegam com `duvida`, `estado`, `conclusao` e `evidencias` (passagens
+literais). O hash e o nome do modelo não saem do servidor. O botão **Limpar**
+interrompe a espera, apaga a pergunta, a imagem, a leitura e a resposta; **Remover
+imagem** tira só o anexo e volta à pesquisa nos documentos. O modelo de visão vem
+de `PONTOATIVO_OLLAMA_MODEL_IMAGEM`; vazio, usa o de `PONTOATIVO_OLLAMA_MODEL`.
+Testes: [`tests/pontoativo_rag/test_web_cartaz.py`](../../../../tests/pontoativo_rag/test_web_cartaz.py).
 
 ## Limitações e mitigação
 
