@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=cob-3" />
+  <link rel="stylesheet" href="styles.css?v=cartaz-1" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -47,8 +47,8 @@
         <a href="#inicio" data-nav-tela="inicio">Início</a>
         <a href="#mapa" data-nav-tela="mapa">Mapa</a>
         <a href="#encontros" data-nav-tela="encontros">Encontros</a>
+        <a href="#amigos" data-nav-tela="amigos">Amigos</a>
         <a href="#duvidas" data-nav-tela="duvidas">Dúvidas</a>
-        <a href="#como-funciona">Como funciona</a>
         <a href="#participe" class="btn btn-small btn-light">Ajude a verificar</a>
       </nav>
       <button type="button" class="account-login" id="header-login" hidden aria-label="Entrar ou criar conta">
@@ -72,6 +72,7 @@
           <hr />
           <button type="button" id="meeting-prefs">Minhas preferências</button>
           <button type="button" id="account-agenda">Minha agenda</button>
+          <button type="button" id="account-friends">Amigos <span class="account-badge" id="account-friends-badge" hidden></span></button>
           <hr />
           <button type="button" id="meeting-logout">Sair da conta</button>
         </div>
@@ -184,6 +185,7 @@
             <li>Os outros só veem seu apelido, nunca seu usuário ou senha.</li>
             <li>Marcar um encontro não reserva o espaço: confira as condições do local antes de ir.</li>
             <li>Os horários são de Brasília.</li>
+            <li>Quem marca pode deixar o encontro misto, só para mulheres ou só para homens. Para os exclusivos, informe o gênero em Minhas preferências: ele não aparece para ninguém.</li>
           </ul>
           <a href="#encontros" class="btn btn-primary cf-meet-cta">Ver os encontros</a>
         </div>
@@ -279,20 +281,30 @@
         </div>
 
         <p class="results-count" id="results-count" aria-live="polite"></p>
-        <ul class="place-list" id="place-list" aria-label="Lista de espaços (equivalente acessível ao mapa)"></ul>
+        <div class="near-prompt" id="near-prompt">
+          <div>
+            <strong>Locais perto de você</strong>
+            <p>Autorize a localização para ver aqui os locais mais próximos. Ela fica só no seu navegador.</p>
+            <p class="near-status" id="near-status" role="status" aria-live="polite"></p>
+          </div>
+          <button type="button" class="btn btn-primary" id="near-use">Usar minha localização</button>
+        </div>
+        <h3 class="near-title" id="near-title" hidden>Mais perto de você</h3>
+        <ul class="place-list" id="place-list" aria-label="Locais mais perto de você" hidden></ul>
         <button type="button" class="btn btn-outline btn-block" id="btn-more" hidden>Mostrar mais</button>
 
-        <div class="legend" aria-label="Legenda de evidência e acessibilidade">
-          <span><i class="dot ok"></i> Verificado em campo</span>
-          <span><i class="dot info"></i> Informado pela fonte / declarado</span>
-          <span><i class="dot unk"></i> Desconhecido / pendente</span>
-          <span><span class="badge-ev ev-oficial">oficial</span> Fonte governamental</span>
-          <span><span class="badge-ev ev-organizacao">organização</span> Site oficial</span>
-          <span><span class="badge-ev ev-colaborativo">colaborativo</span> Comunidade/OSM</span>
-        </div>
-        <div class="demo-note demo-note-end" role="note">
-          <strong>Sobre os dados:</strong> quadras, PECs, campos, pistas e parquinhos vêm do cadastro oficial do GDF (IDE-DF), feito entre 2015 e 2017. Equipamentos podem ter sido reformados, removidos ou criados depois disso. <strong>Nenhum local tem ainda acessibilidade física verificada em campo</strong>: essa é a próxima etapa da pesquisa.
-        </div>
+        <details class="list-notes">
+          <summary>Legenda e sobre os dados</summary>
+          <div class="legend" aria-label="Legenda de evidência e acessibilidade">
+            <span><i class="dot ok"></i> Verificado em campo</span>
+            <span><i class="dot info"></i> Informado pela fonte / declarado</span>
+            <span><i class="dot unk"></i> Desconhecido / pendente</span>
+            <span><span class="badge-ev ev-oficial">oficial</span> Fonte governamental</span>
+            <span><span class="badge-ev ev-organizacao">organização</span> Site oficial</span>
+            <span><span class="badge-ev ev-colaborativo">colaborativo</span> Comunidade/OSM</span>
+          </div>
+          <p class="list-note"><strong>Sobre os dados:</strong> quadras, PECs, campos, pistas e parquinhos vêm do cadastro oficial do GDF (IDE-DF), feito entre 2015 e 2017. Equipamentos podem ter sido reformados, removidos ou criados depois disso. <strong>Nenhum local tem ainda acessibilidade física verificada em campo</strong>: essa é a próxima etapa da pesquisa.</p>
+        </details>
       </div>
     </section>
 
@@ -327,6 +339,7 @@
           <label>Nível<select name="nivel"><option value="">Todos</option><option value="iniciante">Iniciante</option><option value="intermediario">Intermediário</option><option value="avancado">Avançado</option><option value="todos">Todos os níveis</option></select></label>
           <label>Faixa etária<select name="idade"><option value="">Todas</option><option value="todos">Todos os adultos</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-59</option><option>60+</option></select></label>
           <label>Formato<select name="formato"><option value="">Todos</option><option value="dupla">Dupla</option><option value="trio">Trio</option><option value="grupo">Grupo</option></select></label>
+          <label>Público<select name="publico"><option value="">Todos</option><option value="misto">Misto</option><option value="mulheres">Só mulheres</option><option value="homens">Só homens</option></select></label>
             </div>
           </details>
           <button type="reset" class="mf-clear">Limpar filtros</button>
@@ -352,6 +365,7 @@
           <label>Formato<select name="formato"><option value="dupla">Dupla</option><option value="trio">Trio</option><option value="grupo">Grupo</option></select></label>
           <label id="meeting-capacity-label" hidden>Total de pessoas, incluindo você<input type="number" name="capacidade" value="4" min="4" max="20" /></label>
         </div>
+        <label>Quem pode participar<select name="publico"><option value="misto">Misto (todas as pessoas)</option><option value="mulheres">Só mulheres</option><option value="homens">Só homens</option></select></label>
         <p id="meeting-form-status" class="meetings-status" role="status"></p>
         <button type="submit" class="btn btn-primary">Publicar encontro</button>
       </form>
@@ -371,6 +385,8 @@
             <p class="pref-help">Servem só para abrir os encontros e o mapa já filtrados. Você pode mudar ou apagar depois.</p>
             <div class="pref-sports" data-pref-sports role="group" aria-label="Esportes favoritos (até 5)"></div>
             <label>Região preferida<select name="regiao" data-pref-region><option value="">Nenhuma</option></select></label>
+            <label>Gênero (opcional)<select name="genero" data-pref-gender><option value="">Não informar</option><option value="mulher">Mulher</option><option value="homem">Homem</option><option value="outro">Outro</option></select></label>
+            <p class="pref-help">Não aparece para ninguém. Só serve para ver e entrar em encontros só para mulheres ou só para homens.</p>
           </fieldset>
         </div>
         <p id="meeting-auth-status" class="meetings-status" role="status"></p>
@@ -388,6 +404,8 @@
           <p class="pref-help">Os encontros e o mapa abrem com esses filtros. Nada some: você pode limpar os filtros a qualquer momento.</p>
           <div class="pref-sports" data-pref-sports role="group" aria-label="Esportes favoritos (até 5)"></div>
           <label>Região preferida<select name="regiao" data-pref-region><option value="">Nenhuma</option></select></label>
+          <label>Gênero (opcional)<select name="genero" data-pref-gender><option value="">Não informar</option><option value="mulher">Mulher</option><option value="homem">Homem</option><option value="outro">Outro</option></select></label>
+          <p class="pref-help">Não aparece para ninguém. Só serve para ver e entrar em encontros só para mulheres ou só para homens.</p>
         </fieldset>
         <p id="pref-status" class="meetings-status" role="status"></p>
         <button type="submit" class="btn btn-primary">Salvar</button>
@@ -400,44 +418,141 @@
       <div class="container">
         <p class="eyebrow">Fontes e cobertura</p>
         <h2 id="fontes-title">De onde vêm os dados do mapa</h2>
-        <p class="section-sub">Pesquisa feita em 05/11/2026 em bases oficiais do GDF e de outras fontes públicas, com curadoria multifonte em 10/11/2026. Cada local do mapa leva o link da sua fonte.</p>
+        <p class="section-sub">Pesquisa feita em 05/11/2026 em bases oficiais do GDF e de outras fontes públicas, com curadoria multifonte em 10/11/2026; os parquinhos entraram em 19/11/2026. Cada local do mapa leva o link da sua fonte.</p>
         <div class="stats" id="stats"></div>
-        <div class="sources">
-          <article class="source">
-            <h3>IDE-DF – Infraestrutura de Dados Espaciais do DF</h3>
-            <p>Camada <em>Mobiliário Esporte e Lazer</em> (SEDUH): PECs, quadras poliesportivas e de areia, campos, pistas de skate, aparelhos de ginástica e 798 parquinhos (parques infantis), com endereço, estado de conservação e iluminação. Camada <em>Parques Urbanos</em>: 37 parques no mapa. Camada <em>Espaços comunitários</em>: 981 campos, 184 quadras e 183 praças que não constavam do mobiliário, quase todos sem endereço (a região vem do limite oficial da RA).</p>
-            <a href="https://www.geoservicos.ide.df.gov.br/arcgis/rest/services/Publico/EQUIPAMENTOS_URBANOS/MapServer" target="_blank" rel="noopener">Abrir serviço oficial ↗</a>
-          </article>
-          <article class="source">
-            <h3>Secretaria de Esporte e Lazer do DF</h3>
-            <p>Endereços e telefones dos 12 Centros Olímpicos e Paralímpicos (gratuitos, com vagas para pessoas com deficiência) e lista dos espaços esportivos administrados pela SEL.</p>
-            <a href="https://www.esporte.df.gov.br/cops" target="_blank" rel="noopener">esporte.df.gov.br/cops ↗</a>
-          </article>
-          <article class="source">
-            <h3>Brasília Ambiental (Ibram)</h3>
-            <p>Tabela oficial de Unidades de Conservação (ago/2026): parques ecológicos e distritais por região administrativa.</p>
-            <a href="https://www.ibram.df.gov.br/unidades-de-conservacao" target="_blank" rel="noopener">ibram.df.gov.br ↗</a>
-          </article>
-          <article class="source">
-            <h3>Guia dos Espaços Públicos de Lazer do DF (UnB)</h3>
-            <p>Pesquisa de mestrado de Bruno Lofrano Porto (PPG-GEA/UnB, 2022–2023) que mapeia os espaços públicos de lazer do DF. Usada para confirmar os tipos da camada de espaços comunitários e como documento consultado pela pesquisa de dúvidas.</p>
-            <a href="https://storymaps.arcgis.com/stories/1095a2734eec4b61be03431a19a54364" target="_blank" rel="noopener">Abrir o guia ↗</a>
-          </article>
-          <article class="source">
-            <h3>Paradesporto e outras fontes</h3>
-            <p>CETEFE (Agência Gov, Metrópoles, Jornal de Brasília), Centro Olímpico da UnB e limites das regiões administrativas (IDE-DF). Localização dos locais nomeados via OpenStreetMap, conferida com o limite oficial de cada RA.</p>
-            <a href="https://agenciagov.ebc.com.br/noticias/202310/enap-reinaugura-complexo-esportivo-utilizado-por-atletas-paralimpicos-de-alto-nivel" target="_blank" rel="noopener">Agência Gov ↗</a>
-          </article>
+        <h3 class="fontes-h">Fontes usadas</h3>
+        <div class="sources fontes-lista">
+          <details class="source">
+            <summary>
+              <span class="fonte-marca" style="background:var(--green)" aria-hidden="true"></span>
+              <span class="fonte-titulo" title="Infraestrutura de Dados Espaciais do DF">IDE-DF</span>
+              <span class="fonte-resumo">Base principal: PECs, quadras, campos, parquinhos e parques</span>
+            </summary>
+            <div class="fonte-corpo">
+              <p>Camada <em>Mobiliário Esporte e Lazer</em> (SEDUH): PECs, quadras poliesportivas e de areia, campos, pistas de skate, aparelhos de ginástica e 798 parquinhos (parques infantis), com endereço, estado de conservação e iluminação. Camada <em>Parques Urbanos</em>: 37 parques no mapa. Camada <em>Espaços comunitários</em>: 981 campos, 184 quadras e 183 praças que não constavam do mobiliário, quase todos sem endereço (a região vem do limite oficial da RA).</p>
+              <a href="https://www.geoservicos.ide.df.gov.br/arcgis/rest/services/Publico/EQUIPAMENTOS_URBANOS/MapServer" target="_blank" rel="noopener">Abrir serviço oficial ↗</a>
+            </div>
+          </details>
+          <details class="source">
+            <summary>
+              <span class="fonte-marca" style="background:var(--blue)" aria-hidden="true"></span>
+              <span class="fonte-titulo">Secretaria de Esporte e Lazer</span>
+              <span class="fonte-resumo">Centros Olímpicos e espaços esportivos</span>
+            </summary>
+            <div class="fonte-corpo">
+              <p>Endereços e telefones dos 12 Centros Olímpicos e Paralímpicos (gratuitos, com vagas para pessoas com deficiência) e lista dos espaços esportivos administrados pela SEL.</p>
+              <a href="https://www.esporte.df.gov.br/cops" target="_blank" rel="noopener">esporte.df.gov.br/cops ↗</a>
+            </div>
+          </details>
+          <details class="source">
+            <summary>
+              <span class="fonte-marca" style="background:var(--orange)" aria-hidden="true"></span>
+              <span class="fonte-titulo">Brasília Ambiental (Ibram)</span>
+              <span class="fonte-resumo">Parques ecológicos e distritais</span>
+            </summary>
+            <div class="fonte-corpo">
+              <p>Tabela oficial de Unidades de Conservação (ago/2026): parques ecológicos e distritais por região administrativa.</p>
+              <a href="https://www.ibram.df.gov.br/unidades-de-conservacao" target="_blank" rel="noopener">ibram.df.gov.br ↗</a>
+            </div>
+          </details>
+          <details class="source">
+            <summary>
+              <span class="fonte-marca" style="background:var(--navy)" aria-hidden="true"></span>
+              <span class="fonte-titulo">Guia de Lazer do DF (UnB)</span>
+              <span class="fonte-resumo">Confirma os tipos dos espaços comunitários</span>
+            </summary>
+            <div class="fonte-corpo">
+              <p>Pesquisa de mestrado de Bruno Lofrano Porto (PPG-GEA/UnB, 2022–2023) que mapeia os espaços públicos de lazer do DF. Usada para confirmar os tipos da camada de espaços comunitários e como documento consultado pela pesquisa de dúvidas.</p>
+              <a href="https://storymaps.arcgis.com/stories/1095a2734eec4b61be03431a19a54364" target="_blank" rel="noopener">Abrir o guia ↗</a>
+            </div>
+          </details>
+          <details class="source">
+            <summary>
+              <span class="fonte-marca" style="background:var(--green)" aria-hidden="true"></span>
+              <span class="fonte-titulo">Paradesporto e outras fontes</span>
+              <span class="fonte-resumo">CETEFE, Centro Olímpico da UnB e limites das RAs</span>
+            </summary>
+            <div class="fonte-corpo">
+              <p>CETEFE (Agência Gov, Metrópoles, Jornal de Brasília), Centro Olímpico da UnB e limites das regiões administrativas (IDE-DF). Localização dos locais nomeados via OpenStreetMap, conferida com o limite oficial de cada RA.</p>
+              <a href="https://agenciagov.ebc.com.br/noticias/202310/enap-reinaugura-complexo-esportivo-utilizado-por-atletas-paralimpicos-de-alto-nivel" target="_blank" rel="noopener">Agência Gov ↗</a>
+            </div>
+          </details>
+          <details class="source">
+            <summary>
+              <span class="fonte-marca" style="background:#8b5cf6" aria-hidden="true"></span>
+              <span class="fonte-titulo">Clubes e paradesporto</span>
+              <span class="fonte-resumo">4 clubes e 2 entidades, ainda sem pino</span>
+            </summary>
+            <div class="fonte-corpo">
+              <p>Quatro clubes privados (AABB Brasília, Clube da Aeronáutica, Clube Naval e Minas Brasília Tênis Clube), com endereço e modalidades dos sites oficiais de cada um. Duas entidades de paradesporto (CECAF/DIREF e Escola Franciscana Nossa Senhora de Fátima), com referência no site do Comitê Paralímpico Brasileiro. Os seis ainda não têm pino no mapa: aparecem só na lista, até as coordenadas serem confirmadas.</p>
+              <p class="source-links">
+                <a href="https://aabbdf.com.br/18648/" target="_blank" rel="noopener">AABB ↗</a>
+                <a href="https://clubedaaeronauticadf.com.br/" target="_blank" rel="noopener">Aeronáutica ↗</a>
+                <a href="https://clubenavaldf.com.br/" target="_blank" rel="noopener">Naval ↗</a>
+                <a href="https://minasbrasilia.com.br/faq" target="_blank" rel="noopener">Minas ↗</a>
+                <a href="https://www.cpb.org.br/" target="_blank" rel="noopener">CPB ↗</a>
+              </p>
+            </div>
+          </details>
+          <details class="source">
+            <summary>
+              <span class="fonte-marca" style="background:#12b07c" aria-hidden="true"></span>
+              <span class="fonte-titulo">Serviços consultados na hora</span>
+              <span class="fonte-resumo">Tempo, feriados, rotas e mapa de fundo</span>
+            </summary>
+            <div class="fonte-corpo">
+              <p>Não guardam dados no mapa: o site os consulta quando você usa o recurso. Previsão do tempo, índice UV e qualidade do ar dos encontros: <strong>Open-Meteo</strong>. Feriados nacionais: <strong>BrasilAPI</strong>, mais o feriado distrital de 30/11 (Lei Distrital nº 963/1995). Rotas a pé e para cadeira de rodas: <strong>openrouteservice</strong>. Mapa de fundo: © colaboradores do <strong>OpenStreetMap</strong>.</p>
+              <p class="source-links">
+                <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo ↗</a>
+                <a href="https://brasilapi.com.br/" target="_blank" rel="noopener">BrasilAPI ↗</a>
+                <a href="https://openrouteservice.org/" target="_blank" rel="noopener">openrouteservice ↗</a>
+                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap ↗</a>
+              </p>
+            </div>
+          </details>
         </div>
-        <div class="gaps">
-          <h3>O que ainda falta (lacunas conhecidas e diagnóstico de cobertura)</h3>
-          <ul>
-            <li><strong>PECs do DF:</strong> são <strong>403 PECs georreferenciadas</strong> no cadastro aberto utilizado pelo mapa; em contrapartida, a Novacap informou publicamente em 04/11/2025 que o DF conta com <em>mais de mil PECs</em> instaladas. A minuta de pedido de LAI está disponível em <code>docs/pedido-lai-novacap.md</code> para obtenção da base georreferenciada integral.</li>
-            <li><strong>Acessibilidade física:</strong> rampas, banheiros acessíveis, piso tátil e vagas PcD não constam detalhadas em bases abertas do GDF. Dados informados por instituições são exibidos como declarados, nunca como vistoria técnica presencial.</li>
-            <li><strong>Paradesporto:</strong> modalidades e locais confirmados por fontes institucionais (CETEFE, CPB) estão catalogados; entidades como UNIACE e equipes de basquete em cadeira de rodas aguardam confirmação de locais regulares de treino em registro público.</li>
-            <li><strong>Clubes e academias privadas:</strong> mapeamento inicial de clubes esportivos com base em seus sites oficiais, sem pino no mapa até comprovação das coordenadas geográficas.</li>
-            <li id="gap-pend">12 dos 14 parques pendentes foram resolvidos via poligonal oficial do Ibram/ONDA (com indicação de ponto representativo da área). Dois parques (Lobo Guará e Lagoinha) e o Ginásio de Esportes de Samambaia permanecem como pendências geográficas em revisão.</li>
-          </ul>
+        <h3 class="fontes-h">O que ainda falta</h3>
+        <div class="fontes-lista lacunas">
+            <details class="lacuna">
+              <summary>
+                <span class="fonte-marca lacuna-marca" aria-hidden="true"></span>
+                <span class="fonte-titulo">PECs do DF</span>
+                <span class="fonte-resumo">403 no mapa; a Novacap fala em mais de mil</span>
+              </summary>
+              <div class="fonte-corpo"><p>O cadastro aberto usado pelo mapa tem 403 PECs com localização. Em 04/11/2025 a Novacap informou que o DF tem <em>mais de mil</em>. Há uma minuta de pedido via LAI em <code>curadoria/docs/pedido-lai-novacap.md</code> para obter a base completa.</p></div>
+            </details>
+            <details class="lacuna">
+              <summary>
+                <span class="fonte-marca lacuna-marca" aria-hidden="true"></span>
+                <span class="fonte-titulo">Acessibilidade física</span>
+                <span class="fonte-resumo">Rampas, banheiros e piso tátil sem base aberta</span>
+              </summary>
+              <div class="fonte-corpo"><p>Rampas, banheiros acessíveis, piso tátil e vagas PcD não aparecem detalhados nas bases abertas do GDF. O que as instituições informam é mostrado como declarado, nunca como vistoria presencial.</p></div>
+            </details>
+            <details class="lacuna">
+              <summary>
+                <span class="fonte-marca lacuna-marca" aria-hidden="true"></span>
+                <span class="fonte-titulo">Paradesporto</span>
+                <span class="fonte-resumo">Alguns locais de treino ainda sem confirmação</span>
+              </summary>
+              <div class="fonte-corpo"><p>Modalidades e locais confirmados por fontes institucionais (CETEFE, CPB) já estão no mapa. UNIACE e equipes de basquete em cadeira de rodas esperam confirmação pública de onde treinam.</p></div>
+            </details>
+            <details class="lacuna">
+              <summary>
+                <span class="fonte-marca lacuna-marca" aria-hidden="true"></span>
+                <span class="fonte-titulo">Clubes e academias privadas</span>
+                <span class="fonte-resumo">Na lista, sem pino até confirmar a localização</span>
+              </summary>
+              <div class="fonte-corpo"><p>Os clubes vêm dos sites oficiais de cada um e só ganham pino no mapa quando a localização for confirmada.</p></div>
+            </details>
+            <details class="lacuna">
+              <summary>
+                <span class="fonte-marca lacuna-marca" aria-hidden="true"></span>
+                <span class="fonte-titulo">Parques sem localização exata</span>
+                <span class="fonte-resumo">Aparecem só na lista</span>
+              </summary>
+              <div class="fonte-corpo"><p id="gap-pend">12 dos 14 parques pendentes foram resolvidos com a poligonal oficial do Ibram/ONDA. Lobo Guará, Lagoinha e o Ginásio de Esportes de Samambaia continuam em revisão.</p></div>
+            </details>
         </div>
       </div>
     </section>
@@ -484,6 +599,47 @@
     </section>
 
     <!-- FAQ -->
+    <section id="amigos" data-tela="amigos" class="section friends-section" aria-labelledby="friends-title">
+      <div class="container narrow">
+        <h2 id="friends-title" tabindex="-1">Amigos</h2>
+        <p class="section-sub">Depois de praticar num encontro, adicione as pessoas como amigas, dê de 1 a 5 estrelas para quem praticou com você e bloqueie quem você não quer encontrar de novo. As notas são anônimas: ninguém vê quem deu cada uma.</p>
+        <div id="friends-login" class="friends-login" hidden>
+          <p>Entre na sua conta para ver as pessoas com quem você praticou.</p>
+          <button type="button" class="btn btn-primary" id="friends-login-btn">Entrar</button>
+        </div>
+        <div id="friends-content" hidden>
+          <div class="friends-rep" id="friends-rep"></div>
+          <p id="friends-status" class="meetings-status" role="status" aria-live="polite"></p>
+          <label class="friends-search">
+            <span class="sr-only">Buscar pelo apelido</span>
+            <input type="search" id="friends-search" placeholder="Buscar pelo apelido" autocomplete="off" />
+          </label>
+          <p id="friends-search-empty" class="friend-empty" hidden>Ninguém com esse apelido.</p>
+          <h3 class="friends-h">Pedidos de amizade</h3>
+          <ul class="friends-list" id="friends-requests"></ul>
+          <h3 class="friends-h">Seus amigos</h3>
+          <ul class="friends-list" id="friends-list"></ul>
+          <h3 class="friends-h">Pessoas com quem você praticou</h3>
+          <ul class="friends-list" id="friends-people"></ul>
+          <details class="friends-blocked">
+            <summary>Bloqueados<span id="friends-blocked-count"></span></summary>
+            <ul class="friends-list" id="friends-blocked"></ul>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <dialog id="friend-profile" class="meeting-dialog friend-profile" aria-labelledby="friend-profile-title">
+      <div class="meeting-dialog-heading"><h2 id="friend-profile-title">Perfil</h2><button type="button" data-close-dialog aria-label="Fechar perfil">✕</button></div>
+      <div id="friend-profile-body"></div>
+    </dialog>
+
+    <div class="friend-toast" id="friend-toast" role="status" aria-live="polite" hidden>
+      <span id="friend-toast-text"></span>
+      <button type="button" class="friend-btn friend-btn-main" id="friend-toast-go">Ver pedidos</button>
+      <button type="button" class="friend-toast-close" id="friend-toast-close" aria-label="Fechar aviso">✕</button>
+    </div>
+
     <section id="faq" data-tela="duvidas" class="section" aria-labelledby="faq-title">
       <div class="container narrow">
         <p class="eyebrow">Dúvidas frequentes</p>
@@ -492,15 +648,33 @@
         <div class="ask ask-duvidas" id="pergunte-duvidas" role="search" aria-labelledby="duv-title">
           <h3 id="duv-title">Pesquisar dúvidas</h3>
           <p class="ask-sub">Para perguntas mais complexas: matrícula, regras, isenções, programas, direitos e paradesporto. Ex.: <button type="button" class="duv-ex">como faço matrícula nos Centros Olímpicos?</button> <button type="button" class="duv-ex">quem é isento da taxa da Escola de Esportes?</button> <button type="button" class="duv-ex">como começar no esporte paralímpico?</button></p>
+          <p class="ask-hint">Viu um cartaz de atividade esportiva? <strong>Anexe a foto</strong> e pergunte sobre ele. Você também pode arrastar ou colar a imagem aqui.</p>
           <form id="duv-form" class="ask-form">
             <label for="duv-q" class="sr-only">Sua dúvida</label>
-            <input type="text" id="duv-q" autocomplete="off" placeholder="Ex.: quais faltas são graves nos Centros Olímpicos?" />
-            <button type="submit" class="btn btn-primary">Pesquisar</button>
+            <input type="text" id="duv-q" autocomplete="off" maxlength="1000" placeholder="Ex.: quais faltas são graves nos Centros Olímpicos?" />
+            <input type="file" id="duv-img" accept="image/png,image/jpeg,image/webp" hidden />
+            <button type="button" class="ask-mic ask-attach" id="duv-attach" aria-label="Anexar imagem de um cartaz" aria-controls="duv-preview" title="Anexar imagem de um cartaz (PNG, JPEG ou WebP, até 5 MiB)"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
+            <button type="submit" class="btn btn-primary" id="duv-submit">Pesquisar</button>
             <button type="button" class="btn btn-outline ask-clear" id="duv-clear" hidden>Limpar</button>
           </form>
+          <div id="duv-preview" class="ask-preview" hidden>
+            <img id="duv-preview-img" alt="" />
+            <div class="ask-preview-info">
+              <strong id="duv-preview-name"></strong>
+              <span id="duv-preview-meta" class="muted"></span>
+              <span class="muted">A pergunta será respondida só com o que estiver escrito no cartaz.</span>
+            </div>
+            <button type="button" class="btn btn-outline ask-preview-remove" id="duv-img-remove">Remover imagem</button>
+          </div>
           <p class="ask-status" id="duv-status" aria-live="polite"></p>
+          <ol class="ask-steps" id="duv-steps" hidden aria-label="Etapas da leitura do cartaz">
+            <li data-step="envio">Enviar imagem</li>
+            <li data-step="extracao">Ler o cartaz</li>
+            <li data-step="resposta">Analisar e conferir a resposta</li>
+          </ol>
+          <div id="duv-extraction" class="ask-answer ask-extraction" hidden></div>
           <div id="duv-answer" class="ask-answer" hidden></div>
-          <p class="ask-privacy"><small>As respostas vêm só de documentos oficiais e citam a fonte de cada frase. A pesquisa pode levar até 2 minutos. Informações sobre vagas, prazos e horários valem para a data do documento: confirme com a instituição responsável.</small></p>
+          <p class="ask-privacy"><small>As respostas vêm só de documentos oficiais e citam a fonte de cada frase. A pesquisa pode levar até 2 minutos. Informações sobre vagas, prazos e horários valem para a data do documento: confirme com a instituição responsável. A imagem de um cartaz é lida pelo modelo do servidor do PontoAtivo, sem metadados, e não é guardada; a leitura automática pode errar e não confirma se o evento é real ou atual.</small></p>
         </div>
 
         <div class="faq">
@@ -647,7 +821,9 @@
         <a href="#inicio">Início</a>
         <a href="#mapa">Mapa</a>
         <a href="#encontros">Encontros</a>
+        <a href="#amigos">Amigos</a>
         <a href="#duvidas">Dúvidas</a>
+        <a href="#como-funciona">Como funciona</a>
         <a href="#fontes">Fontes</a>
         <a href="#participe">Contato</a>
       </nav>
@@ -661,7 +837,8 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" defer></script>
   <script src="telas.js?v=telas-4" defer></script>
   <script src="data/locais.js" defer></script>
-  <script src="app.js?v=cob-2" defer></script>
-  <script src="encontros.js?v=apis-1" defer></script>
+  <script src="app.js?v=cartaz-1" defer></script>
+  <script src="encontros.js?v=amigos-alertas-1" defer></script>
+  <script src="amigos.js?v=amigos-3" defer></script>
 </body>
 </html>

@@ -149,3 +149,12 @@ pesquisa. Mantenha esses materiais fora do repositório.
 - Cibelly Lourenço
 - Marcos Bittar
 - Rebeca Vitória
+
+## Leitura de cartazes (texto + imagem)
+
+O fluxo experimental recebe uma imagem e uma pergunta, extrai as informações
+visíveis e usa os agentes de Análise e Validação para responder com evidências.
+Veja [execução, contratos e limitações](docs/entregas/semana-06/multimodalidade-imagem-texto/README.md).
+No site, anexe o cartaz na aba **Dúvidas** (botão de imagem, arrastar ou colar),
+escreva a pergunta e acompanhe as etapas: envio, leitura do cartaz e resposta conferida.
+O modelo de visão vem de `PONTOATIVO_OLLAMA_MODEL_IMAGEM` (vazio usa `PONTOATIVO_OLLAMA_MODEL`).

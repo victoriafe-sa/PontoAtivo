@@ -3,6 +3,8 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import argparse
+import base64
+import binascii
 import os
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import urlsplit, parse_qs, unquote
@@ -16,6 +18,8 @@ from threading import Lock
 from .persistencia import Database, ApiError
 from .contas import Accounts, SESSION_SECONDS
 from .encontros import Meetings
+from .amigos import Amigos
+from .agentes.imagem import ExtracaoInvalida, ImagemInvalida, MAX_BYTES, preparar_imagem
 from .configuracao import Settings
 from .geracao import LLMUnavailable, OllamaClient
 from .moderacao import termo_improprio
@@ -35,6 +39,9 @@ SCHEMA = {
     "required": ["rota", "busca"],
     "additionalProperties": False,
 }
+# Cartaz em base64 dentro do JSON: 5 MiB viram ~6,7 MiB, mais a pergunta.
+MAX_IMAGE_BODY = (MAX_BYTES + 2) // 3 * 4 + 8192
+ESTADOS_PUBLICOS = ("sustentada", "lacuna", "divergencia", "precisa_esclarecimento")
 # A classificação é curta: contexto e saída pequenos mantêm a resposta rápida.
 CLASSIFICATION_OPTIONS = {"temperature": 0, "num_ctx": 2048, "num_predict": 220}
 PROMPT = """Classifique a intenção da pergunta inteira em português para o PontoAtivo,
@@ -112,6 +119,8 @@ class Chat:
         )
         self.pipeline = None
         self.lock = Lock()
+        self.poster_agents = None
+        self.poster_lock = Lock()
 
     def answer(self, question, foco="locais"):
         # Termos impróprios são barrados antes do modelo, que poderia descartá-los
@@ -178,10 +187,55 @@ class Chat:
         }
 
 
+    def poster(self, question, content, on_extract=None):
+        """Imagem -> extração -> Análise -> Validação, com o cartaz como única fonte (I1)."""
+        from .agentes.imagem import AgenteImagem
+        from .agentes.multimodal import responder_imagem
+        from .recursos import criar_cliente
+
+        with self.poster_lock:
+            if self.poster_agents is None:
+                visual = OllamaClient(
+                    self.settings.ollama_base_url, self.settings.image_model,
+                    self.settings.ollama_timeout_seconds, num_predict=4096,
+                    num_ctx=self.settings.ollama_num_ctx,
+                    keep_alive=self.settings.ollama_keep_alive,
+                )
+                self.poster_agents = (AgenteImagem(visual), criar_cliente(self.settings, num_predict=2400))
+            agent, text_client = self.poster_agents
+        result = responder_imagem(
+            question, content, agente=agent, cliente_texto=text_client,
+            ao_extrair=(lambda extraction: on_extract(public_extraction(extraction)))
+            if on_extract else None,
+        )
+        return {
+            "modo": result["modo"],
+            "resposta": result["resposta"],
+            "avisos": result["avisos"],
+            "itens": [
+                {
+                    "duvida": item["duvida"],
+                    "estado": item["estado"] if item["estado"] in ESTADOS_PUBLICOS else "lacuna",
+                    "conclusao": item["conclusao"],
+                    "evidencias": [e["passagem"] for e in item["evidencias"]],
+                }
+                for item in result["itens"]
+            ],
+            "extracao": public_extraction(result["extracao"]),
+        }
+
+
+def public_extraction(extraction):
+    """Só o que a tela mostra; o hash e o modelo ficam no servidor."""
+    return {key: extraction[key] for key in ("legibilidade", "texto", "campos", "alertas")}
+
+
 # Só o site é público; ferramentas, documentos internos e pastas ocultas não.
-PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.js", "/encontros.js", "/telas.js"}
+PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.js", "/encontros.js", "/telas.js", "/amigos.js"}
 PUBLIC_DIRS = ("/assets/", "/data/")
 EVENT_ROUTE = re.compile(r"/api/encontros/([a-f0-9]{32})/(participacao|cancelamento)")
+FRIEND_ROUTE = re.compile(r"/api/amigos/([a-f0-9]{32})(?:/(pedido|aceite|nota|bloqueio))?")
+PROFILE_ROUTE = re.compile(r"/api/amigos/([a-f0-9]{32})/perfil")
 
 
 def is_public(path):
@@ -201,12 +255,13 @@ def is_public(path):
 class Handler(SimpleHTTPRequestHandler):
     def __init__(
         self, *args, chat, accounts=None, meetings=None, public_origin=None,
-        trust_proxy=False, services=None, **kwargs,
+        trust_proxy=False, services=None, friends=None, **kwargs,
     ):
         self.chat = chat
         self.services = services or ServicosExternos()
         self.accounts = accounts
         self.meetings = meetings
+        self.friends = friends
         self.public_origin = public_origin
         self.trust_proxy = trust_proxy
         super().__init__(*args, **kwargs)
@@ -292,6 +347,83 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 
+    def read_poster(self):
+        """Pergunta e imagem do cartaz; erros viram 400 antes de chamar o modelo."""
+        if self.headers.get_content_type() != "application/json":
+            raise ApiError(400, "Envie os dados em JSON.")
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            raise ApiError(400, "Os dados enviados são inválidos.") from None
+        if size > MAX_IMAGE_BODY:
+            raise ApiError(413, "Envie uma imagem de até 5 MiB.")
+        try:
+            if size <= 0:
+                raise ValueError
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
+                raise ValueError
+        except (ValueError, UnicodeError):
+            raise ApiError(400, "Os dados enviados são inválidos.") from None
+        question = data.get("pergunta")
+        if not isinstance(question, str) or not 0 < len(question.strip()) <= 1000:
+            raise ApiError(400, "Digite uma pergunta de até 1.000 caracteres sobre o cartaz.")
+        question = question.strip()
+        termo = termo_improprio(question)
+        if termo:
+            raise ApiError(400, f'Sua pergunta tem um termo impróprio ("{termo}"). Reformule sem esse termo.')
+        image = data.get("imagem")
+        if not isinstance(image, str) or not image:
+            raise ApiError(400, "Anexe a imagem do cartaz.")
+        try:
+            content = base64.b64decode(image, validate=True)
+        except (binascii.Error, ValueError):
+            raise ApiError(400, "A imagem enviada está corrompida. Escolha o arquivo de novo.") from None
+        try:
+            preparar_imagem(content)
+        except ImagemInvalida as error:
+            raise ApiError(400, str(error)) from None
+        return question, content
+
+    def ask_image(self):
+        """Responde em NDJSON, uma linha por etapa, para a tela mostrar o progresso real."""
+        question, content = self.read_poster()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+
+        def emit(event):
+            self.wfile.write(json.dumps(event, ensure_ascii=False).encode("utf-8") + b"\n")
+            self.wfile.flush()
+
+        def extracted(extraction):
+            emit({"etapa": "extracao", "extracao": extraction})
+            if extraction["legibilidade"] != "ilegivel":
+                emit({"etapa": "analisando"})
+
+        try:
+            emit({"etapa": "lendo"})
+            try:
+                result = self.chat.poster(question, content, on_extract=extracted)
+            except ExtracaoInvalida:
+                emit({"etapa": "erro", "erro": "Não consegui ler o cartaz com segurança. "
+                      "Tente uma foto mais nítida, reta e com o cartaz inteiro."})
+            except LLMUnavailable:
+                emit({"etapa": "erro", "erro": "O modelo que lê imagens está indisponível agora. "
+                      "Tente de novo em instantes."})
+            except ValueError as error:
+                emit({"etapa": "erro", "erro": str(error)})
+            except Exception as error:
+                self.log_error("Falha na leitura do cartaz: %s", type(error).__name__)
+                emit({"etapa": "erro", "erro": "A consulta não pôde ser concluída. Tente novamente."})
+            else:
+                emit({"etapa": "resposta", **result})
+        except (BrokenPipeError, ConnectionResetError):
+            # A pessoa limpou o envio ou fechou a página no meio da leitura.
+            return
+
     def token(self):
         cookie = SimpleCookie()
         try:
@@ -363,10 +495,15 @@ class Handler(SimpleHTTPRequestHandler):
                 except (KeyError, ValueError):
                     raise ApiError(400, "Ano inválido.") from None
                 self.reply(200, {"feriados": self.services.feriados(ano), "fonte": "BrasilAPI"})
+            elif path == "/api/amigos" and self.friends:
+                self.reply(200, self.friends.resumo(self.user(required=True)["id"]))
+            elif self.friends and PROFILE_ROUTE.fullmatch(path):
+                other = PROFILE_ROUTE.fullmatch(path).group(1)
+                self.reply(200, self.friends.perfil(self.user(required=True)["id"], other))
             elif path in ("/api/encontros", "/api/encontros/meus"):
                 user = self.user(required=path.endswith("/meus"))
                 filters = {key: values[0] for key, values in parse_qs(urlsplit(self.path).query).items()
-                           if key in ("regiao", "esporte", "data", "nivel", "idade", "formato")}
+                           if key in ("regiao", "esporte", "data", "nivel", "idade", "formato", "publico")}
                 filters["meus"] = path.endswith("/meus")
                 self.reply(200, {"encontros": self.meetings.listar_encontros(filters, user["id"] if user else None)})
             else:
@@ -383,6 +520,8 @@ class Handler(SimpleHTTPRequestHandler):
             path = urlsplit(self.path).path
             if path == "/api/perguntar" and method == "POST":
                 return self.ask()
+            if path == "/api/perguntar-imagem" and method == "POST":
+                return self.ask_image()
             if path == "/api/conta" and method == "POST":
                 data = self.read_json()
                 self.accounts.register(data)
@@ -415,6 +554,24 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/conta/preferencias" and method == "PUT":
                 user = self.user(required=True)
                 return self.reply(200, {"preferencias": self.accounts.update_preferences(user["id"], self.read_json())})
+            friend = FRIEND_ROUTE.fullmatch(path) if self.friends else None
+            if friend:
+                user = self.user(required=True)
+                other, action = friend.groups()
+                if action == "nota" and method == "PUT":
+                    return self.reply(200, self.friends.avaliar(user["id"], other, self.read_json().get("nota")))
+                operation = {
+                    ("pedido", "POST"): self.friends.pedir,
+                    ("aceite", "POST"): self.friends.aceitar,
+                    (None, "DELETE"): self.friends.remover,
+                    ("bloqueio", "PUT"): self.friends.bloquear,
+                    ("bloqueio", "DELETE"): self.friends.desbloquear,
+                }.get((action, method))
+                if operation is None:
+                    raise ApiError(404, "Rota inexistente.")
+                if method != "DELETE":
+                    self.read_json()
+                return self.reply(200, operation(user["id"], other))
             match = EVENT_ROUTE.fullmatch(path)
             if not (path == "/api/encontros" or match):
                 raise ApiError(404, "Rota inexistente.")
@@ -448,6 +605,14 @@ class Handler(SimpleHTTPRequestHandler):
     def do_DELETE(self):
         self.mutate("DELETE")
 
+def carregar_seguranca(root):
+    """Tabela de segurança por RA (SSP-DF), se existir; sem ela, os encontros não têm esse alerta."""
+    caminho = Path(root) / "dados" / "mapa" / "seguranca" / "seguranca_ras_2025.json"
+    if not caminho.exists():
+        return {}
+    return json.loads(caminho.read_text(encoding="utf-8"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--porta", type=int, default=8766)
@@ -461,7 +626,9 @@ def main():
     places = json.loads((static_dir / "data/locais-encontros.json").read_text(encoding="utf-8"))
     handler = partial(
         Handler, chat=Chat(settings), accounts=Accounts(database, regions={place["regiao"] for place in places if place.get("regiao")}),
-        meetings=Meetings(database, places), public_origin=os.getenv("PONTOATIVO_PUBLIC_ORIGIN"),
+        meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root)),
+        friends=Amigos(database),
+        public_origin=os.getenv("PONTOATIVO_PUBLIC_ORIGIN"),
         # Rotas a pé e para cadeira de rodas: chave gratuita do openrouteservice.
         services=ServicosExternos(ors_key=os.getenv("PONTOATIVO_ORS_API_KEY", "")),
         # Só ative atrás de um proxy HTTPS local que sobrescreva X-Forwarded-For.

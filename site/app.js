@@ -422,8 +422,9 @@ function meetupsHtml(r) {
       : e.participando ? '<span class="pop-meet-mine">Você vai</span>'
       : e.estado === "aberto" ? `<button type="button" data-event-action="participacao" data-event-id="${esc(e.id)}">Participar</button>`
       : "";
+    const publico = AUDIENCE_LABEL[e.publico] ? ` · <span class="pop-audience">${AUDIENCE_LABEL[e.publico]}</span>` : "";
     return `<li><span><b>${esc(e.esporte)}</b> · ${esc(meetupDate.format(new Date(e.inicio)))}<br>
-      <small>${esc(vagas)} · ${e.participantes}/${e.capacidade} pessoas</small></span>${action}</li>`;
+      <small>${esc(vagas)} · ${e.participantes}/${e.capacidade} pessoas${publico}</small></span>${action}</li>`;
   }).join("");
   const more = events.length > shown.length ? `<p class="meta">+ ${events.length - shown.length} no mesmo local</p>` : "";
   const notice = meetupNotice && meetupNotice.until > Date.now() && events.some((e) => e.id === meetupNotice.eventId)
@@ -670,6 +671,9 @@ const meetDayName = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Pa
 const meetHour = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 let allMeetups = [];
 
+// Selo dos encontros exclusivos (os mistos não têm selo).
+const AUDIENCE_LABEL = { mulheres: "Só para mulheres", homens: "Só para homens" };
+
 function meetCard(e, today, tomorrow) {
   const start = new Date(e.inicio);
   const key = meetDayKey.format(start);
@@ -686,7 +690,7 @@ function meetCard(e, today, tomorrow) {
     ? `<button type="button" class="mm-see" data-meet-focus="${esc(e.local.id)}">Ver no mapa</button>` : "";
   const organizer = e.organizador || "?";
   return `<li class="mm-card">
-    <div class="mm-chips"><span class="mm-sport">${esc(e.esporte)}</span><span class="mm-state mm-${tone}">${chip}</span></div>
+    <div class="mm-chips"><span class="mm-sport">${esc(e.esporte)}</span><span class="mm-state mm-${tone}">${chip}</span>${AUDIENCE_LABEL[e.publico] ? `<span class="mm-audience">${AUDIENCE_LABEL[e.publico]}</span>` : ""}</div>
     <h4>${esc(e.local.nome)}</h4>
     <p class="mm-where">${esc(e.local.regiao || "Distrito Federal")}</p>
     <div class="mm-row">
@@ -739,9 +743,11 @@ document.addEventListener("pa:aviso-encontro", (event) => {
 });
 
 // ---------- Lista ----------
-// A lista começa curta para não empurrar o resto da página; "Mostrar mais" amplia.
-const FIRST_PAGE = 2;
-const PAGE = 24;
+// A lista só aparece depois que a pessoa autoriza a localização, com os locais mais
+// próximos dela; sem isso, mostra só o convite para usar a localização.
+const FIRST_PAGE = 3;
+const PAGE = 6;
+const temLocalizacao = () => Boolean(userPos) && !askSetPos;
 let current = [], shown = 0;
 
 function sortList(list) {
@@ -752,26 +758,55 @@ function sortList(list) {
   return list.slice().sort((a, b) => rank(a) - rank(b) || ORDER.indexOf(a.t) - ORDER.indexOf(b.t) || (a.ra || "").localeCompare(b.ra || "", "pt-BR"));
 }
 
+// Cartão da lista: nome, região, custo e endereço à vista; o resto fica em "Detalhes".
 function cardHtml(r) {
   const t = TYPES[r.t] || { short: r.t, color: "#172649" };
+  const orig = r.ownership || (r.t === "para" ? "social" : "public");
+  const origInfo = OWNERSHIP_LABELS[orig] || { label: orig, cls: "ownership-public" };
+  const meta = [r.dist != null && r.dist !== Infinity ? `${r.dist.toFixed(1).replace(".", ",")} km` : null, r.ra, r.custo].filter(Boolean).map(esc).join(" · ");
+  const isRep = r.geo && r.geo.includes("representativo");
+  const onde = r.end
+    ? `${esc(r.end)}${isRep ? " <em>(ponto representativo da área)</em>" : r.aprox ? " <em>(posição aproximada)</em>" : ""}`
+    : r.lat == null ? "<em>Localização exata pendente</em>" : "";
+  const cond = [
+    r.cons ? `Conservação: ${esc(r.cons)}` : null,
+    r.luz === true ? "Iluminação pública" : r.luz === false ? "Sem iluminação pública" : null,
+  ].filter(Boolean).join(" · ");
+  const extra = [
+    r.mods ? `<p><b>Modalidades:</b> ${esc(r.mods.join(", "))}${r.mods_inferidas ? " <em>(pelo tipo de equipamento)</em>" : ""}</p>` : "",
+    cond ? `<p>${cond}</p>` : "",
+    r.tel ? `<p><b>Telefone:</b> ${esc(r.tel)}</p>` : "",
+    r.obs ? `<p>${esc(r.obs)}</p>` : "",
+    renderAccessibilityMatrix(r),
+    `<p class="src">Fonte: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · dados de ${esc(r.data)}` : ""}${r.reviewed_at ? ` · revisado em ${esc(r.reviewed_at)}` : ""}</p>`,
+  ].join("");
   return `<li class="place" id="place-${esc(r.id)}">
     <header><h3>${esc(r.n)}</h3><span class="type-badge" style="background:${t.color}">${t.short}</span></header>
-    ${details(r, false)}
-    <div class="place-actions">${podeMarcarEncontro(r) ? `<button type="button" data-meeting-place="${esc(r.id)}">Marcar encontro</button>` : ""}
-      ${r.lat != null ? `<button type="button" data-focus="${esc(r.id)}">Ver no mapa</button>${routeLinks(r)}` : ""}
-      <button type="button" class="btn-contribute" data-contribute-id="${esc(r.id)}" data-contribute-name="${esc(r.n)}">✍️ Colaborar / verificar</button>
+    <p class="meta">${meta} <span class="ownership-badge ${origInfo.cls}">${origInfo.label}</span></p>
+    ${onde ? `<p class="meta place-onde">${onde}</p>` : ""}
+    <details class="place-more"><summary>Detalhes</summary><div class="place-more-body">${extra}</div></details>
+    <div class="place-actions">${podeMarcarEncontro(r) ? `<button type="button" class="place-main" data-meeting-place="${esc(r.id)}">Marcar encontro</button>` : ""}
+      ${r.lat != null ? `<button type="button" data-focus="${esc(r.id)}">Ver no mapa</button>
+      <a href="${routeUrl(r)}" target="_blank" rel="noopener" aria-label="Abrir rota no Google Maps para ${esc(r.n)}">Google Maps</a>
+      <a href="${wazeUrl(r)}" target="_blank" rel="noopener" aria-label="Abrir rota no Waze para ${esc(r.n)}">Waze</a>` : ""}
+      <button type="button" class="place-contribute" data-contribute-id="${esc(r.id)}" data-contribute-name="${esc(r.n)}">Colaborar</button>
     </div>
   </li>`;
 }
 
 function renderList(reset) {
+  const perto = temLocalizacao();
+  $("#near-prompt").hidden = perto;
+  $("#place-list").hidden = !perto;
+  $("#near-title").hidden = !perto;
+  if (!perto) { shown = 0; $("#place-list").innerHTML = ""; $("#btn-more").hidden = true; return; }
   if (reset) { shown = 0; $("#place-list").innerHTML = ""; }
   const next = current.slice(shown, shown + (shown === 0 ? FIRST_PAGE : PAGE));
   $("#place-list").insertAdjacentHTML("beforeend", next.map(cardHtml).join(""));
   shown += next.length;
   const more = $("#btn-more");
   more.hidden = shown >= current.length;
-  more.textContent = `Mostrar mais (${fmt(current.length - shown)} restantes)`;
+  more.textContent = "Mostrar mais locais próximos";
   if (!current.length) {
     $("#place-list").innerHTML = '<li class="place">Nenhum local atende a todos os filtros. Tente remover algum critério ou escolher outra região.</li>';
   }
@@ -783,7 +818,7 @@ function update() {
   current = sortList(applyFilters(f));
   const semPino = current.filter((r) => r.lat == null).length;
   $("#results-count").textContent = `${fmt(current.length)} ${current.length === 1 ? "local encontrado" : "locais encontrados"}` +
-    (userPos ? " · ordenados por distância" : "") + (semPino ? ` · ${semPino} sem localização exata (só na lista)` : "");
+    "";
   drawMarkers(current);
   renderList(true);
   if (map && f.ra) {
@@ -892,6 +927,7 @@ function focusPlace(id) {
   if (cluster.zoomToShowLayer) cluster.zoomToShowLayer(m, open); else { map.setView(m.getLatLng(), 16); open(); }
 }
 $("#place-list").addEventListener("click", (e) => focusPlace(e.target.dataset && e.target.dataset.focus));
+$("#near-use").addEventListener("click", () => $("#btn-near").click());
 
 // Localização só após ação do usuário (RNF09)
 $("#btn-near").addEventListener("click", () => {
@@ -910,7 +946,10 @@ $("#btn-near").addEventListener("click", () => {
       }
       update();
     },
-    () => { btn.textContent = "Permissão negada – use a região"; },
+    () => {
+      btn.textContent = "Permissão negada – use a região";
+      $("#near-status").textContent = "A localização não foi autorizada. Você ainda pode usar o mapa e os filtros acima.";
+    },
     { timeout: 10000 });
 });
 
@@ -1128,7 +1167,8 @@ let duvPending = false;
 let duvController = null;
 
 function syncDuvClear() {
-  $("#duv-clear").hidden = !(duvPending || !$("#duv-answer").hidden || $("#duv-q").value.trim());
+  $("#duv-clear").hidden = !(duvPending || duvImage || !$("#duv-answer").hidden ||
+    !$("#duv-extraction").hidden || $("#duv-q").value.trim());
 }
 
 function clearDuvida() {
@@ -1137,15 +1177,298 @@ function clearDuvida() {
   $("#duv-status").textContent = "";
   $("#duv-answer").replaceChildren();
   $("#duv-answer").hidden = true;
+  resetCartazProgress();
+  clearDuvImage();
   syncDuvClear();
   $("#duv-q").focus({ preventScroll: true });
+}
+
+// ---- Cartaz: imagem enviada junto da pergunta (agente de imagem -> Análise -> Validação) ----
+const IMAGE_TYPES = { "image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WebP" };
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const DUV_PLACEHOLDER = $("#duv-q").placeholder;
+let duvImage = null; // { file, url }
+
+function fmtBytes(n) {
+  return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+}
+
+function setDuvImage(file) {
+  const status = $("#duv-status");
+  if (duvPending) { status.textContent = "Espere a pesquisa atual terminar ou clique em Limpar."; return; }
+  if (!file) return;
+  if (!IMAGE_TYPES[file.type]) { status.textContent = "Use uma imagem PNG, JPEG ou WebP."; return; }
+  if (!file.size) { status.textContent = "O arquivo está vazio. Escolha outra imagem."; return; }
+  if (file.size > IMAGE_MAX_BYTES) {
+    status.textContent = `A imagem tem ${fmtBytes(file.size)}. Envie uma de até 5 MB.`;
+    return;
+  }
+  clearDuvImage();
+  duvImage = { file, url: URL.createObjectURL(file) };
+  const img = $("#duv-preview-img");
+  img.src = duvImage.url;
+  img.alt = `Prévia do cartaz anexado: ${file.name}`;
+  img.onload = () => {
+    $("#duv-preview-meta").textContent = `${IMAGE_TYPES[file.type]} · ${fmtBytes(file.size)} · ${img.naturalWidth}×${img.naturalHeight} px`;
+  };
+  img.onerror = () => {
+    clearDuvImage();
+    status.textContent = "Não consegui abrir essa imagem. Ela pode estar corrompida; escolha outra.";
+  };
+  $("#duv-preview-name").textContent = file.name || "Imagem colada";
+  $("#duv-preview-meta").textContent = `${IMAGE_TYPES[file.type]} · ${fmtBytes(file.size)}`;
+  $("#duv-preview").hidden = false;
+  $("#duv-q").placeholder = "Ex.: quais atividades acontecem pela manhã e onde?";
+  $("#duv-submit").textContent = "Perguntar";
+  status.textContent = "Imagem anexada. Agora escreva sua pergunta sobre o cartaz.";
+  syncDuvClear();
+}
+
+function clearDuvImage() {
+  if (duvImage) URL.revokeObjectURL(duvImage.url);
+  duvImage = null;
+  $("#duv-img").value = "";
+  $("#duv-preview").hidden = true;
+  $("#duv-preview-img").removeAttribute("src");
+  $("#duv-q").placeholder = DUV_PLACEHOLDER;
+  $("#duv-submit").textContent = "Pesquisar";
+  syncDuvClear();
+}
+
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+// Etapas: cada uma fica "atual", "feita" ou "falhou".
+function setCartazStep(step, state) {
+  const steps = $("#duv-steps");
+  steps.hidden = false;
+  const item = $(`[data-step="${step}"]`, steps);
+  item.className = state;
+  if (state === "atual") item.setAttribute("aria-current", "step");
+  else item.removeAttribute("aria-current");
+}
+
+function resetCartazProgress() {
+  const steps = $("#duv-steps");
+  steps.hidden = true;
+  $$("li", steps).forEach((li) => { li.className = ""; li.removeAttribute("aria-current"); });
+  $("#duv-extraction").replaceChildren();
+  $("#duv-extraction").hidden = true;
+}
+
+function showCartazError(message) {
+  const box = $("#duv-answer");
+  const paragraph = document.createElement("p");
+  paragraph.className = "ask-error";
+  paragraph.setAttribute("role", "alert");
+  paragraph.textContent = message;
+  box.replaceChildren(paragraph);
+  box.hidden = false;
+}
+
+const LEGIBILIDADE = { legivel: "Leitura completa", parcial: "Leitura parcial", ilegivel: "Não foi possível ler" };
+const CAMPO_NOME = { atividades: "Atividades", horarios: "Horários", local: "Local", datas: "Datas", contato: "Contato" };
+
+function showExtraction(extracao) {
+  const box = $("#duv-extraction");
+  const head = document.createElement("div");
+  head.className = "ask-head";
+  const title = document.createElement("h4");
+  title.textContent = "O que li no cartaz";
+  const badge = document.createElement("span");
+  badge.className = `leg-badge leg-${extracao.legibilidade}`;
+  badge.textContent = LEGIBILIDADE[extracao.legibilidade] || extracao.legibilidade;
+  head.append(title, badge);
+  box.replaceChildren(head);
+  const campos = Object.entries(extracao.campos || {}).filter(([, v]) => v.length);
+  if (campos.length) {
+    const dl = document.createElement("dl");
+    dl.className = "cartaz-campos";
+    for (const [key, values] of campos) {
+      const dt = document.createElement("dt");
+      dt.textContent = CAMPO_NOME[key] || key;
+      const dd = document.createElement("dd");
+      dd.textContent = values.join(" · ");
+      dl.append(dt, dd);
+    }
+    box.append(dl);
+  }
+  if (extracao.texto) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Transcrição completa";
+    const pre = document.createElement("p");
+    pre.className = "cartaz-texto";
+    pre.textContent = extracao.texto;
+    details.append(summary, pre);
+    box.append(details);
+  }
+  box.hidden = false;
+}
+
+const ESTADO = {
+  sustentada: ["Confirmado no cartaz", "est-ok"],
+  lacuna: ["O cartaz não informa", "est-lacuna"],
+  divergencia: ["Informações divergentes", "est-div"],
+  precisa_esclarecimento: ["Precisa de esclarecimento", "est-div"],
+};
+
+function showCartazAnswer(result) {
+  const box = $("#duv-answer");
+  box.replaceChildren();
+  if (result.modo === "multimodal" && result.itens.length) {
+    const list = document.createElement("ul");
+    list.className = "cartaz-itens";
+    for (const item of result.itens) {
+      const li = document.createElement("li");
+      const [label, cls] = ESTADO[item.estado] || ESTADO.lacuna;
+      const badge = document.createElement("span");
+      badge.className = `est-badge ${cls}`;
+      badge.textContent = label;
+      const text = document.createElement("p");
+      text.textContent = item.conclusao.replace(/\s*\[I\d+\]/g, "");
+      li.append(badge, text);
+      for (const passagem of item.evidencias) {
+        const quote = document.createElement("blockquote");
+        quote.textContent = passagem;
+        quote.title = "Trecho copiado do cartaz";
+        li.append(quote);
+      }
+      list.append(li);
+    }
+    box.append(list);
+  } else {
+    const paragraph = document.createElement("p");
+    if (result.modo === "falha_validacao") paragraph.className = "ask-error";
+    paragraph.textContent = result.resposta;
+    box.append(paragraph);
+  }
+  if (result.avisos?.length) {
+    const notice = document.createElement("div");
+    notice.className = "cartaz-avisos";
+    const heading = document.createElement("p");
+    heading.className = "cite-heading";
+    heading.textContent = "Atenção";
+    const list = document.createElement("ul");
+    for (const aviso of result.avisos) {
+      const li = document.createElement("li");
+      li.textContent = aviso;
+      list.append(li);
+    }
+    notice.append(heading, list);
+    box.append(notice);
+  }
+  box.hidden = false;
+}
+
+async function askCartaz(question) {
+  const status = $("#duv-status");
+  duvPending = true;
+  duvController = new AbortController();
+  const { signal } = duvController;
+  $("#duv-answer").hidden = true;
+  $("#duv-answer").setAttribute("aria-busy", "true");
+  resetCartazProgress();
+  $("#duv-attach").disabled = true;
+  $("#duv-img-remove").disabled = true;
+  syncDuvClear();
+  let stage = "envio";
+  let label = "Enviando a imagem";
+  const started = Date.now();
+  const tick = () => {
+    status.textContent = `${label}… ${Math.round((Date.now() - started) / 1000)} s (pode levar até 3 minutos)`;
+  };
+  setCartazStep("envio", "atual");
+  tick();
+  const timer = setInterval(tick, 1000);
+  let finished = false;
+  const handle = (event) => {
+    if (event.etapa === "lendo") {
+      setCartazStep("envio", "feita");
+      setCartazStep(stage = "extracao", "atual");
+      label = "Lendo o cartaz";
+      tick();
+    } else if (event.etapa === "extracao") {
+      setCartazStep("extracao", "feita");
+      showExtraction(event.extracao);
+    } else if (event.etapa === "analisando") {
+      setCartazStep(stage = "resposta", "atual");
+      label = "Analisando e conferindo a resposta";
+      tick();
+    } else if (event.etapa === "resposta") {
+      finished = true;
+      setCartazStep("resposta", event.modo === "multimodal" ? "feita" : "falhou");
+      showCartazAnswer(event);
+    } else if (event.etapa === "erro") {
+      finished = true;
+      setCartazStep(stage, "falhou");
+      showCartazError(event.erro);
+    }
+  };
+  try {
+    const imagem = await readAsBase64(duvImage.file);
+    const response = await fetch("/api/perguntar-imagem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pergunta: question, imagem }),
+      signal,
+    });
+    const type = response.headers.get("content-type") || "";
+    if (type.includes("application/json")) {
+      // Erro antes da leitura: arquivo, pergunta ou tamanho inválidos.
+      const result = await response.json();
+      finished = true;
+      setCartazStep("envio", "falhou");
+      showCartazError(result.erro || "Não foi possível enviar a imagem.");
+    } else if (!response.ok || !type.includes("application/x-ndjson") || !response.body) {
+      throw new Error("Servidor de consulta indisponível");
+    } else {
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        let nl;
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, nl).trim();
+          buffer = buffer.slice(nl + 1);
+          if (line) handle(JSON.parse(line));
+        }
+      }
+      if (buffer.trim()) handle(JSON.parse(buffer));
+      if (!finished) throw new Error("Resposta incompleta");
+    }
+  } catch {
+    if (!signal.aborted) {
+      setCartazStep(stage, "falhou");
+      showCartazError("A leitura do cartaz foi interrompida ou está indisponível agora. Tente de novo em instantes.");
+    }
+  } finally {
+    clearInterval(timer);
+    duvPending = false;
+    duvController = null;
+    $("#duv-answer").removeAttribute("aria-busy");
+    $("#duv-attach").disabled = false;
+    $("#duv-img-remove").disabled = false;
+    if (!signal.aborted) status.textContent = "";
+    syncDuvClear();
+  }
 }
 
 async function askDuvida(raw) {
   if (duvPending) return;
   const status = $("#duv-status"), target = "#duv-answer";
   const question = raw.trim();
-  if (!question) { status.textContent = "Digite sua dúvida."; return; }
+  if (!question) { status.textContent = duvImage ? "Escreva sua pergunta sobre o cartaz." : "Digite sua dúvida."; return; }
+  if (duvImage) return askCartaz(question);
+  resetCartazProgress();
   duvPending = true;
   duvController = new AbortController();
   const { signal } = duvController;
@@ -1371,6 +1694,32 @@ $("#ask-form").addEventListener("submit", (e) => { e.preventDefault(); ask($("#a
 $("#duv-form").addEventListener("submit", (e) => { e.preventDefault(); askDuvida($("#duv-q").value); });
 $("#duv-q").addEventListener("input", syncDuvClear);
 $("#duv-clear").addEventListener("click", clearDuvida);
+$("#duv-attach").addEventListener("click", () => $("#duv-img").click());
+$("#duv-img").addEventListener("change", (e) => setDuvImage(e.target.files[0]));
+$("#duv-img-remove").addEventListener("click", () => {
+  clearDuvImage();
+  $("#duv-status").textContent = "Imagem removida.";
+  $("#duv-attach").focus();
+});
+// Arrastar o arquivo para a caixa ou colar (Ctrl+V) uma imagem copiada.
+(function setupDropAndPaste() {
+  const zone = $("#pergunte-duvidas");
+  const hasFile = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  zone.addEventListener("dragover", (e) => { if (hasFile(e)) { e.preventDefault(); zone.classList.add("drop-on"); } });
+  zone.addEventListener("dragleave", (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove("drop-on"); });
+  zone.addEventListener("drop", (e) => {
+    if (!hasFile(e)) return;
+    e.preventDefault();
+    zone.classList.remove("drop-on");
+    setDuvImage(e.dataTransfer.files[0]);
+  });
+  $("#duv-q").addEventListener("paste", (e) => {
+    const item = [...(e.clipboardData?.items || [])].find((i) => i.kind === "file" && i.type.startsWith("image/"));
+    if (!item) return;
+    e.preventDefault();
+    setDuvImage(item.getAsFile());
+  });
+})();
 $$(".duv-ex").forEach((b) => b.addEventListener("click", () => { $("#duv-q").value = b.textContent; askDuvida(b.textContent); }));
 $("#ask-q").addEventListener("input", syncClearSearch);
 $$(".ask-ex").forEach((b) => b.addEventListener("click", () => { $("#ask-q").value = b.textContent; ask(b.textContent); }));

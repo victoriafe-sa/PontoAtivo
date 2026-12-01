@@ -85,6 +85,8 @@ class Settings:
     max_generation_attempts: int = 3
     # Modelo da barra do mapa (só classifica a pergunta); vazio = o mesmo das respostas.
     ollama_map_model: str = ""
+    # Modelo com visão que lê os cartazes enviados no site; vazio = o mesmo das respostas.
+    ollama_image_model: str = ""
 
     @classmethod
     def from_env(cls, root: Path | None = None) -> "Settings":
@@ -124,6 +126,7 @@ class Settings:
             ).rstrip("/"),
             ollama_model=os.getenv("PONTOATIVO_OLLAMA_MODEL", "gemma4:12b"),
             ollama_map_model=os.getenv("PONTOATIVO_OLLAMA_MODEL_MAPA", "").strip(),
+            ollama_image_model=os.getenv("PONTOATIVO_OLLAMA_MODEL_IMAGEM", "").strip(),
             ollama_timeout_seconds=_env_float("PONTOATIVO_OLLAMA_TIMEOUT", 180.0),
             ollama_num_ctx=_env_int("PONTOATIVO_OLLAMA_NUM_CTX", 8192, minimum=1024),
             ollama_num_predict=_env_int("PONTOATIVO_OLLAMA_NUM_PREDICT", 400, minimum=64),
@@ -165,6 +168,11 @@ class Settings:
     def map_model(self) -> str:
         """Modelo que classifica as perguntas da barra do mapa."""
         return self.ollama_map_model or self.ollama_model
+
+    @property
+    def image_model(self) -> str:
+        """Modelo com visão que transcreve os cartazes enviados."""
+        return self.ollama_image_model or self.ollama_model
 
     def ensure_directories(self) -> None:
         """Cria apenas os diretórios de dados utilizados em execução."""
