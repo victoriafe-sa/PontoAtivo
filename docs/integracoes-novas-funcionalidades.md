@@ -165,7 +165,14 @@ A origem pública precisa ser HTTPS, sem caminho, consulta ou credenciais. Use u
 banco de demonstração separado: o túnel publica a aplicação, inclusive cadastro e
 participação em encontros. Acesso de administrador local fica desativado atrás do
 proxy. Confirme que o serviço usado sobrescreve `X-Forwarded-For`. Encerre o SSH
-para tirar o endereço do ar. O túnel não foi iniciado nesta entrega.
+para tirar o endereço do ar.
+
+Em 01/12/2026, a demonstração foi validada de ponta a ponta pelo localhost.run
+com um banco temporário e sem chaves reais de API. A página e a API responderam
+por HTTPS, o cadastro de teste emitiu um cookie `Secure`, `HttpOnly` e
+`SameSite=Strict`, e as requisições de origem inválida e de acesso administrativo
+receberam HTTP 403. O túnel e o servidor foram encerrados. A URL deixou de
+servir a aplicação, retornando HTTP 502 após o encerramento.
 
 ## Rastreabilidade
 
