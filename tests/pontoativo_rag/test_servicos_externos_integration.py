@@ -38,5 +38,9 @@ def test_rota_real(perfil):
         pytest.skip('PONTOATIVO_ORS_API_KEY não configurada')
     rota = ServicosExternos(ors_key=chave).rota((-15.8, -47.9), (-15.79, -47.88), perfil)
     assert rota['distancia_m'] > 0
+    assert rota['duracao_s'] > 0
     assert len(rota['linha']) >= 2
+    assert all(len(ponto) == 2 for ponto in rota['linha'])
+    assert rota['passos']
+    assert all(passo['instrucao'] and passo['distancia_m'] >= 0 for passo in rota['passos'])
     assert rota['perfil'] == perfil

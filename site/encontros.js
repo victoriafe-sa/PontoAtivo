@@ -290,7 +290,7 @@
     if (!holidaysByYear.has(year)) {
       holidaysByYear.set(year, api("/api/feriados?ano=" + year).then(r => r.feriados).catch(() => {
         holidaysByYear.delete(year);
-        return [];
+        return null;
       }));
     }
     return holidaysByYear.get(year);
@@ -353,7 +353,12 @@
   async function enrichCard(event, holidayEl, weatherEl) {
     const start = new Date(event.inicio);
     const day = dayKey.format(start);
-    const holiday = (await holidaysOf(Number(day.slice(0, 4)))).find(h => h.data === day);
+    const holidays = await holidaysOf(Number(day.slice(0, 4)));
+    const holiday = holidays?.find(h => h.data === day);
+    if (holidays === null) {
+      holidayEl.textContent = "Não foi possível consultar os feriados. Tente atualizar os encontros.";
+      holidayEl.hidden = false;
+    }
     if (holiday) {
       holidayEl.textContent = `Feriado: ${holiday.nome}. Confira se o local abre neste dia.`;
       holidayEl.hidden = false;
@@ -362,7 +367,12 @@
     const daysAhead = (start - Date.now()) / 864e5;
     if (!place || place.lat == null || daysAhead < -0.1 || daysAhead > FORECAST_DAYS) return;
     const weather = await weatherOf(place, event.inicio);
-    if (!weather || !weather.disponivel) return;
+    if (!weather) {
+      weatherEl.textContent = "Previsão indisponível no momento. Tente atualizar os encontros.";
+      weatherEl.hidden = false;
+      return;
+    }
+    if (!weather.disponivel) return;
     weatherEl.textContent = describeWeather(weather);
     weatherEl.title = "Fonte: Open-Meteo";
     weatherEl.hidden = false;
