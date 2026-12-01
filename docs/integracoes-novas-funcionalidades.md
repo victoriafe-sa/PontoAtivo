@@ -53,11 +53,12 @@ A escolha por custo não substitui essa avaliação.
 
 ## Mapa, piscinas e encontros
 
-- **Segurança:** camada opcional com 37 polígonos oficiais, 33 RAs com indicador e
-  quatro sem dado comparável. SSP-DF 2025 e população IPEDF. Cinza significa ausência
-  de dado; azul não significa segurança. Não há recorte por mulheres. Limites atuais
-  podem diferir dos limites usados nas estatísticas. O script
-  `scripts/gerar_camada_seguranca.py` reproduz a junção com um GeoJSON oficial.
+- **Segurança:** o mapa tem dois indicadores anuais. A camada geral usa registros
+  da SSP-DF e população do IPEDF. A camada separada de violência doméstica e
+  familiar usa as 23.066 ocorrências por RA da tabela 1 do relatório SSP-DF
+  001/2026, no recorte da Lei Maria da Penha. As contagens são absolutas e não
+  medem risco em ruas, parques ou encontros. Cinza indica que a fonte não publica
+  dado separado para a região. Limites atuais podem diferir dos limites estatísticos.
 - **Piscinas:** 14 cadastros vinculados: 11 COPs, Clube Naval, AABB e Minas Brasília.
   Os clubes originais continuam na categoria clube; regras de acesso e cobrança
   são preservadas. Clubes sem coordenadas verificadas ficam sem pino. Os pinos dos
@@ -67,13 +68,14 @@ A escolha por custo não substitui essa avaliação.
 - **Clima:** nascer/pôr do sol do dia do encontro em Brasília via Open-Meteo;
   mantém aviso aproximado por hora fixa se a informação solar estiver ausente.
   Cache de previsão no servidor por 30 minutos e renovação do cache do navegador.
-- **Mudança de previsão:** participante recebe aviso no cartão quando os alertas
-  climáticos mudam durante a sessão aberta. Não há e-mail/push, execução com a
-  página fechada ou histórico persistente entre sessões. Só cartões consultados
-  nessa sessão podem ser comparados.
-- **Funcionamento:** aviso para confirmar abertura; se o cadastro trouxer `hor`,
-  apresenta esse texto. Ainda não há horários estruturados suficientes para afirmar
-  automaticamente que um local estará aberto ou fechado.
+- **Mudança de previsão:** com o servidor ligado, uma rotina consulta encontros
+  futuros a cada 30 minutos e registra quando chuva, UV ou temperatura cruzam os
+  limiares dos avisos. Quem participava naquele momento vê a mudança na agenda
+  mesmo depois de fechar e reabrir o site. A entrega é na agenda do PontoAtivo.
+- **Funcionamento:** horários regulares publicados pelo Brasília Ambiental para
+  seis parques são comparados com o início do encontro em horário de Brasília.
+  Os horários podem mudar em feriados e por manutenção. Para locais sem dados,
+  o cartão orienta a confirmar diretamente.
 - **Gênero:** permanecem as regras de público e os alertas sem expor contagens por
   gênero; a autodeclaração não equivale a identidade verificada.
 
@@ -82,21 +84,16 @@ O texto exclui Sobradinho. Não é confirmação de funcionamento atual.
 
 ## Paradas de ônibus
 
-Não foi confirmado um GTFS oficial atualizado disponível para download. O mapa
-mostra um link ao DF no Ponto e informa que a parada próxima não está confirmada.
-Não há pontos fictícios. O importador está pronto para um ZIP GTFS validado:
+O mapa usa o GeoJSON público WFS `semob:ponto_parada_v2025`, consultado em
+01/12/2026, com carga informada pela Semob-DF de 23/03/2026. São 6.687 registros
+ativos na resposta oficial e 3.897 locais associados a uma parada em até 3 km.
+A distância é em linha reta. O importador usa a geometria publicada e preserva
+registros distintos mesmo quando compartilham um código de parada.
 
-```sh
-python3 scripts/importar_paradas_gtfs.py /caminho/feed.zip \
-  --fonte https://endereco-oficial-do-feed \
-  --data-fonte AAAA-MM-DD --consultado-em AAAA-MM-DD
-```
-
-Importa `stops.txt` (UTF-8, inclusive BOM), valida campos, exclui estações agregadas
-`location_type != 0`, coordenadas fora do DF e IDs duplicados. Associa a parada
-mais próxima em até 3 km, em linha reta; não informa tempo de caminhada, rota
-acessível, linhas ou horários. A saída `site/data/paradas-proximas.json` é lida pelo
-mapa. Fonte e datas são obrigatórias; o atual arquivo vazio declara indisponibilidade.
+O script `scripts/importar_paradas_semob.py /caminho/paradas.geojson` atualiza o
+catálogo a partir de uma cópia completa da camada. A URL WFS consta no script e
+em `site/data/paradas-proximas.json`. O importador GTFS continua disponível para
+feeds com data e origem comprovadas.
 
 ## Demonstração por SSH reverso
 

@@ -224,3 +224,47 @@ def test_preferencias_podem_ser_editadas_e_apagadas(tmp_path):
 
     accounts.update_preferences(user["id"], {"esportes": [], "regiao": ""})
     assert accounts.current(token)["preferencias"] == {"esportes": [], "regiao": ""}
+
+
+def test_alerta_climatico_persiste_so_para_quem_ja_participava(app):
+    from pontoativo_rag.alertas_clima import atualizar_alertas
+
+    db, _, meetings, users = app
+    event_id = meetings.criar_encontro(users[0]['id'], event(formato='grupo', capacidade=5))['id']
+    meetings.entrar(event_id, users[1]['id'])
+
+    class Clima:
+        chuva = 30
+
+        def clima(self, lat, lon, quando, *, incluir_ar):
+            assert not incluir_ar
+            return dict(disponivel=True, chance_chuva=self.chuva, uv=3, temperatura=24)
+
+    clima = Clima()
+    locais = {'campo-1': {'lat': -15.8, 'lon': -47.9}}
+    t0 = datetime.now(timezone.utc)
+    atualizar_alertas(db, locais, clima, t0)
+    assert meetings.listar_encontros({}, users[1]['id'])[0]['previsao_alterada_em'] is None
+    clima.chuva = 65
+    t1 = t0 + timedelta(minutes=30)
+    atualizar_alertas(db, locais, clima, t1)
+    atualizar_alertas(db, locais, clima, t1 + timedelta(minutes=30))
+    meetings.entrar(event_id, users[2]['id'])
+    reopened = Meetings(Database(db.path), list(meetings.places.values()))
+    for user in users[:2]:
+        assert reopened.listar_encontros({}, user['id'])[0]['previsao_alterada_em'] == t1.isoformat()
+    assert reopened.listar_encontros({}, users[2]['id'])[0]['previsao_alterada_em'] is None
+    assert reopened.listar_encontros({})[0]['previsao_alterada_em'] is None
+    meetings.sair(event_id, users[1]['id'])
+    assert meetings.entrar(event_id, users[1]['id'])['previsao_alterada_em'] is None
+
+
+def test_horario_regular_compara_hora_de_brasilia_e_limite_de_fechamento(app):
+    db, _, meetings, users = app
+    horarios = {'fonte': 'https://www.ibram.df.gov.br/', 'locais': {'campo-1': {'abre': '06:00', 'fecha': '19:00'}}}
+    meetings = Meetings(db, list(meetings.places.values()), horarios=horarios)
+    base = (datetime.now(timezone.utc) + timedelta(days=2)).replace(hour=22, minute=0)
+    dentro = meetings.criar_encontro(users[0]['id'], event(inicio=(base - timedelta(minutes=1)).isoformat()))
+    fora = meetings.criar_encontro(users[1]['id'], event(inicio=base.isoformat()))
+    assert dentro['funcionamento']['fora_do_horario'] is False
+    assert fora['funcionamento']['fora_do_horario'] is True

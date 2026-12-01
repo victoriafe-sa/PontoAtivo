@@ -70,7 +70,6 @@
   }
 
   function setUser(value) {
-    if (user?.id !== value?.id) forecastSeen.clear();
     user = value;
     byId("meeting-account-label").textContent = user
       ? "Sua conta · " + user.apelido
@@ -227,8 +226,26 @@
     for (const text of timeAlerts(event)) {
       const li = node("li", text); li.dataset.timeAlert = ""; alerts.append(li);
     }
-    const local = placeMap.get(event.local.id);
-    alerts.append(node("li", local?.hor ? `Funcionamento informado: ${local.hor}. Confirme com o local se o encontro cabe nesse horário.` : "Horário de funcionamento não confirmado: consulte o local antes de ir."));
+    if (["aberto", "lotado"].includes(event.estado)) {
+      const hours = event.funcionamento;
+      if (hours) {
+        const prefix = hours.fora_do_horario ? "O encontro começa fora do horário publicado." : "Horário regular publicado";
+        const row = node("li", `${prefix} Das ${hours.abre} às ${hours.fecha}. Confirme alterações e feriados. `);
+        const source = node("a", "Brasília Ambiental");
+        source.href = hours.fonte;
+        source.target = "_blank";
+        source.rel = "noopener";
+        row.append(source);
+        alerts.append(row);
+      } else {
+        alerts.append(node("li", "Horário de funcionamento não confirmado: consulte o local antes de ir."));
+      }
+    }
+    if (event.previsao_alterada_em) {
+      const aviso = node("li", `A previsão mudou em ${dateFormat.format(new Date(event.previsao_alterada_em))}. Confira os avisos atualizados antes de sair.`);
+      aviso.setAttribute("role", "status");
+      alerts.append(aviso);
+    }
     if (event.alerta_regiao) {
       const r = event.alerta_regiao;
       const vezes = r.vezes_media_df.toFixed(1).replace(".", ",");
@@ -289,7 +306,6 @@
   const dayKey = new Intl.DateTimeFormat("en-CA", {timeZone: "America/Sao_Paulo"});
   const holidaysByYear = new Map();
   const weatherByKey = new Map();
-  const forecastSeen = new Map();
   const FORECAST_DAYS = 15;
 
   function holidaysOf(year) {
@@ -391,17 +407,6 @@
         if (Number.isFinite(+sunrise) && Number.isFinite(+sunset)) {
           alerts.querySelectorAll("[data-time-alert]").forEach(el => el.remove());
           if (start < sunrise || start >= sunset) alerts.append(node("li", "Encontro sem luz do dia: prefira locais iluminados e combine a ida e a volta. Pôr do sol previsto às " + new Intl.DateTimeFormat("pt-BR", {timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit"}).format(sunset) + " (Brasília)."));
-        }
-      }
-      const signature = JSON.stringify(weatherAlerts(weather, start));
-      if (event.participando) {
-        const previous = forecastSeen.get(event.id);
-        if (previous && previous.signature !== signature) {
-          forecastSeen.set(event.id, {signature, changed: true});
-        } else if (!previous) forecastSeen.set(event.id, {signature, changed: false});
-        if (forecastSeen.get(event.id).changed) {
-          const notice = node("li", "A previsão mudou desde sua última consulta. Confira os avisos atualizados e combine com o grupo.");
-          notice.setAttribute("role", "status"); alerts.append(notice);
         }
       }
       for (const text of weatherAlerts(weather, start)) alerts.append(node("li", text));

@@ -1,0 +1,30 @@
+{
+  "fonte": "https://ibram.df.gov.br/horario-de-funcionamento-dos-parques-ecologicos-do-df/",
+  "consultado_em": "2026-12-01",
+  "locais": {
+    "ibram-0": {
+      "abre": "06:00",
+      "fecha": "19:00"
+    },
+    "ibram-12": {
+      "abre": "06:00",
+      "fecha": "22:00"
+    },
+    "ibram-14": {
+      "abre": "06:00",
+      "fecha": "20:00"
+    },
+    "ibram-15": {
+      "abre": "06:00",
+      "fecha": "22:00"
+    },
+    "ibram-38": {
+      "abre": "06:00",
+      "fecha": "18:00"
+    },
+    "ibram-41": {
+      "abre": "06:00",
+      "fecha": "20:00"
+    }
+  }
+}

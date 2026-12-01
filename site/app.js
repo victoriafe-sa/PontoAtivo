@@ -340,7 +340,8 @@ async function loadSafetyLayer() {
         polygon.bindPopup(`<strong>${esc(p.nome)}</strong><p>${p.taxa_100mil == null ? "Sem dado comparável nesta RA." : `${esc(p.taxa_100mil)} ocorrências por 100 mil moradores (${esc(p.ano)}). ${p.alerta ? "Acima do limiar de alerta." : "Abaixo do limiar de alerta; não significa ausência de risco."}`}</p><p>Indicador anual por RA: C.V.L.I., roubo a transeunte e estupro. Não mede risco individual nem tem recorte por mulheres.</p><p>SSP-DF / IPEDF; limites IDE-DF. Consulta: ${esc(data.consultado_em)}.</p><p>${esc(data.observacao)}</p>`);
       },
     });
-    L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {collapsed: false}).addTo(map);
+    const controls = L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {collapsed: false}).addTo(map);
+    addDomesticViolenceLayer(data, controls).catch(() => {});
     const legend = L.control({position: "bottomleft"});
     legend.onAdd = () => {
       const el = L.DomUtil.create("div", "safety-legend");
@@ -356,6 +357,40 @@ async function loadSafetyLayer() {
     notice.onAdd = () => { const el = L.DomUtil.create("div", "safety-legend"); el.textContent = "Indicador por RA indisponível."; return el; };
     notice.addTo(map);
   }
+}
+
+async function addDomesticViolenceLayer(boundaries, controls) {
+  const response = await fetch("data/violencia-domestica-ras.json");
+  if (!response.ok) return;
+  const data = await response.json();
+  const key = value => norm(value).replace(/[^a-z0-9]/g, "");
+  const counts = new Map(Object.entries(data.regioes).map(([name, count]) => [key(name), count]));
+  const aliases = {scia: "sciaestrutural", solnascenteepordosol: "solnascentepordosol"};
+  const countFor = feature => {
+    const name = key(feature.properties.nome);
+    return counts.get(aliases[name] || name);
+  };
+  const violence = L.geoJSON(boundaries, {
+    style: feature => {
+      const count = countFor(feature);
+      return {color: count == null ? "#777" : "#7c3aed", weight: 1,
+        fillOpacity: count == null ? 0.17 : count < 300 ? 0.20 : count < 1000 ? 0.36 : 0.54};
+    },
+    onEachFeature(feature, polygon) {
+      const count = countFor(feature);
+      polygon.bindPopup(`<strong>${esc(feature.properties.nome)}</strong><p>${count == null ? "Sem dado separado nesta região." : `${fmt(count)} ocorrências registradas em ${esc(data.ano)}.`}</p><p>Violência doméstica e familiar no recorte da Lei Maria da Penha. Contagem anual por RA. Não estima o risco em ruas, parques ou encontros.</p><a href="${esc(data.fonte)}" target="_blank" rel="noopener">Relatório da SSP-DF, tabela 1</a>`);
+    },
+  });
+  controls.addOverlay(violence, "Violência doméstica e familiar · SSP-DF 2025");
+  const legend = L.control({position: "bottomleft"});
+  legend.onAdd = () => {
+    const el = L.DomUtil.create("div", "safety-legend");
+    el.textContent = "Violência doméstica e familiar · SSP-DF 2025 · Roxo claro: menos de 300 registros · Médio: 300–999 · Escuro: 1.000 ou mais · Cinza: sem dado separado. As contagens não medem risco em espaços esportivos.";
+    L.DomEvent.disableClickPropagation(el);
+    return el;
+  };
+  map.on("overlayadd", event => { if (event.layer === violence) legend.addTo(map); });
+  map.on("overlayremove", event => { if (event.layer === violence) legend.remove(); });
 }
 
 function meetupCount(r) {
@@ -424,11 +459,14 @@ function renderAccessibilityMatrix(r) {
 }
 
 let paradasProximas = null;
-fetch("data/paradas-proximas.json").then(r => r.ok ? r.json() : null).then(data => { paradasProximas = data; }).catch(() => {});
+fetch("data/paradas-proximas.json").then(r => r.ok ? r.json() : null).then(data => {
+  paradasProximas = data;
+  for (const slot of $$("[data-parada-local]")) slot.innerHTML = paradaHtml({id: slot.dataset.paradaLocal});
+}).catch(() => {});
 function paradaHtml(r) {
   const stop = paradasProximas?.locais?.[r.id];
   if (!stop) return '<p class="meta">Parada próxima não confirmada. <a href="https://dfnoponto.semob.df.gov.br/" target="_blank" rel="noopener">Consultar ônibus no DF no Ponto</a>.</p>';
-  return `<p class="meta">🚏 ${esc(stop.nome)} · ${esc(stop.distancia_m)} m em linha reta (não é rota a pé). Fonte: ${esc(paradasProximas.fonte)} · Dados: ${esc(paradasProximas.data_fonte)} · Consulta: ${esc(paradasProximas.consultado_em)}.</p>`;
+  return `<p class="meta">🚏 ${esc(stop.nome)}${stop.codigo ? ` · Parada ${esc(stop.codigo)}` : ""} · ${esc(stop.distancia_m)} m em linha reta. <a href="${esc(paradasProximas.fonte)}" target="_blank" rel="noopener">${esc(paradasProximas.fonte_nome || "Fonte dos dados")}</a> · Dados: ${esc(paradasProximas.data_fonte)}.</p>`;
 }
 
 function details(r, compact) {
@@ -449,7 +487,7 @@ function details(r, compact) {
     ${cond ? `<p class="meta">${cond}</p>` : ""}
     ${r.tel ? `<p class="meta">☎ ${esc(r.tel)}</p>` : ""}
     ${r.obs && (!compact || r.t === "piscina") ? `<p class="meta obs">${esc(r.obs)}</p>` : ""}
-    ${paradaHtml(r)}
+    <div data-parada-local="${esc(r.id)}">${paradaHtml(r)}</div>
     ${renderAccessibilityMatrix(r)}
     <p class="src">Fonte: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · Dados de ${esc(r.data)}` : ""}${r.lat == null ? " · <strong>Localização exata pendente</strong>" : ""}${revDate}</p>`;
 }
@@ -823,6 +861,7 @@ function cardHtml(r) {
     cond ? `<p>${cond}</p>` : "",
     r.tel ? `<p><b>Telefone:</b> ${esc(r.tel)}</p>` : "",
     r.obs ? `<p>${esc(r.obs)}</p>` : "",
+    `<div data-parada-local="${esc(r.id)}">${paradaHtml(r)}</div>`,
     renderAccessibilityMatrix(r),
     `<p class="src">Fonte: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · dados de ${esc(r.data)}` : ""}${r.reviewed_at ? ` · revisado em ${esc(r.reviewed_at)}` : ""}</p>`,
   ].join("");

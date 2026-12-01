@@ -13,12 +13,13 @@ import posixpath
 import re
 import unicodedata
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock, Thread
 
 from .persistencia import Database, ApiError
 from .contas import Accounts, SESSION_SECONDS
 from .encontros import Meetings
 from .amigos import Amigos
+from .alertas_clima import monitorar_clima
 from .agentes.imagem import ExtracaoInvalida, ImagemInvalida, MAX_BYTES, preparar_imagem
 from .configuracao import Settings
 from .geracao import LLMUnavailable, OllamaClient
@@ -637,21 +638,34 @@ def main():
         raise ValueError("O banco de contas deve ficar fora dos arquivos públicos.")
     database = Database(database_path)
     places = json.loads((static_dir / "data/locais-encontros.json").read_text(encoding="utf-8"))
+    horarios = json.loads((static_dir / 'data/horarios-locais.json').read_text(encoding='utf-8'))
+    # locais.js é um artefato gerado: só interpretamos o JSON, sem executar JavaScript.
+    catalogo = (static_dir / 'data/locais.js').read_text(encoding='utf-8')
+    dados_locais = catalogo.split('window.PA_LOCAIS = ', 1)[1].strip().removesuffix(';')
+    coordenadas = {p['id']: p for p in json.loads(dados_locais)}
+    services = ServicosExternos(ors_key=os.getenv("PONTOATIVO_ORS_API_KEY", ""))
     handler = partial(
         Handler, chat=Chat(settings), accounts=Accounts(database, regions={place["regiao"] for place in places if place.get("regiao")}),
-        meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root)),
+        meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root), horarios=horarios),
         friends=Amigos(database),
         public_origin=public_origin,
         # Rotas a pé e para cadeira de rodas: chave gratuita do openrouteservice.
-        services=ServicosExternos(ors_key=os.getenv("PONTOATIVO_ORS_API_KEY", "")),
+        services=services,
         # Só ative atrás de um proxy HTTPS local que sobrescreva X-Forwarded-For.
         trust_proxy=os.getenv("PONTOATIVO_PROXY_CONFIAVEL", "").strip() in {"1", "sim", "true"},
         directory=static_dir,
     )
     with ThreadingHTTPServer(("127.0.0.1", args.porta), handler) as server:
         print(f"PontoAtivo: http://127.0.0.1:{args.porta}/", flush=True)
-        print(f"Modelo do mapa: {settings.map_model} · modelo das dúvidas: {settings.ollama_model}", flush=True)
-        server.serve_forever()
+        modelo_duvidas = settings.ollama_model if settings.llm_provider == "ollama" else settings.llm_api_model
+        print(f"Modelo do mapa: {settings.map_model} · modelo das dúvidas: {modelo_duvidas}", flush=True)
+        parar = Event()
+        worker = Thread(target=monitorar_clima, args=(database, coordenadas, services, parar), daemon=True)
+        worker.start()
+        try:
+            server.serve_forever()
+        finally:
+            parar.set()
 
 
 if __name__ == "__main__":
