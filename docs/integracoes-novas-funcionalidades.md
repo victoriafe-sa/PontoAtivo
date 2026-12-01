@@ -68,11 +68,18 @@ pressão na cota gratuita. A coluna de tempo inclui espera, recuperação e revi
 | Q05 · Acessibilidade no PEC de Ceilândia | Recuperação sem geração | 45,20 s |
 | Q06 · Faltas graves nos COPs | Resposta com o documento esperado (DOC-003) | 86,23 s |
 | Q14 · Pergunta sem resposta no acervo | Abstenção esperada | 0,14 s |
+| Q02 · Modalidades do COP Setor O | Resposta com o documento esperado (DOC-004) | 32,55 s |
+| Q07 · Horário das aulas nos COPs | Recuperação sem geração | 88,72 s |
+| Q08 · Decreto sobre acessibilidade em instalações esportivas | Resposta com o documento esperado (DOC-013) | 109,27 s |
+| Q10 · Programa Semear | Recuperação sem geração | 44,94 s |
+| Q15 · Pergunta sem resposta no acervo | Abstenção esperada | 0,17 s |
 
 A presença de uma fonte do gabarito é uma medida de cobertura das referências.
-Ela não mede a correção de todas as afirmações. A opção gratuita passou em três
-das quatro perguntas respondíveis nesse critério. A amostra ainda não sustenta
-uma troca geral de provedor ou uma estimativa de latência sem espaçamento.
+Ela não mede a correção de todas as afirmações. A opção gratuita passou em cinco
+das oito perguntas respondíveis (62,5%) e se absteve corretamente nas duas sem
+resposta. A mediana para as perguntas respondíveis ficou em 65,72 s, incluindo
+o espaçamento. A amostra ainda não sustenta uma troca geral de provedor ou uma
+estimativa de latência sem espaçamento.
 
 ## Mapa, piscinas e encontros
 
@@ -129,6 +136,12 @@ informe o contato público de operação em `PONTOATIVO_PUSH_CONTATO`, no format
 em **Ativar avisos no navegador**. O recurso requer HTTPS ou localhost, suporte a
 Web Push e permissão do navegador. Cada inscrição pertence à conta. A mensagem
 mostra apenas que a previsão mudou, e a agenda mantém o aviso salvo.
+
+Em 01/12/2026, a entrega foi testada no Chrome com uma conta temporária e uma
+mudança de previsão simulada. O provedor Web Push respondeu HTTP 201, e o service
+worker confirmou que `showNotification` terminou depois de fechar a aba. A
+consulta de previsão ao vivo foi testada separadamente. O Open-Meteo respondeu
+HTTP 503 por sobrecarga, inclusive para uma consulta de temperatura de um dia.
 
 ## Paradas de ônibus
 

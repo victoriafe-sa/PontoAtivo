@@ -48,8 +48,17 @@ class PushClima:
         from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
         from py_vapid import Vapid
 
+        url = urlsplit(contato)
+        email = url.scheme == 'mailto' and re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', url.path)
+        site = (url.scheme == 'https' and url.hostname and not url.username and not url.password
+                and not re.search(r'\s', contato))
+        if not (email or site) or url.query or url.fragment:
+            raise ValueError('PONTOATIVO_PUSH_CONTATO deve ser um contato mailto: ou uma URL HTTPS.')
         self.db = database
-        self.vapid = Vapid.from_file(arquivo)
+        chave = Vapid.from_file(arquivo).private_key
+        # RFC 8292 admite HTTPS no contato. py-vapid aplica uma regra de e-mail
+        # mais estreita por padrão, então validamos o formato acima.
+        self.vapid = Vapid(private_key=chave, conf={'no-strict': bool(site)})
         self.contato = contato
         raw = self.vapid.public_key.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
         self.chave_publica = base64.urlsafe_b64encode(raw).decode().rstrip('=')
@@ -75,6 +84,7 @@ class PushClima:
                        (validar_endpoint(endpoint), usuario))
 
     def avisar(self, evento, atualizado_em):
+        from py_vapid import VapidException
         from pywebpush import webpush, WebPushException
         from requests import Session, RequestException
 
@@ -99,5 +109,5 @@ class PushClima:
                         self.cancelar(linha['user_id'], linha['endpoint'])
                     else:
                         logger.warning('Serviço de Web Push recusou um aviso de clima.')
-                except (ApiError, RequestException, ValueError):
+                except (ApiError, RequestException, VapidException, ValueError):
                     logger.warning('Não foi possível entregar um aviso por Web Push.')

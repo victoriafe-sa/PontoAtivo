@@ -664,10 +664,7 @@ def main():
         chave_push = Path(arquivo_push).resolve(strict=True)
         if chave_push.is_relative_to(static_dir):
             raise ValueError("A chave Web Push deve ficar fora dos arquivos públicos.")
-        contato = os.getenv("PONTOATIVO_PUSH_CONTATO", "")
-        if not contato.startswith(("mailto:", "https://")):
-            raise ValueError("PONTOATIVO_PUSH_CONTATO deve ser mailto: ou HTTPS.")
-        push = PushClima(database, chave_push, contato)
+        push = PushClima(database, chave_push, os.getenv("PONTOATIVO_PUSH_CONTATO", ""))
     handler = partial(
         Handler, chat=Chat(settings), accounts=Accounts(database, regions={place["regiao"] for place in places if place.get("regiao")}),
         meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root), horarios=horarios),

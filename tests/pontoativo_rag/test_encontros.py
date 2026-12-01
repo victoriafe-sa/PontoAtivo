@@ -282,8 +282,9 @@ def test_push_envia_apenas_a_participante_inscrito_e_sem_payload(app, tmp_path, 
     vapid = Vapid()
     vapid.generate_keys()
     vapid.save_key(str(key))
-    push = PushClima(db, key, 'mailto:demo@example.com')
+    push = PushClima(db, key, 'https://example.com/pontoativo')
     assert len(push.chave_publica) == 87
+    assert 'Authorization' in push.vapid.sign({'sub': push.contato, 'aud': 'https://fcm.googleapis.com'})
 
     def b64(size):
         return base64.urlsafe_b64encode(bytes(size)).decode().rstrip('=')
