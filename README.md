@@ -27,7 +27,7 @@ tempo real.
 | [`tests/`](tests/) | Testes automáticos do sistema principal e dos scripts de experimentos |
 | [`docs/agentes/`](docs/agentes/) | Documentação de cada agente (interpretação, pesquisa, análise e validação) e dos contratos entre eles |
 | [`docs/rag/`](docs/rag/) | Documentação do assistente: [como rodar](docs/rag/como-rodar.md), pipeline, chunking, embeddings e fontes |
-| [`docs/entregas/`](docs/entregas/) | Entregas das semanas 1 e 2 e [sistema multiagentes — 20/11](docs/entregas/semana-04/README.md) (arquitetura, auditoria e demonstração) |
+| [`docs/entregas/`](docs/entregas/) | Entregas das semanas 1 e 2, [sistema multiagentes — 20/11](docs/entregas/semana-04/README.md) (arquitetura, auditoria e demonstração) e [multimodalidade — semana 6](docs/entregas/semana-06/README.md) (cartaz com imagem, PDF e Markdown) |
 | [`docs/index.html`](docs/index.html) | Site de resultados dos experimentos (GitHub Pages) |
 | [`experimentos/`](experimentos/) | Experimentos com e sem RAG, piloto e [avaliação do assistente](experimentos/avaliacao-rag/) |
 | [`scripts/`](scripts/) | Rodar os experimentos e gerar o site de resultados |

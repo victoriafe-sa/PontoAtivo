@@ -1,0 +1,32 @@
+{
+  "modalidades": [
+    "texto",
+    "imagem"
+  ],
+  "pergunta": "Quais atividades acontecem pela manhã e onde?",
+  "extracao": {
+    "agente": "imagem",
+    "fonte": "I1",
+    "modelo": "gemma4:12b",
+    "sha256": "860084b16c20751e2b0884a2540f3235eb79533fa9fefc4de0c58434d6021429",
+    "legibilidade": "ilegivel",
+    "texto": "",
+    "campos": {
+      "atividades": [],
+      "horarios": [],
+      "local": [],
+      "datas": [],
+      "contato": []
+    },
+    "alertas": [
+      "A imagem está totalmente em branco ou sem conteúdo legível."
+    ]
+  },
+  "avisos": [
+    "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local.",
+    "A imagem está totalmente em branco ou sem conteúdo legível."
+  ],
+  "modo": "abstencao",
+  "itens": [],
+  "resposta": "Não consegui ler o cartaz. Envie uma imagem mais nítida."
+}
