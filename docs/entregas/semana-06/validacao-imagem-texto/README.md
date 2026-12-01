@@ -179,9 +179,27 @@ associação de atividade, dia, horário e local correta.
 | Lentidão | 20 s a 7 min por consulta; com o Mac na bateria ele dorme | Deixar o Mac na tomada e com a tampa aberta na apresentação; carregar o modelo antes |
 | Cartazes sintéticos, sem acento | Nenhum cartaz real foi testado | Ver sugestão 6 |
 
+## Rodada 6: ajuste do revisor (sugestão 1)
+
+Feito na branch `ajuste/revisor-cartaz`. No fluxo do cartaz, uma objeção de
+"temporalidade" é descartada **só** quando o trecho reprovado cita uma data escrita no
+cartaz e não fala em recorrência ("todo", "sempre"), "hoje", "atualmente" ou
+confirmação. Todas as outras objeções continuam valendo, e as descartadas ficam
+registradas no parecer (`objecoes_descartadas`). Sete testes automáticos cobrem o
+caso que descarta e cinco casos que **não** podem descartar.
+
+Medição limitada a 10 minutos, a pedido: deu tempo de rodar só o L1, uma vez.
+
+| Caso | Antes (rodadas 3–5) | Rodada 6 | Evidência |
+|---|---|---|---|
+| L1 | ❌ 4 de 4 reprovadas por "data futura" | ✅ As mesmas duas objeções de "data futura" foram descartadas; resposta publicada ("Futsal: sabado, 9h; Data: 12/12/2026" e "Local: Quadra Exemplo, Brasilia"). Ainda houve 1 correção por outro motivo; 8 min com a máquina em swap | [rodada-6/L1](resultados/rodada-6/L1.json) |
+
+Uma execução mostra que a regra age como planejado, não mede a taxa de acerto. Falta
+repetir L1, D1 e B1 (3 vezes cada) com o Mac na tomada e sem outros apps abertos.
+
 ## O que sugerimos mudar
 
-Em ordem de prioridade. Nenhuma destas mudanças foi feita nesta branch.
+Em ordem de prioridade. A sugestão 1 foi aplicada na rodada 6; as demais não foram feitas.
 
 1. **Ajustar o critério de "temporalidade" do revisor para cartazes** (maior impacto).
    Hoje ele reprova "Futsal: sábado, 9h, em 12/12/2026" pedindo uma ressalva de data
