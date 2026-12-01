@@ -159,6 +159,13 @@ class OpenAIClient:
             raise LLMUnavailable("Configure PONTOATIVO_LLM_API_KEY no servidor.")
         if images:
             raise LLMUnavailable("Este cliente recebe apenas texto; imagens continuam no modelo local.")
+        lista = schema is not None and schema.get("type") == "array"
+        if lista:
+            # A API de respostas estruturadas trabalha melhor com um objeto na raiz.
+            # Os agentes continuam recebendo a lista exigida pelo contrato local.
+            schema = {"type": "object", "properties": {"itens": schema},
+                      "required": ["itens"], "additionalProperties": False}
+            system += '\nFormato JSON obrigatório: devolva um objeto com a lista no campo "itens".'
         payload = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -174,17 +181,33 @@ class OpenAIClient:
                 "name": "pontoativo", "schema": schema, "strict": False,
             }}
         try:
-            response = httpx.post(
-                self.base_url + "/chat/completions", json=payload,
-                headers={"Authorization": "Bearer " + self.api_key},
-                timeout=min(self.timeout_seconds, timeout_seconds) if timeout_seconds is not None else self.timeout_seconds,
-                follow_redirects=False,
-            )
+            limite = min(self.timeout_seconds, timeout_seconds) if timeout_seconds is not None else self.timeout_seconds
+            prazo = time.monotonic() + limite
+            for tentativa in range(2):
+                response = httpx.post(
+                    self.base_url + "/chat/completions", json=payload,
+                    headers={"Authorization": "Bearer " + self.api_key},
+                    timeout=limite if tentativa == 0 else max(0.1, prazo - time.monotonic()),
+                    follow_redirects=False,
+                )
+                if response.status_code != 429 or tentativa:
+                    break
+                try:
+                    espera = float(response.headers.get("Retry-After", ""))
+                except ValueError:
+                    break
+                if not 0 <= espera <= 30 or espera + 1 >= prazo - time.monotonic():
+                    break
+                time.sleep(espera)
             response.raise_for_status()
             choice = response.json()["choices"][0]
             content = choice["message"].get("content")
             if choice.get("finish_reason") != "stop" or not isinstance(content, str) or not content.strip():
                 raise LLMUnavailable("A API não devolveu uma resposta completa.")
+            if lista:
+                envelope = json.loads(content)
+                return json.dumps(envelope.get("itens") if isinstance(envelope, dict) else envelope,
+                                  ensure_ascii=False)
             return content.strip()
         except (httpx.HTTPError, KeyError, IndexError, TypeError, AttributeError, ValueError):
             # Não incluir corpo HTTP, chave ou pergunta nos erros apresentados ao usuário.

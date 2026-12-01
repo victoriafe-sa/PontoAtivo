@@ -20,8 +20,9 @@ disponíveis por configuração.
 A documentação da Groq consultada informa 30 requisições/minuto, 1.000/dia,
 8.000 tokens/minuto e 200.000/dia para GPT-OSS 120B no plano gratuito. Análise,
 validação e correções consomem chamadas separadas: 1.000 chamadas não equivalem
-necessariamente a 1.000 perguntas. Confira a cota efetiva na conta. HTTP 429 ou
-falha de API retorna o diagnóstico com fontes, sem migrar para um serviço pago.
+necessariamente a 1.000 perguntas. Confira a cota efetiva na conta. Em HTTP 429,
+o cliente repete uma vez se o `Retry-After` couber no prazo, até 30 segundos.
+Se a geração continuar indisponível, o app mostra os trechos recuperados.
 
 Para usar o plano gratuito, crie uma chave no painel da Groq e coloque **somente
 no `.env` local**, nunca no Git ou no navegador:
@@ -38,7 +39,10 @@ PONTOATIVO_LLM_API_MAX_TOKENS=2000
 Os campos vazios escolhem a URL e o modelo do provedor. Reinicie o servidor.
 Para voltar ao modo local, use `PONTOATIVO_LLM_PROVIDER=ollama`.
 A classificação do mapa e leitura de imagens permanecem no Ollama.
-Não foram feitas chamadas reais à API nem comparações de qualidade por falta de chave.
+A autenticação, a análise e a validação de uma fonte sintética foram confirmadas
+com a API real. Uma pergunta longa do catálogo encontrou falhas de citação
+literal e o limite de tokens do plano gratuito. A cobertura e a latência no
+catálogo ainda precisam de avaliação com um conjunto de perguntas.
 
 Fontes consultadas em 01/12/2026:
 - [Groq: limites](https://console.groq.com/docs/rate-limits)

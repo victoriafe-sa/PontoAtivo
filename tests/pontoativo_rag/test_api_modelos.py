@@ -87,3 +87,33 @@ def test_tunel_aceita_origem_e_modo_local():
     from pontoativo_rag.web import validar_origem_publica
     assert validar_origem_publica('https://demo.example/') == 'https://demo.example'
     assert validar_origem_publica('') is None
+
+
+def test_lista_estruturada_preserva_contrato_dos_agentes(monkeypatch):
+    schema = {'type': 'array', 'items': {'type': 'string'}}
+
+    def post(url, **kwargs):
+        body = kwargs['json']
+        envelope = body['response_format']['json_schema']['schema']
+        assert envelope['type'] == 'object'
+        assert envelope['properties']['itens'] == schema
+        return httpx.Response(200, request=httpx.Request('POST', url), json={
+            'choices': [{'finish_reason': 'stop', 'message': {'content': '{"itens":["futebol"]}'}}]})
+
+    monkeypatch.setattr(httpx, 'post', post)
+    client = OpenAIClient('https://api.example.test', 'modelo', 'segredo', provider='groq')
+    assert client.complete('regras', 'pergunta', schema=schema) == '["futebol"]'
+
+
+def test_api_repete_uma_vez_quando_retry_after_cabe_no_prazo(monkeypatch):
+    retornos = iter([(429, {}), (200, {'choices': [
+        {'finish_reason': 'stop', 'message': {'content': 'Tudo certo.'}}]})])
+
+    def post(url, **kwargs):
+        status, payload = next(retornos)
+        return httpx.Response(status, request=httpx.Request('POST', url),
+                              headers={'Retry-After': '0'}, json=payload)
+
+    monkeypatch.setattr(httpx, 'post', post)
+    client = OpenAIClient('https://api.example.test', 'modelo', 'segredo', provider='groq')
+    assert client.complete('regras', 'pergunta', timeout_seconds=5) == 'Tudo certo.'
