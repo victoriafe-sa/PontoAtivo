@@ -187,3 +187,53 @@ def test_avisos_do_sistema_nao_sao_evidencias_do_cartaz():
     assert "ressalvas" not in entrada["documentos"][0]["fonte"]
     assert entrada["documentos"][0]["texto"] == "Futsal às 9h"
     assert "transcrição automática" in resultado["avisos"][0]
+
+
+# ---------- objeções do revisor à data anunciada no cartaz (issue #32) ----------
+CARTAZ = "Futsal: sabado, 9h\nLocal: Quadra Exemplo\nData: 12/12/2026"
+
+
+def _parecer(trecho, criterio="temporalidade"):
+    return {"aprovado": False, "criterios": {"sustentacao": True, "condicoes": True, "completude": True,
+                                             "temporalidade": criterio != "temporalidade",
+                                             "lacunas_conflitos": True},
+            "problemas": [{"item": 1, "trecho_rascunho": trecho, "criterio": criterio,
+                           "correcao": "Indique que é uma data futura programada."}]}
+
+
+def test_descarta_objecao_a_data_escrita_no_cartaz():
+    from pontoativo_rag.agentes.multimodal import ajustar_parecer_cartaz
+    ajustado = ajustar_parecer_cartaz(_parecer("Futsal: sábado, 9h, em 12/12/2026."), CARTAZ)
+    assert ajustado["aprovado"] is True
+    assert ajustado["criterios"]["temporalidade"] is True
+    assert len(ajustado["objecoes_descartadas"]) == 1
+
+
+@pytest.mark.parametrize("trecho, criterio", [
+    ("Futsal todo sábado às 9h, em 12/12/2026.", "temporalidade"),   # recorrência
+    ("Futsal hoje às 9h, em 12/12/2026.", "temporalidade"),           # apresentado como atual
+    ("Futsal: sábado, 9h, em 13/12/2026.", "temporalidade"),          # data que não está no cartaz
+    ("Futsal: sábado, 9h.", "temporalidade"),                         # sem data: objeção legítima
+    ("Futsal: sábado, 9h, em 12/12/2026.", "completude"),             # outro critério
+])
+def test_mantem_objecoes_legitimas(trecho, criterio):
+    from pontoativo_rag.agentes.multimodal import ajustar_parecer_cartaz
+    parecer = _parecer(trecho, criterio)
+    assert ajustar_parecer_cartaz(parecer, CARTAZ) is parecer
+
+
+def test_resposta_com_data_anunciada_e_publicada_sem_correcao(monkeypatch):
+    from pontoativo_rag.agentes import multimodal
+    item = {"duvida": "Manhã?", "estado": "sustentada", "conclusao": "Futsal: sabado, 9h, em 12/12/2026.",
+            "trechos": ["I1"], "evidencias": [{"id": "I1", "passagem": "Futsal: sabado, 9h"},
+                                              {"id": "I1", "passagem": "Data: 12/12/2026"}]}
+    texto = Mock(model="texto-teste")
+    texto.complete.return_value = json.dumps([item])
+    revisor = Mock()
+    revisor.revisar.return_value = _parecer("Futsal: sabado, 9h, em 12/12/2026.")
+    monkeypatch.setattr(multimodal, "AgenteValidacao", lambda _: revisor)
+    resultado = responder_imagem("Manhã?", png(), agente=agente(extracao(CARTAZ)), cliente_texto=texto)
+    assert resultado["modo"] == "multimodal"
+    assert resultado["correcoes"] == 0
+    assert revisor.revisar.call_count == 1
+    assert resultado["parecer"]["objecoes_descartadas"]

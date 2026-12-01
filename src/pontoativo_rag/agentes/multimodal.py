@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
@@ -43,6 +45,48 @@ crie um item para cada dúvida."""
 MAX_CORRECOES = 1
 
 
+DATA = re.compile(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b")
+# Palavras que fazem um evento datado parecer recorrente ou já confirmado.
+RECORRENCIA_OU_ATUAL = re.compile(
+    r"\b(todo|toda|todos|todas|sempre|semanal\w*|diari\w*|hoje|atualmente|agora|"
+    r"ja aconteceu|aconteceu|acontecia|confirmad\w*)\b")
+
+
+def _sem_acento(texto: str) -> str:
+    return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
+
+
+def _objecao_a_data_anunciada(problema: dict, texto_cartaz: str) -> bool:
+    """Objeção de temporalidade a um trecho que só repete a data escrita no cartaz.
+
+    A instrução do revisor já diz que uma data futura vinculada ao evento é a
+    programação anunciada; nos testes da issue #32 o gemma4:12b reprovou mesmo assim
+    (L1, D1, B1). Só esse caso é descartado: o trecho precisa citar uma data que está
+    no cartaz e não pode falar em recorrência, "hoje" ou confirmação.
+    """
+    if problema.get("criterio") != "temporalidade":
+        return False
+    trecho = _sem_acento(problema.get("trecho_rascunho", ""))
+    datas = DATA.findall(trecho)
+    cartaz = _sem_acento(texto_cartaz)
+    return bool(datas) and all(d in cartaz for d in datas) and not RECORRENCIA_OU_ATUAL.search(trecho)
+
+
+def ajustar_parecer_cartaz(parecer: dict, texto_cartaz: str) -> dict:
+    """Retira do parecer as objeções à data anunciada e recalcula a aprovação."""
+    descartadas = [p for p in parecer["problemas"] if _objecao_a_data_anunciada(p, texto_cartaz)]
+    if not descartadas:
+        return parecer
+    problemas = [p for p in parecer["problemas"] if p not in descartadas]
+    criterios = dict(parecer["criterios"])
+    if not any(p.get("criterio") == "temporalidade" for p in problemas):
+        criterios["temporalidade"] = True
+    return {**parecer, "problemas": problemas, "criterios": criterios,
+            # Mesma regra do AgenteValidacao: aprovado quando não sobra problema.
+            "aprovado": not problemas,
+            "objecoes_descartadas": descartadas}
+
+
 def responder_imagem(pergunta: str, conteudo: bytes, *,
                      agente: AgenteImagem, cliente_texto: LLMClient,
                      ao_extrair: Callable[[dict], None] | None = None,
@@ -68,7 +112,9 @@ def responder_imagem(pergunta: str, conteudo: bytes, *,
         itens = analisar_duvidas(pergunta, trechos, cliente=cliente_texto,
                                  instrucao_extra=INSTRUCAO_CARTAZ)
         revisor = AgenteValidacao(cliente_texto)
-        parecer = revisor.revisar(pergunta, itens, trechos)
+        revisar = lambda: ajustar_parecer_cartaz(  # noqa: E731
+            revisor.revisar(pergunta, itens, trechos), extracao["texto"])
+        parecer = revisar()
         while not parecer["aprovado"] and correcoes < max_correcoes:
             correcoes += 1
             itens = analisar_duvidas(
@@ -76,7 +122,7 @@ def responder_imagem(pergunta: str, conteudo: bytes, *,
                 feedback=feedback_para_analise(parecer, itens), rascunho_anterior=itens,
                 instrucao_extra=INSTRUCAO_CARTAZ,
             )
-            parecer = revisor.revisar(pergunta, itens, trechos)
+            parecer = revisar()
     except (AnaliseInvalida, ParecerInvalido, LLMUnavailable) as erro:
         return {**resultado, "modo": "falha_validacao", "itens": [], "correcoes": correcoes,
                 "erro": type(erro).__name__,
