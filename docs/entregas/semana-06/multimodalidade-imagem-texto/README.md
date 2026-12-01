@@ -140,3 +140,10 @@ um ambiente temporário separado, sem substituir o ambiente do projeto.
   modelo a citá-los como fatos do cartaz, causando reprovação lexical. Os
   avisos agora são retornados separadamente das evidências. O registro
   `resultados/falha-avisos-como-evidencia.json` documenta essa falha intermediária.
+- Na verificação de 01/12/2026, a pergunta 1 da demonstração terminava em falha de
+  validação: a Análise omitia a data do cartaz (`Data: 12/12/2026`, longe das
+  atividades) e a Validação reprovava por temporalidade. A Análise agora recebe a
+  regra `INSTRUCAO_CARTAZ` (data, período e local gerais valem para todas as
+  atividades). As três perguntas foram executadas de novo com `gemma4:12b`; os
+  resultados estão em `resultados/demo-*.json` e no
+  [README da semana 6](../README.md#demonstração-com-o-modelo-real).

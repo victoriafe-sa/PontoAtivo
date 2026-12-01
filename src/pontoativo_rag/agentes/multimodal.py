@@ -21,6 +21,15 @@ AVISO = (
     "comprova condições de acessibilidade no local."
 )
 
+# Num cartaz a data geral fica longe das atividades; sem esta regra o modelo omite
+# a data e a Validação reprova por temporalidade (observado com gemma4:12b).
+INSTRUCAO_CARTAZ = """A fonte I1 é a transcrição de um cartaz.
+Uma data, período ou local geral do cartaz (por exemplo, a linha "Data: ...")
+vale para todas as atividades listadas nele. Ao concluir sobre uma atividade,
+informe dia da semana, horário, local e a data do cartaz, quando existirem,
+e cite cada linha usada como uma evidência separada de I1. Não apresente o
+dia da semana como programação recorrente quando o cartaz traz uma data."""
+
 
 def responder_imagem(pergunta: str, conteudo: bytes, *,
                      agente: AgenteImagem, cliente_texto: LLMClient,
@@ -42,13 +51,15 @@ def responder_imagem(pergunta: str, conteudo: bytes, *,
         "id": "I1", "titulo": "Cartaz enviado pelo usuário",
     }}]
     try:
-        itens = analisar_duvidas(pergunta, trechos, cliente=cliente_texto)
+        itens = analisar_duvidas(pergunta, trechos, cliente=cliente_texto,
+                                 instrucao_extra=INSTRUCAO_CARTAZ)
         revisor = AgenteValidacao(cliente_texto)
         parecer = revisor.revisar(pergunta, itens, trechos)
         if not parecer["aprovado"]:
             itens = analisar_duvidas(
                 pergunta, trechos, cliente=cliente_texto,
                 feedback=feedback_para_analise(parecer, itens), rascunho_anterior=itens,
+                instrucao_extra=INSTRUCAO_CARTAZ,
             )
             parecer = revisor.revisar(pergunta, itens, trechos)
     except (AnaliseInvalida, ParecerInvalido, LLMUnavailable) as erro:

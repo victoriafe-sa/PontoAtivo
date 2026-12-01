@@ -88,6 +88,10 @@ def test_integracao_texto_com_citacao():
     assert resultado["modo"] == "multimodal"
     assert "[I1]" in resultado["resposta"]
     assert "Futsal às 9h" in texto.complete.call_args_list[0].args[1]
+    # A Análise recebe a regra do cartaz (data geral vale para todas as atividades).
+    assert "data do cartaz" in texto.complete.call_args_list[0].args[0]
+    # A Validação não recebe essa regra: ela revisa com o próprio critério.
+    assert "data do cartaz" not in texto.complete.call_args_list[1].args[0]
 
 
 def test_texto_nao_publica_evidencia_inventada():
