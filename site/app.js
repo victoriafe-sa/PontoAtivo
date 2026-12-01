@@ -341,7 +341,13 @@ async function loadSafetyLayer() {
       },
     });
     const controls = L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {collapsed: false}).addTo(map);
-    addDomesticViolenceLayer(data, controls).catch(() => {});
+    const indicadores = [
+      {arquivo: "violencia-domestica-ras", titulo: "Violência doméstica e familiar", cor: "#7c3aed", tom: "Roxo",
+        limites: [300, 1000], contexto: "Registros no recorte da Lei Maria da Penha."},
+      {arquivo: "importunacao-sexual-ras", titulo: "Importunação sexual", cor: "#be185d", tom: "Rosa",
+        limites: [20, 60], contexto: "A distribuição por RA inclui todas as vítimas e ambientes."},
+    ];
+    for (const indicador of indicadores) addReportedIncidentsLayer(data, controls, indicador).catch(() => {});
     const legend = L.control({position: "bottomleft"});
     legend.onAdd = () => {
       const el = L.DomUtil.create("div", "safety-legend");
@@ -359,8 +365,8 @@ async function loadSafetyLayer() {
   }
 }
 
-async function addDomesticViolenceLayer(boundaries, controls) {
-  const response = await fetch("data/violencia-domestica-ras.json");
+async function addReportedIncidentsLayer(boundaries, controls, indicador) {
+  const response = await fetch(`data/${indicador.arquivo}.json`);
   if (!response.ok) return;
   const data = await response.json();
   const key = value => norm(value).replace(/[^a-z0-9]/g, "");
@@ -370,27 +376,30 @@ async function addDomesticViolenceLayer(boundaries, controls) {
     const name = key(feature.properties.nome);
     return counts.get(aliases[name] || name);
   };
-  const violence = L.geoJSON(boundaries, {
+  const [baixo, alto] = indicador.limites;
+  const layer = L.geoJSON(boundaries, {
     style: feature => {
       const count = countFor(feature);
-      return {color: count == null ? "#777" : "#7c3aed", weight: 1,
-        fillOpacity: count == null ? 0.17 : count < 300 ? 0.20 : count < 1000 ? 0.36 : 0.54};
+      return {color: count == null ? "#777" : indicador.cor, weight: 1,
+        fillOpacity: count == null ? 0.17 : count < baixo ? 0.20 : count < alto ? 0.36 : 0.54};
     },
     onEachFeature(feature, polygon) {
       const count = countFor(feature);
-      polygon.bindPopup(`<strong>${esc(feature.properties.nome)}</strong><p>${count == null ? "Sem dado separado nesta região." : `${fmt(count)} ocorrências registradas em ${esc(data.ano)}.`}</p><p>Violência doméstica e familiar no recorte da Lei Maria da Penha. Contagem anual por RA. Não estima o risco em ruas, parques ou encontros.</p><a href="${esc(data.fonte)}" target="_blank" rel="noopener">Relatório da SSP-DF, tabela 1</a>`);
+      const profile = data.vitimas_df
+        ? `<p>No DF como um todo, ${fmt(data.vitimas_df.sexo_feminino)} das ${fmt(data.vitimas_df.total)} vítimas eram do sexo feminino. O relatório não cruza sexo, via pública e RA.</p>` : "";
+      polygon.bindPopup(`<strong>${esc(feature.properties.nome)} · ${esc(indicador.titulo)}</strong><p>${count == null ? "Sem dado separado nesta região." : `${fmt(count)} ocorrências registradas em ${esc(data.ano)}.`}</p><p>${esc(indicador.contexto)} As contagens anuais não estimam o risco em ruas, parques ou encontros.</p>${profile}<a href="${esc(data.fonte)}" target="_blank" rel="noopener">Relatório da SSP-DF, tabela 1</a>`);
     },
   });
-  controls.addOverlay(violence, "Violência doméstica e familiar · SSP-DF 2025");
+  controls.addOverlay(layer, `${indicador.titulo} · SSP-DF ${data.ano}`);
   const legend = L.control({position: "bottomleft"});
   legend.onAdd = () => {
     const el = L.DomUtil.create("div", "safety-legend");
-    el.textContent = "Violência doméstica e familiar · SSP-DF 2025 · Roxo claro: menos de 300 registros · Médio: 300–999 · Escuro: 1.000 ou mais · Cinza: sem dado separado. As contagens não medem risco em espaços esportivos.";
+    el.textContent = `${indicador.titulo} · SSP-DF ${data.ano} · ${indicador.tom} claro: menos de ${fmt(baixo)} registros · Médio: ${fmt(baixo)}–${fmt(alto - 1)} · Escuro: ${fmt(alto)} ou mais · Cinza: sem dado separado. As contagens não medem risco em espaços esportivos.`;
     L.DomEvent.disableClickPropagation(el);
     return el;
   };
-  map.on("overlayadd", event => { if (event.layer === violence) legend.addTo(map); });
-  map.on("overlayremove", event => { if (event.layer === violence) legend.remove(); });
+  map.on("overlayadd", event => { if (event.layer === layer) legend.addTo(map); });
+  map.on("overlayremove", event => { if (event.layer === layer) legend.remove(); });
 }
 
 function meetupCount(r) {

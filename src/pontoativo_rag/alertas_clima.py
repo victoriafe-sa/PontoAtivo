@@ -18,7 +18,7 @@ def assinatura(previsao):
     return json.dumps([chuva >= 50, uv >= 6, temperatura >= 30])
 
 
-def atualizar_alertas(database, lugares, servicos, agora=None, parar=None):
+def atualizar_alertas(database, lugares, servicos, agora=None, parar=None, push=None):
     instante = agora or datetime.now(timezone.utc)
     inicio, fim = instante.isoformat(), (instante + timedelta(days=14)).isoformat()
     with database.transaction() as db:
@@ -46,23 +46,26 @@ def atualizar_alertas(database, lugares, servicos, agora=None, parar=None):
             if ativo is None:
                 continue
             anterior = db.execute('SELECT assinatura FROM previsoes_encontros WHERE event_id=?', (evento['id'],)).fetchone()
-            if anterior and anterior['assinatura'] != atual:
+            mudou = anterior is not None and anterior['assinatura'] != atual
+            if mudou:
                 db.execute('''INSERT INTO avisos_clima(event_id, user_id, atualizado_em)
                   SELECT event_id, user_id, ? FROM members WHERE event_id=?
                   ON CONFLICT(event_id,user_id) DO UPDATE SET atualizado_em=excluded.atualizado_em''',
                   (inicio, evento['id']))
             db.execute('''INSERT INTO previsoes_encontros(event_id, assinatura) VALUES(?,?)
               ON CONFLICT(event_id) DO UPDATE SET assinatura=excluded.assinatura''', (evento['id'], atual))
+        if mudou and push is not None:
+            push.avisar(evento['id'], inicio)
     with database.transaction() as db:
         expirado = (instante - timedelta(days=7)).isoformat()
         db.execute('DELETE FROM avisos_clima WHERE event_id IN (SELECT id FROM events WHERE start < ? OR cancelled=1)', (expirado,))
         db.execute('DELETE FROM previsoes_encontros WHERE event_id IN (SELECT id FROM events WHERE start <= ? OR cancelled=1)', (inicio,))
 
 
-def monitorar_clima(database, lugares, servicos, parar):
+def monitorar_clima(database, lugares, servicos, parar, push=None):
     while not parar.is_set():
         try:
-            atualizar_alertas(database, lugares, servicos, parar=parar)
+            atualizar_alertas(database, lugares, servicos, parar=parar, push=push)
         except Exception:
             logger.exception('Falha ao atualizar avisos de clima da agenda')
         parar.wait(1800)

@@ -55,6 +55,25 @@ Compare os modelos com as mesmas perguntas de `dados/rag/perguntas`, medindo
 latência, citações corretas, abstenção, respostas sem apoio e consumo de cota.
 A escolha por custo não substitui essa avaliação.
 
+### Amostra com a Groq ao vivo (01/12/2026)
+
+Amostra do gabarito `dados/rag/perguntas/avaliacao.jsonl`, com o fluxo de agentes,
+GPT-OSS 120B, dois trechos iniciais e chamadas espaçadas em 22 segundos para reduzir
+pressão na cota gratuita. A coluna de tempo inclui espera, recuperação e revisões.
+
+| Pergunta | Resultado | Tempo total |
+|---|---|---:|
+| Q03 · Equipamentos do COP de Samambaia | Resposta com o documento esperado (DOC-005) | 31,56 s |
+| Q04 · Investimento da Novacap em PECs | Resposta com o documento esperado (DOC-009) | 88,60 s |
+| Q05 · Acessibilidade no PEC de Ceilândia | Recuperação sem geração | 45,20 s |
+| Q06 · Faltas graves nos COPs | Resposta com o documento esperado (DOC-003) | 86,23 s |
+| Q14 · Pergunta sem resposta no acervo | Abstenção esperada | 0,14 s |
+
+A presença de uma fonte do gabarito é uma medida de cobertura das referências.
+Ela não mede a correção de todas as afirmações. A opção gratuita passou em três
+das quatro perguntas respondíveis nesse critério. A amostra ainda não sustenta
+uma troca geral de provedor ou uma estimativa de latência sem espaçamento.
+
 ## Mapa, piscinas e encontros
 
 - **Segurança:** o mapa tem dois indicadores anuais. A camada geral usa registros
@@ -63,6 +82,10 @@ A escolha por custo não substitui essa avaliação.
   001/2026, no recorte da Lei Maria da Penha. As contagens são absolutas e não
   medem risco em ruas, parques ou encontros. Cinza indica que a fonte não publica
   dado separado para a região. Limites atuais podem diferir dos limites estatísticos.
+  A camada de importunação sexual usa 1.097 ocorrências de 2025 da tabela 1 do
+  [relatório SSP-DF 007/2026](https://www.ssp.df.gov.br/documents/d/ssp/rac-007_2026-crimes-contra-a-dignidade-sexual-no-df_importunacao-sexual_ano-2025-e-ultimos-anos).
+  O perfil de vítimas é agregado para todo o DF. A fonte não cruza sexo da vítima,
+  ocorrências em vias públicas e RA, nem identifica o entorno de instalações esportivas.
 - **Piscinas:** 14 cadastros vinculados: 11 COPs, Clube Naval, AABB e Minas Brasília.
   Os clubes originais continuam na categoria clube; regras de acesso e cobrança
   são preservadas. Clubes sem coordenadas verificadas ficam sem pino. Os pinos dos
@@ -75,9 +98,12 @@ A escolha por custo não substitui essa avaliação.
 - **Mudança de previsão:** com o servidor ligado, uma rotina consulta encontros
   futuros a cada 30 minutos e registra quando chuva, UV ou temperatura cruzam os
   limiares dos avisos. Quem participava naquele momento vê a mudança na agenda
-  mesmo depois de fechar e reabrir o site. A entrega é na agenda do PontoAtivo.
+  mesmo depois de fechar e reabrir o site. Com Web Push configurado e autorizado
+  pela pessoa, o navegador também pode mostrar uma notificação genérica.
 - **Funcionamento:** horários regulares publicados pelo Brasília Ambiental para
-  seis parques são comparados com o início do encontro em horário de Brasília.
+  19 parques são comparados com o início do encontro em horário de Brasília.
+  Quando há mais de um acesso, o horário principal e as exceções aparecem juntos.
+  O formulário avisa antes da publicação se o início estiver fora do horário.
   Os horários podem mudar em feriados e por manutenção. Para locais sem dados,
   o cartão orienta a confirmar diretamente.
 - **Gênero:** permanecem as regras de público e os alertas sem expor contagens por
@@ -85,6 +111,24 @@ A escolha por custo não substitui essa avaliação.
 
 Fonte das piscinas dos COPs: [Agência Brasília, 01/01/2023](https://www.agenciabrasilia.df.gov.br/w/piscinas-novas-e-aquecedores-para-11-centros-olimpicos-do-df).
 O texto exclui Sobradinho. Não é confirmação de funcionamento atual.
+
+## Notificações de clima no navegador
+
+Instale o extra `push` e gere uma chave VAPID persistente fora da pasta `site`.
+Por exemplo, para executar a partir da raiz do projeto:
+
+```sh
+.venv/bin/python -m pip install -e '.[push]'
+mkdir -p dados/rag/gerado
+(umask 077; openssl ecparam -name prime256v1 -genkey -noout > dados/rag/gerado/push-clima-local.pem)
+```
+
+No `.env`, use `PONTOATIVO_PUSH_CHAVE_PEM=dados/rag/gerado/push-clima-local.pem` e
+informe o contato público de operação em `PONTOATIVO_PUSH_CONTATO`, no formato
+`mailto:` ou HTTPS. Reinicie o servidor. Em **Encontros**, entre na conta e clique
+em **Ativar avisos no navegador**. O recurso requer HTTPS ou localhost, suporte a
+Web Push e permissão do navegador. Cada inscrição pertence à conta. A mensagem
+mostra apenas que a previsão mudou, e a agenda mantém o aviso salvo.
 
 ## Paradas de ônibus
 

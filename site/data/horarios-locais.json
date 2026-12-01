@@ -8,7 +8,8 @@
     },
     "ibram-12": {
       "abre": "06:00",
-      "fecha": "22:00"
+      "fecha": "22:00",
+      "nota": "O terceiro portão, junto à EPTG, fecha às 18:00."
     },
     "ibram-14": {
       "abre": "06:00",
@@ -25,6 +26,60 @@
     "ibram-41": {
       "abre": "06:00",
       "fecha": "20:00"
+    },
+    "ibram-3": {
+      "abre": "06:00",
+      "fecha": "18:00"
+    },
+    "ibram-13": {
+      "abre": "06:00",
+      "fecha": "22:00"
+    },
+    "ibram-20": {
+      "abre": "06:00",
+      "fecha": "18:00"
+    },
+    "ibram-21": {
+      "abre": "06:00",
+      "fecha": "20:00"
+    },
+    "ibram-23": {
+      "abre": "06:00",
+      "fecha": "22:00"
+    },
+    "ibram-24": {
+      "abre": "06:00",
+      "fecha": "20:00",
+      "nota": "Horário do portão principal. Os portões laterais fecham às 18:30."
+    },
+    "ibram-25": {
+      "abre": "06:00",
+      "fecha": "20:00"
+    },
+    "ibram-26": {
+      "abre": "06:00",
+      "fecha": "19:00"
+    },
+    "ibram-32": {
+      "abre": "06:00",
+      "fecha": "21:00"
+    },
+    "ibram-36": {
+      "abre": "05:30",
+      "fecha": "20:00",
+      "nota": "Horário do portão principal. Os portões laterais abrem às 06:00 e fecham às 18:00."
+    },
+    "ibram-37": {
+      "abre": "06:00",
+      "fecha": "18:00"
+    },
+    "ibram-44": {
+      "abre": "06:00",
+      "fecha": "19:00"
+    },
+    "ibram-45": {
+      "abre": "06:00",
+      "fecha": "18:00"
     }
   }
 }

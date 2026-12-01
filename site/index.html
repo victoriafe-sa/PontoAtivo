@@ -327,6 +327,7 @@
         <div class="meetings-tabs" role="group" aria-label="Lista de encontros">
           <button type="button" id="meeting-all" aria-pressed="true">Encontros futuros</button>
           <button type="button" id="meeting-mine" aria-pressed="false">Minha agenda</button>
+          <button type="button" id="meeting-push" aria-pressed="false" hidden>Ativar avisos no navegador</button>
           <button type="button" id="meeting-refresh" class="meetings-refresh" title="Atualizar a lista">↻ <span class="refresh-text">Atualizar</span></button>
         </div>
         <form id="meeting-filters" class="meetings-filters">
@@ -344,6 +345,7 @@
           </details>
           <button type="reset" class="mf-clear">Limpar filtros</button>
         </form>
+        <p id="meeting-push-status" class="meetings-status" role="status" hidden></p>
         <p id="meeting-status" class="meetings-status" role="status" aria-live="polite"></p>
         <ul id="meeting-list" class="meetings-list" aria-label="Encontros esportivos"></ul>
       </div>
@@ -357,6 +359,7 @@
         <label>Local do encontro<select name="local_id" id="meeting-place" required><option value="">Selecione um local</option></select></label>
         <label>Esporte<select name="esporte" id="meeting-sport" required><option value="">Selecione o esporte</option></select></label>
         <label>Data e hora de Brasília<input type="datetime-local" name="inicio" required /></label>
+        <p id="meeting-hours-preview" class="meetings-status" role="status" hidden></p>
         <div class="meeting-form-row">
           <label>Nível<select name="nivel" required><option value="todos">Todos os níveis</option><option value="iniciante">Iniciante</option><option value="intermediario">Intermediário</option><option value="avancado">Avançado</option></select></label>
           <label>Faixa etária<select name="idade" required><option value="todos">Todos os adultos</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-59</option><option>60+</option></select></label>

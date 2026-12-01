@@ -29,6 +29,9 @@
     year: "numeric", hour: "2-digit", minute: "2-digit",
   });
   let user = null;
+  let pushKey = null;
+  let pushRegistration = null;
+  let pushActive = false;
   let mine = false;
   let register = false;
   let returnToCreate = false;
@@ -45,6 +48,21 @@
     if (className) element.className = className;
     return element;
   }
+
+  const hoursPreview = byId("meeting-hours-preview");
+  let publicHours = {};
+  function previewHours() {
+    const hours = publicHours[form.elements.local_id.value];
+    const hour = form.elements.inicio.value.slice(11, 16);
+    hoursPreview.hidden = !hours || !hour || (hour >= hours.abre && hour < hours.fecha);
+    if (!hoursPreview.hidden) hoursPreview.textContent = `O encontro começa fora do horário publicado (${hours.abre} às ${hours.fecha}). Confira com o local antes de publicar.`;
+  }
+  fetch("data/horarios-locais.json").then(r => r.ok ? r.json() : null).then(data => {
+    publicHours = data?.locais || {};
+    previewHours();
+  }).catch(() => {});
+  form.elements.inicio.addEventListener("input", previewHours);
+  form.elements.local_id.addEventListener("change", previewHours);
 
   function option(select, value, label) {
     const item = node("option", label);
@@ -69,8 +87,81 @@
     return result;
   }
 
+  const pushButton = byId("meeting-push");
+  const pushStatus = byId("meeting-push-status");
+
+  function showPushState(active) {
+    pushActive = active;
+    pushButton.setAttribute("aria-pressed", String(active));
+    pushButton.textContent = active ? "Desativar avisos no navegador" : "Ativar avisos no navegador";
+  }
+
+  async function setupPushControls() {
+    pushButton.hidden = true;
+    pushStatus.hidden = true;
+    pushKey = null;
+    const account = user?.id;
+    if (!account || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+    try {
+      const settings = await api("/api/push-clima");
+      if (!settings.chave_publica || user?.id !== account) return;
+      await navigator.serviceWorker.register("/push-clima.js");
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (user?.id !== account) return;
+      pushRegistration = registration;
+      pushKey = settings.chave_publica;
+      showPushState(Boolean(subscription));
+      pushButton.hidden = false;
+    } catch (_) { /* os avisos continuam disponíveis na agenda */ }
+  }
+
+  async function unsubscribePush() {
+    const subscription = await pushRegistration?.pushManager.getSubscription();
+    if (!subscription) return;
+    try {
+      await api("/api/push-clima", {method: "DELETE", body: {endpoint: subscription.endpoint}});
+    } finally {
+      await subscription.unsubscribe();
+      showPushState(false);
+    }
+  }
+
+  pushButton.addEventListener("click", async () => {
+    if (!pushKey || !pushRegistration || !user) return;
+    pushButton.disabled = true;
+    pushStatus.hidden = false;
+    try {
+      if (pushActive) {
+        await unsubscribePush();
+        pushStatus.textContent = "Avisos do navegador desativados.";
+      } else {
+        if (await Notification.requestPermission() !== "granted") {
+          pushStatus.textContent = "Permita as notificações nas configurações do navegador para ativar os avisos.";
+          return;
+        }
+        const raw = atob(pushKey.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(pushKey.length / 4) * 4, "="));
+        const applicationServerKey = Uint8Array.from(raw, c => c.charCodeAt(0));
+        const subscription = await pushRegistration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey});
+        try {
+          await api("/api/push-clima", {method: "PUT", body: subscription.toJSON()});
+        } catch (error) {
+          await subscription.unsubscribe();
+          throw error;
+        }
+        showPushState(true);
+        pushStatus.textContent = "Avisos de mudança de previsão ativados neste navegador.";
+      }
+    } catch (error) {
+      pushStatus.textContent = error.message || "Não foi possível alterar os avisos.";
+    } finally {
+      pushButton.disabled = false;
+    }
+  });
+
   function setUser(value) {
     user = value;
+    setupPushControls();
     byId("meeting-account-label").textContent = user
       ? "Sua conta · " + user.apelido
       : "Entre para organizar ou participar.";
@@ -190,6 +281,7 @@
       showAuth(true);
       return;
     }
+    previewHours();
     dialog.showModal();
   }
 
@@ -230,7 +322,7 @@
       const hours = event.funcionamento;
       if (hours) {
         const prefix = hours.fora_do_horario ? "O encontro começa fora do horário publicado." : "Horário regular publicado";
-        const row = node("li", `${prefix} Das ${hours.abre} às ${hours.fecha}. Confirme alterações e feriados. `);
+        const row = node("li", `${prefix} Das ${hours.abre} às ${hours.fecha}. ${hours.nota ? hours.nota + " " : ""}Confirme alterações e feriados. `);
         const source = node("a", "Brasília Ambiental");
         source.href = hours.fonte;
         source.target = "_blank";
@@ -593,6 +685,7 @@
 
   byId("meeting-logout").addEventListener("click", async () => {
     try {
+      if (pushActive) await unsubscribePush().catch(() => {});
       await api("/api/sessao", {method: "DELETE"});
       setUser(null);
       mine = false;

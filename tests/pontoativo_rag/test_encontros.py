@@ -268,3 +268,45 @@ def test_horario_regular_compara_hora_de_brasilia_e_limite_de_fechamento(app):
     fora = meetings.criar_encontro(users[1]['id'], event(inicio=base.isoformat()))
     assert dentro['funcionamento']['fora_do_horario'] is False
     assert fora['funcionamento']['fora_do_horario'] is True
+
+
+def test_push_envia_apenas_a_participante_inscrito_e_sem_payload(app, tmp_path, monkeypatch):
+    import base64
+    pywebpush = pytest.importorskip('pywebpush')
+    from py_vapid import Vapid
+    from pontoativo_rag.push_clima import PushClima
+
+    db, _, meetings, users = app
+    evento = meetings.criar_encontro(users[0]['id'], event())
+    key = tmp_path / 'vapid.pem'
+    vapid = Vapid()
+    vapid.generate_keys()
+    vapid.save_key(str(key))
+    push = PushClima(db, key, 'mailto:demo@example.com')
+    assert len(push.chave_publica) == 87
+
+    def b64(size):
+        return base64.urlsafe_b64encode(bytes(size)).decode().rstrip('=')
+
+    def dados(endpoint):
+        return {'endpoint': endpoint, 'keys': {'p256dh': b64(65), 'auth': b64(16)}}
+
+    endpoint = 'https://fcm.googleapis.com/fcm/send/token-test'
+    with pytest.raises(ApiError):
+        push.inscrever(users[0]['id'], dados('https://fcm.googleapis.com@127.0.0.1/fcm/send/token'))
+    with pytest.raises(ApiError):
+        push.inscrever(users[0]['id'], dados('https://fcm.googleapis.com/fcm/send/../token'))
+    push.inscrever(users[0]['id'], dados(endpoint))
+    push.inscrever(users[1]['id'], dados(endpoint + '-visitante'))
+    aviso = datetime.now(timezone.utc).isoformat()
+    with db.transaction() as con:
+        con.execute('INSERT INTO avisos_clima VALUES(?,?,?)', (evento['id'], users[0]['id'], aviso))
+    mensagens = []
+    monkeypatch.setattr(pywebpush, 'webpush', lambda insc, **kwargs: mensagens.append((insc, kwargs)))
+    push.avisar(evento['id'], aviso)
+    assert [m[0]['endpoint'] for m in mensagens] == [endpoint]
+    assert 'data' not in mensagens[0][1]
+    push.cancelar(users[0]['id'], endpoint)
+    mensagens.clear()
+    push.avisar(evento['id'], aviso)
+    assert not mensagens
