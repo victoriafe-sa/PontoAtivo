@@ -105,7 +105,7 @@ def test_rota_para_cadeira_de_rodas_usa_o_perfil_certo_e_a_chave():
     rota = ServicosExternos(ors_key="chave-teste", fetch=fetch).rota(PARQUE_DA_CIDADE, (-15.79, -47.88), "cadeira_de_rodas")
     url, kwargs = fetch.chamadas[0]
     assert url.endswith("/wheelchair/geojson")
-    assert kwargs["headers"] == {"Authorization": "chave-teste"}
+    assert kwargs["headers"] == {"Authorization": "chave-teste", "Accept": "application/geo+json"}
     assert kwargs["body"]["coordinates"] == [[-47.90, -15.80], [-47.88, -15.79]]
     assert rota["distancia_m"] == 2310 and rota["duracao_s"] == 1830
     assert rota["linha"] == [[-15.80, -47.90], [-15.79, -47.88]]
@@ -148,6 +148,7 @@ def api(tmp_path):
     thread.start()
     url = f"http://127.0.0.1:{server.server_port}"
     with httpx.Client(base_url=url, headers={"Origin": url}, trust_env=False) as client:
+        client.servicos_teste = servicos
         yield client
     server.shutdown()
     server.server_close()
@@ -165,3 +166,83 @@ def test_rotas_http_de_clima_feriados_e_rota(api):
     rota = api.post("/api/rota", json={"de": [-15.80, -47.90], "para": [-15.79, -47.88], "perfil": "a_pe"})
     assert rota.status_code == 200 and rota.json()["distancia_m"] == 10
     assert api.post("/api/rota", json={"de": "x", "para": [], "perfil": "a_pe"}).status_code == 400
+
+
+@pytest.mark.parametrize('code', [401, 403, 429, 500, 503])
+def test_rota_trata_erros_http_sem_expor_chave(code):
+    from urllib.error import HTTPError
+    fetch = FakeFetch({'openrouteservice': HTTPError('https://api.openrouteservice.org', code, 'falha', {}, None)})
+    servicos = ServicosExternos(ors_key='segredo-teste', fetch=fetch)
+    with pytest.raises(ServicoIndisponivel) as erro:
+        servicos.rota(PARQUE_DA_CIDADE, (-15.79, -47.88), 'a_pe')
+    assert erro.value.status == 503
+    assert 'segredo-teste' not in str(erro.value)
+    assert 'Tente novamente' in str(erro.value)
+
+
+@pytest.mark.parametrize('ponto', [(float('nan'), -47.9), (float('inf'), -47.9), (-15.8, float('-inf'))])
+def test_clima_recusa_coordenadas_nao_finitas(ponto):
+    with pytest.raises(ApiError) as erro:
+        ServicosExternos(fetch=FakeFetch({})).clima(*ponto, datetime(2026, 11, 27))
+    assert erro.value.status == 400
+
+
+def test_cache_expira_e_falha_nao_impede_nova_tentativa():
+    instante = [0]
+    fetch = FakeFetch({'brasilapi': URLError('offline')})
+    servicos = ServicosExternos(fetch=fetch, clock=lambda: instante[0])
+    with pytest.raises(ServicoIndisponivel):
+        servicos.feriados(2026)
+    fetch.respostas['brasilapi'] = []
+    servicos.feriados(2026)
+    instante[0] = 86399
+    servicos.feriados(2026)
+    assert len(fetch.chamadas) == 2
+    instante[0] = 86400
+    servicos.feriados(2026)
+    assert len(fetch.chamadas) == 3
+
+
+def test_http_indisponibilidade_nao_derruba_servidor(api, monkeypatch):
+    def indisponivel(*args, **kwargs):
+        raise ServicoIndisponivel('Serviço temporariamente indisponível.')
+    monkeypatch.setattr(ServicosExternos, 'feriados', indisponivel)
+    assert api.get('/api/feriados?ano=2026').status_code == 503
+    assert api.get('/api/servicos').status_code == 200
+    assert api.get('/api/clima?lat=-15.8&lon=-47.9&inicio=2026-11-22T18:00').status_code == 200
+
+
+def test_http_sem_chave_desabilita_rotas(api):
+    api.servicos_teste.ors_key = ''
+    assert api.get('/api/servicos').json() == {'rotas': False}
+    resposta = api.post('/api/rota', json={'de': [-15.8, -47.9], 'para': [-15.79, -47.88], 'perfil': 'a_pe'})
+    assert resposta.status_code == 503
+    assert 'não estão configuradas' in resposta.json()['erro']
+
+
+@pytest.mark.parametrize('geo', [{}, {'features': []}, {'features': [{}]}])
+def test_rota_resposta_incompleta(geo):
+    servicos = ServicosExternos(ors_key='teste', fetch=FakeFetch({'openrouteservice': geo}))
+    with pytest.raises(ServicoIndisponivel):
+        servicos.rota(PARQUE_DA_CIDADE, (-15.79, -47.88), 'a_pe')
+
+
+@pytest.mark.parametrize('perfil,esperado', [('a_pe', 'foot-walking'), ('cadeira_de_rodas', 'wheelchair')])
+def test_rota_cache_expira_por_perfil(api, perfil, esperado):
+    servicos = api.servicos_teste
+    instante = [0]
+    servicos.clock = lambda: instante[0]
+    servicos.rota(PARQUE_DA_CIDADE, (-15.79, -47.88), perfil)
+    servicos.rota(PARQUE_DA_CIDADE, (-15.79, -47.88), perfil)
+    assert len(servicos.fetch.chamadas) == 1
+    assert f'/{esperado}/geojson' in servicos.fetch.chamadas[0][0]
+    instante[0] = 86400
+    servicos.rota(PARQUE_DA_CIDADE, (-15.79, -47.88), perfil)
+    assert len(servicos.fetch.chamadas) == 2
+
+
+@pytest.mark.parametrize('erro', [TimeoutError(), URLError('offline'), ValueError('JSON inválido')])
+def test_clima_falha_controlada(erro):
+    servicos = ServicosExternos(fetch=FakeFetch({'forecast': erro}))
+    with pytest.raises(ServicoIndisponivel):
+        servicos.clima(*PARQUE_DA_CIDADE, datetime(2026, 11, 27))

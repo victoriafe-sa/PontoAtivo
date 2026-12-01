@@ -30,7 +30,7 @@ TIMEOUT = 12
 OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
 OPEN_METEO_AR = "https://air-quality-api.open-meteo.com/v1/air-quality"
 BRASILAPI_FERIADOS = "https://brasilapi.com.br/api/feriados/v1/{ano}"
-ORS_DIRECTIONS = "https://api.openrouteservice.org/v2/directions/{perfil}/geojson"
+ORS_DIRECTIONS = "https://api.heigit.org/openrouteservice/v2/directions/{perfil}/geojson"
 
 PERFIS_ROTA = {"a_pe": "foot-walking", "cadeira_de_rodas": "wheelchair"}
 MAX_DISTANCIA_ROTA_KM = 30
@@ -207,7 +207,7 @@ class ServicosExternos:
             dados = self._buscar(
                 "O serviço de rotas",
                 ORS_DIRECTIONS.format(perfil=PERFIS_ROTA[perfil]),
-                headers={"Authorization": self.ors_key},
+                headers={"Authorization": self.ors_key, "Accept": "application/geo+json"},
                 body={"coordinates": [[origem[1], origem[0]], [destino[1], destino[0]]],
                       "language": "pt", "instructions": True},
             )

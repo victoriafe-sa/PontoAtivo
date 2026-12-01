@@ -256,7 +256,10 @@
 
   function holidaysOf(year) {
     if (!holidaysByYear.has(year)) {
-      holidaysByYear.set(year, api("/api/feriados?ano=" + year).then(r => r.feriados).catch(() => []));
+      holidaysByYear.set(year, api("/api/feriados?ano=" + year).then(r => r.feriados).catch(() => {
+        holidaysByYear.delete(year);
+        return [];
+      }));
     }
     return holidaysByYear.get(year);
   }
@@ -265,7 +268,10 @@
     const key = [place.lat.toFixed(2), place.lon.toFixed(2), inicio.slice(0, 13)].join("|");
     if (!weatherByKey.has(key)) {
       const query = new URLSearchParams({lat: place.lat, lon: place.lon, inicio});
-      weatherByKey.set(key, api("/api/clima?" + query).catch(() => null));
+      weatherByKey.set(key, api("/api/clima?" + query).catch(() => {
+        weatherByKey.delete(key);
+        return null;
+      }));
     }
     return weatherByKey.get(key);
   }
@@ -274,7 +280,7 @@
     const parts = [`${Math.round(w.temperatura)} °C`];
     if (w.condicao) parts[0] += ", " + w.condicao;
     if (w.chance_chuva != null) parts.push(`${w.chance_chuva}% de chance de chuva`);
-    if (w.uv != null && w.uv >= 3) parts.push(`UV ${Math.round(w.uv)} (${w.uv_nivel})`);
+    if (w.uv != null && w.uv >= 3) parts.push(`UV ${w.uv.toLocaleString("pt-BR", { maximumFractionDigits: 10 })} (${w.uv_nivel})`);
     if (w.qualidade_ar) parts.push(`ar ${w.qualidade_ar.nivel}`);
     const tips = [];
     if (w.chance_chuva >= 60) tips.push("pode chover");

@@ -99,6 +99,11 @@ precisam estar no DF.
 A localização da pessoa só é usada para a rota, depois que ela permite, e vai
 para o servidor no corpo da requisição, não na URL.
 
+A [verificação da issue #25](docs/verificacoes/issue-25-servicos-externos.md)
+registra testes reais e simulados, conferência da interface e pendências.
+Os testes reais ficam em `tests/pontoativo_rag/test_servicos_externos_integration.py`
+e usam o marcador `integration`; as rotas exigem `PONTOATIVO_ORS_API_KEY`.
+
 ## Testes
 
 ```bash
