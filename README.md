@@ -164,3 +164,24 @@ O modelo de visão vem de `PONTOATIVO_OLLAMA_MODEL_IMAGEM` (vazio usa `PONTOATIV
 ## Novas funcionalidades
 
 Veja [integrações, opções gratuitas de IA e pendências de dados](docs/integracoes-novas-funcionalidades.md) para a camada de indicadores por RA, piscinas, alertas de clima, importação de paradas, túnel HTTPS e rastreabilidade dos modelos.
+
+## Formulário de contribuição
+
+A seção **Ajude a verificar** envia os dados para `/api/contribuicoes` no próprio
+servidor. O servidor entrega a mensagem por SMTP com TLS ao Gmail
+`pontoativo.org@gmail.com`. O visitante permanece na página e seus campos só
+são limpos após a aceitação da mensagem pelo SMTP. Não depende do FormSubmit.
+
+Na conta `pontoativo.org@gmail.com`, ative a verificação em duas etapas e gere
+uma senha de app para o PontoAtivo. Configure somente no `.env` local:
+
+```dotenv
+PONTOATIVO_GMAIL_APP_PASSWORD=
+```
+
+Preencha com a senha de app (não a senha normal da conta) e reinicie o servidor.
+Nunca versione ou compartilhe a credencial. O `.env` é ignorado pelo Git e não
+é servido pelo site. A API valida os campos, restringe o destinatário à equipe,
+confere a origem e limita os envios. Sem configuração, retorna 503 e mantém
+os campos. Falhas SMTP não são apresentadas como sucesso. O Gmail ainda pode
+aplicar filtros de spam ou rejeições posteriores à aceitação SMTP.

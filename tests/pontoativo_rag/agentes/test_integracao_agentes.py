@@ -95,7 +95,9 @@ def test_coordenador_publica_comunicado_com_referencias_na_ordem_da_resposta():
     assert resposta.mode == "rag"
     assert "Entrada gratuita. [F1]" in resposta.answer
     assert "Abre às 8h. [F2]" in resposta.answer
-    assert "O que fazer agora" in resposta.answer
+    assert "O que fazer agora" not in resposta.answer
+    assert "O que as fontes confirmam" not in resposta.answer
+    assert "confira se a informação" not in resposta.answer
     assert resposta.retrieved == chunks
     assert [trecho["ref"] for trecho in resposta.to_dict()["retrieved"]] == ["F2", "F1", "T3"]
     assert [evento["etapa"] for evento in eventos[-2:]] == ["validacao", "comunicacao"]

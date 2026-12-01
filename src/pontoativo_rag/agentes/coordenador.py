@@ -11,7 +11,7 @@ from ..configuracao import Settings
 from ..geracao import GroundedAnswer, LLMClient, LLMUnavailable
 from ..recursos import criar_cliente, criar_recuperador
 from .analise import AnaliseInvalida, analisar_duvidas, verificar_pergunta
-from .comunicacao import AgenteComunicacao, ComunicacaoRecusada
+from .comunicacao import AgenteComunicacao, ComunicacaoRecusada, formatar_resposta_usuario
 from .interpretacao import AgenteInterpretacao
 from .pesquisa import AgentePesquisa, criar_agente
 from .validacao import AgenteValidacao, ParecerInvalido, feedback_para_analise
@@ -112,7 +112,7 @@ class FluxoDocumental:
                 citados = {ref for item in itens for ref in item["trechos"]}
                 referencias = None
                 if comunicado is not None:
-                    texto = comunicado["texto"]
+                    texto = formatar_resposta_usuario(comunicado)
                     referencias = {fonte["id"]: fonte["ref"] for fonte in comunicado["fontes"]}
                     self._registrar({"etapa": "comunicacao", "comunicado": comunicado})
                 else:

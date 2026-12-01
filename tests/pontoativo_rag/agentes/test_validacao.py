@@ -288,7 +288,10 @@ def test_validacao_pede_consulta_complementar_a_pesquisa(repetir_chunk, monkeypa
     monkeypatch.setattr("sys.argv", ["demonstrar_validacao.py", "--saida", str(saida)])
     assert demo["main"]() == 0
     registro = json.loads(saida.read_text())
-    assert registro["resposta_comunicacao"] == comunicado["texto"] == resposta.answer
+    from pontoativo_rag.agentes.comunicacao import formatar_resposta_usuario
+    assert registro["resposta_comunicacao"] == resposta.answer
+    assert resposta.answer == formatar_resposta_usuario(comunicado)
+    assert "O que as fontes confirmam" in comunicado["texto"]
     assert sum(e["etapa"] == "comunicacao" for e in registro["eventos"]) == 1
 
 

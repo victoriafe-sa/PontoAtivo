@@ -219,12 +219,26 @@ select, input[type="search"], input[type="email"] { font: inherit; font-weight: 
 .faq details p { margin: 0 0 1.1rem; color: var(--gray); }
 
 /* CTA */
-.cta { background: linear-gradient(120deg, var(--green) 0%, var(--lime) 55%, var(--yellow) 100%); padding: 4rem 0; }
-.cta-inner { display: grid; grid-template-columns: 1.1fr 1fr; gap: 2rem; align-items: center; }
-.cta h2 { color: #fff; }
+.cta { background: linear-gradient(130deg, #0c6531 0%, #138a36 55%, #65a83d 100%); padding: 4.5rem 0; }
+.cta-inner { display: grid; grid-template-columns: .85fr 1.15fr; gap: clamp(2rem, 5vw, 4.5rem); align-items: center; }
+.cta h2 { color: #fff; max-width: 14ch; }
 .cta p { color: #f3fbe9; margin: 0; }
-.cta-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: .6rem; background: rgba(255,255,255,.25); padding: .8rem; border-radius: 16px; }
-.cta-msg { grid-column: 1 / -1; font-weight: 700; color: var(--navy) !important; min-height: 1.2em; }
+.cta-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; background: #fff; padding: clamp(1.2rem, 3vw, 2rem); border-radius: 24px; box-shadow: 0 20px 60px #063b332b; }
+.cta-form-heading, .cta-wide { grid-column: 1 / -1; }
+.cta-eyebrow { display: block; font-size: .75rem; font-weight: 800; letter-spacing: .07em; color: var(--green-d); margin-bottom: .6rem; }
+.cta-form h3 { font-size: 1.35rem; margin-bottom: .4rem; }
+.cta-form-heading p { color: var(--gray); font-size: .88rem; }
+.cta-field { min-width: 0; }
+.cta-field label { display: block; color: var(--navy); font-weight: 700; font-size: .85rem; margin-bottom: .35rem; }
+.cta-field input, .cta-field select, .cta-field textarea { display: block; width: 100%; min-width: 0; padding: .75rem .85rem; border: 1px solid #bdc9d5; border-radius: 10px; background: #f8fafb; color: var(--text); font: inherit; font-size: .9rem; }
+.cta-field select { appearance: none; padding-right: 2rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23172649' stroke-width='1.8'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .75rem center; }
+.cta-field textarea { resize: vertical; min-height: 7rem; }
+.cta-field input:focus, .cta-field select:focus, .cta-field textarea:focus { background-color: #fff; border-color: var(--green); }
+.cta-form .cta-privacy { color: var(--gray); font-size: .78rem; line-height: 1.6; }
+.cta-form .btn { border-radius: 12px; min-height: 3rem; }
+.cta-msg { font-weight: 600; font-size: .85rem; color: var(--navy) !important; }
+.cta-msg[data-state="error"] { color: #a12626 !important; }
+.cta-form [disabled] { cursor: wait; opacity: .7; }
 
 /* Footer */
 .site-footer { background: var(--navy-2); color: #b8c3d9; padding: 2.5rem 0; }

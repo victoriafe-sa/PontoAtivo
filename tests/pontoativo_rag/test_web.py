@@ -211,7 +211,8 @@ def test_rota_documentos_com_rag_mostra_apenas_fontes_citadas(chat, monkeypatch)
     }
 
 
-def test_rota_documentos_sem_geracao_mostra_trechos_recuperados(chat, monkeypatch):
+@pytest.mark.parametrize("foco", ["locais", "duvidas"])
+def test_falha_de_geracao_nao_expoe_diagnostico_ou_trechos(chat, monkeypatch, foco):
     retrieved = [_chunk(1, "a" * 700), _chunk(2)]
     answer = GroundedAnswer(
         question="q",
@@ -222,11 +223,22 @@ def test_rota_documentos_sem_geracao_mostra_trechos_recuperados(chat, monkeypatc
     _use_rag(monkeypatch, answer)
     chat.model = FakeModel({"rota": "documentos", "busca": ""})
 
-    result = chat.answer("q")
+    result = chat.answer("q", foco=foco)
 
-    assert [fonte["referencia"] for fonte in result["fontes"]] == ["F1", "F2"]
-    assert result["fontes"][0]["trecho"] == "a" * 600
-    assert result["fontes"][1]["trecho"] == "Trecho do documento."
+    assert result["fontes"] == []
+    assert result["resposta"] == "Não consegui responder agora. Tente novamente em instantes."
+    assert result["modo"] == "recuperacao_sem_geracao"
+
+
+def test_sem_evidencias_nao_apresenta_resultados_como_fontes(chat, monkeypatch):
+    _use_rag(monkeypatch, GroundedAnswer(
+        "q", "abstencao", "diagnóstico interno", [_chunk(1)],
+    ))
+    result = chat.answer("q", foco="duvidas")
+    assert result["fontes"] == []
+    assert result["resposta"] == (
+        "Não encontrei informações suficientes nas fontes disponíveis para responder à sua pergunta."
+    )
 
 
 def test_pipeline_e_montado_uma_unica_vez(chat, monkeypatch):

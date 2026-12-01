@@ -16,6 +16,7 @@ from pathlib import Path
 from threading import Event, Lock, Thread
 
 from .persistencia import Database, ApiError
+from .contribuicoes import enviar_contribuicao
 from .contas import Accounts, SESSION_SECONDS
 from .encontros import Meetings
 from .amigos import Amigos
@@ -170,19 +171,26 @@ class Chat:
             if self.pipeline is None:
                 self.pipeline = criar_fluxo_documental(self.settings)
             answer, _ = self.pipeline.responder(question)
-        sources = answer.cited if answer.mode == "rag" else answer.retrieved
+        # Recuperação sem geração é diagnóstico, não uma resposta para a pessoa.
+        # Apenas fontes efetivamente citadas em uma resposta entram na interface.
+        sources = answer.cited if answer.mode == "rag" else []
+        text = answer.answer
+        if answer.mode == "recuperacao_sem_geracao":
+            text = "Não consegui responder agora. Tente novamente em instantes."
+        elif answer.mode == "abstencao":
+            text = "Não encontrei informações suficientes nas fontes disponíveis para responder à sua pergunta."
         return {
             "rota": route,
             "modo": answer.mode,
             "provenance": answer.provenance,
-            "resposta": answer.answer,
+            "resposta": text,
             "fontes": [
                 {
                     "referencia": answer.reference_for(chunk),
                     "titulo": chunk.title,
                     "url": chunk.location,
                     "paginas": chunk.pages,
-                    "trecho": chunk.text[:600] if answer.mode == "recuperacao_sem_geracao" else "",
+                    "trecho": "",
                 }
                 for chunk in sources
             ],
@@ -525,6 +533,9 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             self.check_origin()
             path = urlsplit(self.path).path
+            if path == "/api/contribuicoes" and method == "POST":
+                enviar_contribuicao(self.read_json(), self.client_ip())
+                return self.reply(200, {"success": True})
             if path == "/api/perguntar" and method == "POST":
                 return self.ask()
             if path == "/api/perguntar-imagem" and method == "POST":

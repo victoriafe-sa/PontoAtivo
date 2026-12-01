@@ -1206,9 +1206,12 @@ function renderCitedText(text, numbers) {
 function showDocumentAnswer(result, target = "#ask-answer") {
   const box = $(target);
   const numbers = citationNumbers(result.fontes);
-  const paragraph = document.createElement("p");
-  paragraph.append(renderCitedText(result.resposta, numbers));
-  box.replaceChildren(paragraph);
+  const paragraphs = result.resposta.split(/\n\s*\n/).filter(text => text.trim()).map(text => {
+    const paragraph = document.createElement("p");
+    paragraph.append(renderCitedText(text, numbers));
+    return paragraph;
+  });
+  box.replaceChildren(...paragraphs);
   box.hidden = false;
   // Leitura em voz alta sem os marcadores.
   if (target === "#ask-answer") lastAnswerText = result.resposta.replace(CITATION, "");
@@ -1869,13 +1872,48 @@ $("#ask-answer").addEventListener("click", (e) => {
 })();
 
 // ---------- CTA ----------
-$("#cta-form").addEventListener("submit", (e) => {
+$("#cta-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const email = $("#cta-email"), perfil = $("#cta-perfil"), msg = $("#cta-msg");
-  if (!perfil.value) { msg.textContent = "Escolha seu perfil."; perfil.focus(); return; }
-  if (!email.checkValidity() || !email.value) { msg.textContent = "Informe um e-mail válido."; email.focus(); return; }
-  msg.textContent = "Obrigado! (Protótipo: nenhum dado foi enviado.)";
-  e.target.reset();
+  const form = e.currentTarget, msg = $("#cta-msg"), button = form.querySelector('button[type="submit"]');
+  if (button.disabled) return;
+  for (const field of form.querySelectorAll("input[required], textarea[required]")) {
+    field.value = field.value.trim();
+  }
+  if (!form.reportValidity()) return;
+  const data = Object.fromEntries(new FormData(form));
+  button.disabled = true;
+  button.textContent = "Enviando…";
+  form.setAttribute("aria-busy", "true");
+  msg.hidden = false;
+  msg.dataset.state = "pending";
+  msg.textContent = "Enviando sua contribuição…";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(form.action, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(data),
+      signal: controller.signal,
+    });
+    const result = await response.json();
+    if (!response.ok || result.success !== true) {
+      msg.dataset.state = "error";
+      msg.textContent = result.erro || "Não foi possível enviar. Seu texto foi mantido.";
+      return;
+    }
+    msg.dataset.state = "success";
+    msg.textContent = "Contribuição enviada para a equipe do PontoAtivo. Obrigado por ajudar a melhorar o mapa!";
+    form.reset();
+  } catch {
+    msg.dataset.state = "error";
+    msg.textContent = "Não foi possível confirmar o envio agora. Seu texto foi mantido. Tente novamente em instantes.";
+  } finally {
+    clearTimeout(timeout);
+    button.disabled = false;
+    button.textContent = "Enviar contribuição";
+    form.removeAttribute("aria-busy");
+  }
 });
 
 // ---------- Moderação e Contribuição Comunitária (Etapa 7) ----------

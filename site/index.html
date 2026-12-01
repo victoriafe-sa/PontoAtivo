@@ -797,19 +797,39 @@
           <h2 id="cta-title">Ajude a verificar o mapa de Brasília</h2>
           <p>Conhece um PEC, uma quadra ou um centro esportivo? Conte como ele está hoje e o que tem de acessibilidade.</p>
         </div>
-        <form class="cta-form" id="cta-form" novalidate>
-          <label class="sr-only" for="cta-perfil">Seu perfil</label>
-          <select id="cta-perfil" required>
-            <option value="">Seu perfil…</option>
-            <option>Praticante</option>
-            <option>Pessoa com deficiência</option>
-            <option>Pessoa idosa / usuária de PEC</option>
-            <option>Gestor(a) de espaço ou administração regional</option>
-          </select>
-          <label class="sr-only" for="cta-email">E-mail</label>
-          <input id="cta-email" type="email" placeholder="seu@email.com" required />
-          <button class="btn btn-dark" type="submit">Quero ajudar</button>
-          <p class="cta-msg" id="cta-msg" aria-live="polite"></p>
+        <form class="cta-form" id="cta-form" action="/api/contribuicoes" method="POST">
+          <div class="cta-form-heading">
+            <span class="cta-eyebrow">SUA EXPERIÊNCIA FAZ A DIFERENÇA</span>
+            <h3>Conte sobre um espaço</h3>
+            <p>Uma dica sua pode ajudar muita gente a se movimentar.</p>
+          </div>
+          <div class="cta-field">
+            <label for="cta-perfil">Seu perfil</label>
+            <select id="cta-perfil" name="perfil" required>
+              <option value="" disabled selected>Selecione seu perfil</option>
+              <option>Praticante</option>
+              <option>Pessoa com deficiência</option>
+              <option>Pessoa idosa / usuária de PEC</option>
+              <option>Gestor(a) de espaço ou administração regional</option>
+              <option>Morador(a) / visitante</option>
+              <option>Outro / prefiro não informar</option>
+            </select>
+          </div>
+          <div class="cta-field">
+            <label for="cta-email">Seu e-mail</label>
+            <input id="cta-email" name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" maxlength="254" required />
+          </div>
+          <div class="cta-field cta-wide">
+            <label for="cta-local">Qual é o local?</label>
+            <input id="cta-local" name="local" type="text" placeholder="Nome do espaço e bairro ou região" maxlength="200" required />
+          </div>
+          <div class="cta-field cta-wide">
+            <label for="cta-mensagem">O que você quer compartilhar?</label>
+            <textarea id="cta-mensagem" name="message" rows="4" maxlength="3000" placeholder="Conte como o espaço está, as condições de acesso ou algo que precisa ser atualizado no mapa." required></textarea>
+          </div>
+          <p class="cta-privacy cta-wide">Sua contribuição será enviada ao e-mail da equipe do PontoAtivo. Usaremos seu e-mail apenas para conversar sobre ela. Evite incluir dados de outras pessoas.</p>
+          <button class="btn btn-dark cta-wide" type="submit">Enviar contribuição</button>
+          <p class="cta-msg cta-wide" id="cta-msg" role="status" aria-live="polite" hidden></p>
         </form>
       </div>
     </section>
