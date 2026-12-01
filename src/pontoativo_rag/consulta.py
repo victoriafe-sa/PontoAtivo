@@ -119,7 +119,10 @@ def answer_question(
     start = time.perf_counter()
     chunks = retriever.search(question, top_k=top_k, filters=filters)
     retrieval_seconds = time.perf_counter() - start
-    return generator.generate(question, chunks), retrieval_seconds
+    from .versionamento import rastreabilidade
+    result = generator.generate(question, chunks)
+    result.provenance = rastreabilidade(settings)
+    return result, retrieval_seconds
 
 
 def main(argv: list[str] | None = None) -> int:

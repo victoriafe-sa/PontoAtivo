@@ -5,6 +5,7 @@
 
 // ---------- Configuração dos tipos ----------
 const TYPES = {
+  piscina: { label: "Piscina", short: "Piscina", color: "#0891b2", ico: "🏊", featured: true },
   cop:       { label: "Centro Olímpico e Paralímpico", short: "COP", color: "#2f78c8", ico: "🏅", featured: true },
   para:      { label: "Paradesporto",                 short: "Paradesporto", color: "#1f5fb0", ico: "♿", featured: true },
   estadio:   { label: "Estádio, ginásio ou complexo", short: "Complexo", color: "#172649", ico: "🏟️", featured: true },
@@ -323,6 +324,38 @@ function initMap() {
   });
   map.addControl(new ClearControl());
   watchPopupFit();
+  loadSafetyLayer();
+}
+
+async function loadSafetyLayer() {
+  try {
+    const response = await fetch("data/seguranca-ras.geojson");
+    if (!response.ok) throw new Error("Camada indisponível");
+    const data = await response.json();
+    const color = p => p.taxa_100mil == null ? "#888888" : p.alerta ? "#b45309" : "#2563eb";
+    const layer = L.geoJSON(data, {
+      style: feature => ({color: color(feature.properties), weight: 1, fillOpacity: 0.23}),
+      onEachFeature(feature, polygon) {
+        const p = feature.properties;
+        polygon.bindPopup(`<strong>${esc(p.nome)}</strong><p>${p.taxa_100mil == null ? "Sem dado comparável nesta RA." : `${esc(p.taxa_100mil)} ocorrências por 100 mil moradores (${esc(p.ano)}). ${p.alerta ? "Acima do limiar de alerta." : "Abaixo do limiar de alerta; não significa ausência de risco."}`}</p><p>Indicador anual por RA: C.V.L.I., roubo a transeunte e estupro. Não mede risco individual nem tem recorte por mulheres.</p><p>SSP-DF / IPEDF; limites IDE-DF. Consulta: ${esc(data.consultado_em)}.</p><p>${esc(data.observacao)}</p>`);
+      },
+    });
+    L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {collapsed: false}).addTo(map);
+    const legend = L.control({position: "bottomleft"});
+    legend.onAdd = () => {
+      const el = L.DomUtil.create("div", "safety-legend");
+      el.textContent = "SSP-DF 2025 · Laranja: ≥1,5× média DF · Azul: abaixo do limiar · Cinza: sem dado. Dado anual, sem recorte por gênero.";
+      L.DomEvent.disableClickPropagation(el);
+      return el;
+    };
+    map.on("overlayadd", event => { if (event.layer === layer) legend.addTo(map); });
+    map.on("overlayremove", event => { if (event.layer === layer) legend.remove(); });
+  } catch (_) {
+    // O mapa de locais continua disponível se a camada opcional não carregar.
+    const notice = L.control({position: "bottomleft"});
+    notice.onAdd = () => { const el = L.DomUtil.create("div", "safety-legend"); el.textContent = "Indicador por RA indisponível."; return el; };
+    notice.addTo(map);
+  }
 }
 
 function meetupCount(r) {
@@ -390,6 +423,14 @@ function renderAccessibilityMatrix(r) {
   return accMore(`<div class="acc-matrix" role="group" aria-label="Atributos de acessibilidade">${cells}</div>`, known, keys.length);
 }
 
+let paradasProximas = null;
+fetch("data/paradas-proximas.json").then(r => r.ok ? r.json() : null).then(data => { paradasProximas = data; }).catch(() => {});
+function paradaHtml(r) {
+  const stop = paradasProximas?.locais?.[r.id];
+  if (!stop) return '<p class="meta">Parada próxima não confirmada. <a href="https://dfnoponto.semob.df.gov.br/" target="_blank" rel="noopener">Consultar ônibus no DF no Ponto</a>.</p>';
+  return `<p class="meta">🚏 ${esc(stop.nome)} · ${esc(stop.distancia_m)} m em linha reta (não é rota a pé). Fonte: ${esc(paradasProximas.fonte)} · Dados: ${esc(paradasProximas.data_fonte)} · Consulta: ${esc(paradasProximas.consultado_em)}.</p>`;
+}
+
 function details(r, compact) {
   const t = TYPES[r.t] || { label: r.t, color: "#172649", short: r.t };
   const orig = r.ownership || (r.t === "para" ? "social" : "public");
@@ -407,7 +448,8 @@ function details(r, compact) {
     ${r.mods ? `<p class="meta">Modalidades: ${esc(r.mods.join(", "))}${r.mods_inferidas ? ' <em title="Deduzidas pelo tipo de equipamento">(pelo tipo de equipamento)</em>' : ""}</p>` : ""}
     ${cond ? `<p class="meta">${cond}</p>` : ""}
     ${r.tel ? `<p class="meta">☎ ${esc(r.tel)}</p>` : ""}
-    ${r.obs && !compact ? `<p class="meta obs">${esc(r.obs)}</p>` : ""}
+    ${r.obs && (!compact || r.t === "piscina") ? `<p class="meta obs">${esc(r.obs)}</p>` : ""}
+    ${paradaHtml(r)}
     ${renderAccessibilityMatrix(r)}
     <p class="src">Fonte: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · Dados de ${esc(r.data)}` : ""}${r.lat == null ? " · <strong>Localização exata pendente</strong>" : ""}${revDate}</p>`;
 }
@@ -459,7 +501,11 @@ let rotasDisponiveis = false;
 let routeLayer = null;
 fetch("/api/servicos", { headers: { Accept: "application/json" } })
   .then((r) => (r.ok ? r.json() : {}))
-  .then((d) => { rotasDisponiveis = Boolean(d.rotas); })
+  .then((d) => {
+    rotasDisponiveis = Boolean(d.rotas);
+    const privacy = document.getElementById("duv-privacy");
+    if (privacy && d.duvidas_provedor && d.duvidas_provedor !== "ollama") privacy.textContent = "As perguntas e os trechos das fontes são enviados ao provedor de IA externo. Não inclua dados pessoais ou sensíveis.";
+  })
   .catch(() => {});
 
 function askLocation() {
@@ -969,7 +1015,7 @@ const ASK_TYPES = [
   { re: /parquinhos?|parques? infant(il|is)|playgrounds?|brinquedos?|escorregador|balanco|gangorra/, tipos: ["parquinho"], nome: "parquinho" },
   { re: /parques?|caminhada|caminhar|correr|corrida|trilha|pedalar|bicicleta|ciclovia/, tipos: ["parque", "pec"], nome: "parque / caminhada" },
   { re: /\bpracas?\b/, tipos: ["praca"], nome: "praça" },
-  { re: /natacao|piscina|nadar|hidroginastica/, tipos: ["cop", "estadio"], nome: "natação" },
+  { re: /natacao|piscina|nadar|hidroginastica/, tipos: ["piscina"], nome: "natação" },
   { re: /centros? olimpicos?|\bcops?\b/, tipos: ["cop"], nome: "Centro Olímpico" },
   { re: /estadio|ginasio|complexo/, tipos: ["estadio"], nome: "estádio / ginásio" },
   { re: /paradesporto|paralimpic|cadeira de rodas|deficien|\bpcd\b|adaptad|goalball|bocha/, tipos: ["cop", "para"], nome: "esporte adaptado", pcd: true },

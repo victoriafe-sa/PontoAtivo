@@ -1092,3 +1092,5 @@ body[data-tela-atual="mapa"] #map { height: max(460px, calc(100vh - 8rem)); bord
 .ask-error { color: #a50e0e; font-weight: 600; margin: 0; }
 .high-contrast .ask-preview, .high-contrast .ask-steps li { border-color: #000; color: #000; }
 @media (max-width: 760px) { .ask-preview { flex-wrap: wrap; } .ask-preview-remove { flex: 1; } .ask-form .ask-attach { flex: none; } }
+
+.safety-legend { background: white; color: #172649; padding: 8px 12px; max-width: 300px; border-radius: 6px; font-size: 12px; box-shadow: 0 1px 5px #0003; }

@@ -135,6 +135,7 @@ class ServicosExternos:
                 "latitude": ponto[0], "longitude": ponto[1], "timezone": "America/Sao_Paulo",
                 "hourly": "temperature_2m,precipitation_probability,uv_index,weather_code",
                 "forecast_days": 16,
+                "daily": "sunrise,sunset",
             })
             return self._buscar("O serviço de previsão do tempo", f"{OPEN_METEO}?{query}")
 
@@ -166,6 +167,13 @@ class ServicosExternos:
             "qualidade_ar": None,
             "fonte": "Open-Meteo",
         }
+        daily = tempo.get("daily", {})
+        days = daily.get("time", [])
+        day = hora.strftime("%Y-%m-%d")
+        for source, target in (("sunrise", "nascer_sol"), ("sunset", "por_sol")):
+            values = daily.get(source) or []
+            index = days.index(day) if day in days else -1
+            resultado[target] = values[index] if 0 <= index < len(values) else None
         dados_ar = self._cached(("ar", ponto), 1800, ar)
         horas_ar = dados_ar.get("hourly", {}).get("time", [])
         if alvo in horas_ar:

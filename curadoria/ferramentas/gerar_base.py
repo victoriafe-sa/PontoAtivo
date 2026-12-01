@@ -348,10 +348,34 @@ def generate(input_js: Path | str, curated_dir: Path | str, output_js: Path | st
             rec["evidence"] = legacy_evidence(rec)
             by_id[rec["id"]] = rec
 
+    # Piscinas são equipamentos vinculados ao local, sem mudar sua categoria original.
+    pools_path = curated_path / "piscinas.json"
+    if pools_path.exists():
+        sources = {s["id"]: s for s in json.loads((curated_path / "fontes.json").read_text())}
+        for pool in json.loads(pools_path.read_text()):
+            parent = by_id[pool["parent_id"]]
+            source = sources[pool["source_id"]]
+            rec = deepcopy(parent)
+            rec.update(id="piscina-" + parent["id"], parent_id=parent["id"],
+                       n="Piscinas — " + parent["n"], t="piscina", mods=["natação"],
+                       fonte=source["name"], url=source["url"], data=pool["checked_at"],
+                       reviewed_at=pool["checked_at"], acc={}, luz=None, cons=None,
+                       obs="Estrutura documentada em " + (pool["source_date"] or "fonte sem data de publicação") + ". Confirme funcionamento, matrícula e regras de uso. O pino indica o centro, não a entrada da piscina.")
+            rec["evidence"] = {
+                "coordinates": deepcopy(parent["evidence"]["coordinates"]),
+                "address": deepcopy(parent["evidence"]["address"]),
+                "modalities": {"value": ["natação"], "level": source["kind"],
+                               "source_id": source["id"], "checked_at": pool["checked_at"],
+                               **({"source_date": pool["source_date"]} if pool["source_date"] else {"source_date_unknown": True})},
+                "accessibility": {"value": None, "level": "desconhecido"},
+                "accessibility_attributes": {},
+            }
+            by_id[rec["id"]] = rec
+
     result = sorted(by_id.values(), key=lambda r: r["id"])
 
     meta = {
-        "generated_at": TODAY,
+        "generated_at": max([TODAY] + [r.get("reviewed_at") or TODAY for r in result]),
         "count": len(result),
         "evidence_model": "per_attribute",
         "levels": ["oficial", "organizacao", "colaborativo", "campo", "divergente", "desconhecido"],

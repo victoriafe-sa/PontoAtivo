@@ -25,6 +25,7 @@ class FluxoDocumental:
     def __init__(
         self, pesquisa: AgentePesquisa, cliente: LLMClient | None, *,
         orcamento_segundos: float = 180, validacao: AgenteValidacao | None = None,
+        provenance: dict | None = None,
         max_correcoes: int = 1, registrar: Callable[[dict], None] | None = None,
     ):
         if orcamento_segundos <= 0:
@@ -39,6 +40,7 @@ class FluxoDocumental:
         self.comunicacao = AgenteComunicacao()
         self.max_correcoes = max_correcoes
         self.registrar = registrar
+        self.provenance = provenance or {}
 
     def _registrar(self, evento: dict) -> None:
         if self.registrar is not None:
@@ -66,7 +68,7 @@ class FluxoDocumental:
             return GroundedAnswer(
                 pergunta, "abstencao",
                 "Os documentos recuperados não oferecem evidências suficientes para responder.",
-                recuperados,
+                recuperados, provenance=self.provenance,
             ), tempo_busca
 
         inicio = perf_counter()
@@ -125,7 +127,7 @@ class FluxoDocumental:
                     model_abstained=all(item["estado"] == "lacuna" for item in itens),
                     model=self.cliente.model, generation_seconds=perf_counter() - inicio,
                     generation_attempts=tentativas,
-                    source_refs=referencias,
+                    source_refs=referencias, provenance=self.provenance,
                 ), tempo_busca
 
         por_id = {chunk.chunk_id: chunk for chunk in recuperados}
@@ -134,7 +136,7 @@ class FluxoDocumental:
             pergunta, "recuperacao_sem_geracao",
             f"Não foi possível redigir uma resposta ({motivo}). Consulte os trechos recuperados.",
             relevantes, generation_seconds=perf_counter() - inicio,
-            generation_attempts=tentativas,
+            generation_attempts=tentativas, provenance=self.provenance,
         ), tempo_busca
 
     def _validar(self, pergunta, itens, trechos, recuperados, acao, cliente, ao_tentar,
@@ -203,8 +205,10 @@ def criar_fluxo_documental(
     cliente = criar_cliente(
         settings, num_predict=max(1600, settings.ollama_num_predict),
     ) if use_llm else None
+    from ..versionamento import rastreabilidade
     return FluxoDocumental(
         criar_agente(settings, buscador=recuperador), cliente,
+        provenance=rastreabilidade(settings),
         orcamento_segundos=settings.ollama_timeout_seconds,
         validacao=AgenteValidacao(cliente) if validar and cliente is not None else None,
     )

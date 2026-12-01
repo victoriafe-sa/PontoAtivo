@@ -138,6 +138,59 @@ class OllamaClient:
             raise LLMUnavailable(f"Ollama indisponível ({error})") from error
 
 
+class OpenAIClient:
+    """API de texto compatível com Chat Completions, sem enviar dados de contas."""
+
+    def __init__(self, base_url, model, api_key, timeout_seconds=45, max_tokens=2000, provider="openai"):
+        from urllib.parse import urlsplit
+        parsed = urlsplit(base_url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError("A URL da API deve usar HTTPS, sem credenciais ou parâmetros.")
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.api_key = api_key
+        self.timeout_seconds = timeout_seconds
+        self.max_tokens = max_tokens
+        self.provider = provider
+
+    def complete(self, system, user, *, schema=None, images=None, options=None, timeout_seconds=None):
+        import httpx
+        if not self.api_key.strip():
+            raise LLMUnavailable("Configure PONTOATIVO_LLM_API_KEY no servidor.")
+        if images:
+            raise LLMUnavailable("Este cliente recebe apenas texto; imagens continuam no modelo local.")
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "max_completion_tokens": self.max_tokens,
+            "reasoning_effort": "low" if self.provider == "groq" else "none",
+            "store": False,
+        }
+        if self.provider == "groq":
+            payload.pop("store")
+        if schema is not None:
+            # Os esquemas locais têm campos opcionais; strict=False preserva esse contrato.
+            payload["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "pontoativo", "schema": schema, "strict": False,
+            }}
+        try:
+            response = httpx.post(
+                self.base_url + "/chat/completions", json=payload,
+                headers={"Authorization": "Bearer " + self.api_key},
+                timeout=min(self.timeout_seconds, timeout_seconds) if timeout_seconds is not None else self.timeout_seconds,
+                follow_redirects=False,
+            )
+            response.raise_for_status()
+            choice = response.json()["choices"][0]
+            content = choice["message"].get("content")
+            if choice.get("finish_reason") != "stop" or not isinstance(content, str) or not content.strip():
+                raise LLMUnavailable("A API não devolveu uma resposta completa.")
+            return content.strip()
+        except (httpx.HTTPError, KeyError, IndexError, TypeError, AttributeError, ValueError):
+            # Não incluir corpo HTTP, chave ou pergunta nos erros apresentados ao usuário.
+            raise LLMUnavailable("API de linguagem indisponível; confira a configuração e a cota.") from None
+
+
 @dataclass(slots=True)
 class GroundedAnswer:
     """Resultado de uma consulta, com rastreabilidade completa.
@@ -161,6 +214,7 @@ class GroundedAnswer:
     generation_seconds: float = 0.0
     generation_attempts: int = 0
     source_refs: dict[str, str] | None = None
+    provenance: dict = field(default_factory=dict)
 
     def reference_for(self, chunk: RetrievedChunk) -> str:
         if self.source_refs is None:
@@ -169,6 +223,7 @@ class GroundedAnswer:
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            "provenance": self.provenance,
             "question": self.question,
             "mode": self.mode,
             "answer": self.answer,

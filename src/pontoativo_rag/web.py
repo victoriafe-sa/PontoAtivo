@@ -173,6 +173,7 @@ class Chat:
         return {
             "rota": route,
             "modo": answer.mode,
+            "provenance": answer.provenance,
             "resposta": answer.answer,
             "fontes": [
                 {
@@ -480,7 +481,8 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/me":
                 self.reply(200, {"usuario": self.user(), "admin_local": self.local_access()})
             elif path == "/api/servicos":
-                self.reply(200, {"rotas": self.services.rotas_disponiveis})
+                self.reply(200, {"rotas": self.services.rotas_disponiveis,
+                                 "duvidas_provedor": getattr(getattr(self.chat, "settings", None), "llm_provider", "ollama")})
             elif path == "/api/clima":
                 query = parse_qs(urlsplit(self.path).query)
                 try:
@@ -613,11 +615,22 @@ def carregar_seguranca(root):
     return json.loads(caminho.read_text(encoding="utf-8"))
 
 
+def validar_origem_publica(value):
+    if not value:
+        return None
+    parsed = urlsplit(value)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+            or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
+        raise ValueError("PONTOATIVO_PUBLIC_ORIGIN deve ser uma origem HTTPS, sem caminho ou credenciais.")
+    return value.rstrip("/")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--porta", type=int, default=8766)
     args = parser.parse_args()
     settings = Settings.from_env(Path(__file__).resolve().parents[2])
+    public_origin = validar_origem_publica(os.getenv("PONTOATIVO_PUBLIC_ORIGIN"))
     database_path = Path(os.getenv("PONTOATIVO_ENCONTROS_DB", str(settings.data_dir / "encontros.sqlite3"))).resolve()
     static_dir = (settings.root / "site").resolve()
     if database_path.is_relative_to(static_dir):
@@ -628,7 +641,7 @@ def main():
         Handler, chat=Chat(settings), accounts=Accounts(database, regions={place["regiao"] for place in places if place.get("regiao")}),
         meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root)),
         friends=Amigos(database),
-        public_origin=os.getenv("PONTOATIVO_PUBLIC_ORIGIN"),
+        public_origin=public_origin,
         # Rotas a pé e para cadeira de rodas: chave gratuita do openrouteservice.
         services=ServicosExternos(ors_key=os.getenv("PONTOATIVO_ORS_API_KEY", "")),
         # Só ative atrás de um proxy HTTPS local que sobrescreva X-Forwarded-For.

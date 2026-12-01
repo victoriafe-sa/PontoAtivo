@@ -68,7 +68,7 @@ py -3.11 -m venv .venv
 
 Os exemplos seguintes são para **macOS**. No Windows, substitua `.venv/bin/python` por `.venv/Scripts/python.exe`; as variáveis do modo offline têm comandos próprios, indicados naquela seção.
 
-Não são necessárias chaves de API. A instalação das bibliotecas e o primeiro uso do E5 exigem internet. O modelo ocupa aproximadamente **1,1 GB**, é baixado automaticamente e reutilizado do cache nas próximas execuções.
+No modo local padrão, não são necessárias chaves de API. A opção de dúvidas via Groq (plano gratuito com cotas) ou OpenAI (pago) exige uma chave no servidor; veja [configuração e limites](docs/integracoes-novas-funcionalidades.md). A instalação das bibliotecas e o primeiro uso do E5 exigem internet. O modelo ocupa aproximadamente **1,1 GB**, é baixado automaticamente e reutilizado do cache nas próximas execuções.
 
 ## Abrir o mapa com o assistente
 
@@ -160,3 +160,7 @@ Veja [execução, contratos e limitações](docs/entregas/semana-06/multimodalid
 No site, anexe o cartaz na aba **Dúvidas** (botão de imagem, arrastar ou colar),
 escreva a pergunta e acompanhe as etapas: envio, leitura do cartaz e resposta conferida.
 O modelo de visão vem de `PONTOATIVO_OLLAMA_MODEL_IMAGEM` (vazio usa `PONTOATIVO_OLLAMA_MODEL`).
+
+## Novas funcionalidades
+
+Veja [integrações, opções gratuitas de IA e pendências de dados](docs/integracoes-novas-funcionalidades.md) para a camada de indicadores por RA, piscinas, alertas de clima, importação de paradas, túnel HTTPS e rastreabilidade dos modelos.

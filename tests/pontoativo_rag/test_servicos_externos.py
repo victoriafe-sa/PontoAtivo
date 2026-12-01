@@ -47,6 +47,7 @@ def test_clima_pega_a_hora_do_encontro_e_usa_cache():
         "disponivel": True, "hora": "2026-11-22T18:00", "temperatura": 27.4, "chance_chuva": 40,
         "uv": 2.0, "uv_nivel": "baixo", "condicao": "pancadas de chuva fracas",
         "qualidade_ar": {"indice": 42, "nivel": "bom"}, "fonte": "Open-Meteo",
+        "nascer_sol": None, "por_sol": None,
     }
     servicos.clima(*PARQUE_DA_CIDADE, datetime(2026, 11, 22, 17, 0))
     assert len(fetch.chamadas) == 2  # tempo e ar só uma vez cada, depois cache
@@ -156,7 +157,7 @@ def api(tmp_path):
 
 
 def test_rotas_http_de_clima_feriados_e_rota(api):
-    assert api.get("/api/servicos").json() == {"rotas": True}
+    assert api.get("/api/servicos").json() == {"rotas": True, "duvidas_provedor": "ollama"}
     clima = api.get("/api/clima", params={"lat": -15.80, "lon": -47.90, "inicio": "2026-11-22T18:00"})
     assert clima.status_code == 200 and clima.json()["temperatura"] == 27.4
     assert api.get("/api/clima", params={"lat": 0, "lon": 0, "inicio": "2026-11-22T18:00"}).status_code == 400
@@ -214,7 +215,7 @@ def test_http_indisponibilidade_nao_derruba_servidor(api, monkeypatch):
 
 def test_http_sem_chave_desabilita_rotas(api):
     api.servicos_teste.ors_key = ''
-    assert api.get('/api/servicos').json() == {'rotas': False}
+    assert api.get('/api/servicos').json() == {'rotas': False, 'duvidas_provedor': 'ollama'}
     resposta = api.post('/api/rota', json={'de': [-15.8, -47.9], 'para': [-15.79, -47.88], 'perfil': 'a_pe'})
     assert resposta.status_code == 503
     assert 'não estão configuradas' in resposta.json()['erro']
@@ -246,3 +247,15 @@ def test_clima_falha_controlada(erro):
     servicos = ServicosExternos(fetch=FakeFetch({'forecast': erro}))
     with pytest.raises(ServicoIndisponivel):
         servicos.clima(*PARQUE_DA_CIDADE, datetime(2026, 11, 27))
+
+
+def test_nascer_e_por_do_sol_do_dia_correto():
+    tempo = tempo_fake()
+    tempo['daily'] = {'time': ['2026-11-21', '2026-11-22'],
+                      'sunrise': ['2026-11-21T05:30', '2026-11-22T05:31'],
+                      'sunset': ['2026-11-21T18:20', '2026-11-22T18:21']}
+    fetch = FakeFetch({'air-quality': {}, 'forecast': tempo})
+    data = ServicosExternos(fetch=fetch).clima(*PARQUE_DA_CIDADE, datetime(2026, 11, 22, 18))
+    assert data['por_sol'] == '2026-11-22T18:21'
+    assert data['nascer_sol'] == '2026-11-22T05:31'
+    assert 'daily=sunrise%2Csunset' in fetch.chamadas[0][0]

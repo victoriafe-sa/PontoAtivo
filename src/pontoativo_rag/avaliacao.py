@@ -213,6 +213,7 @@ def score_question(
         "fontes_relevantes": list(question.fontes_relevantes),
         "referencia": question.referencia,
         "modo": result.mode,
+        "provenance": result.provenance,
         "fontes_recuperadas": sources,
         "fontes_irrelevantes_no_topo": irrelevant_top,
         "melhor_distancia": round(best, 4) if best is not None else None,
@@ -604,12 +605,14 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     now = datetime.now()
+    from .versionamento import rastreabilidade
     meta = {
+        "provenance": rastreabilidade(settings),
         "executado_em": now.isoformat(timespec="seconds"),
         "perguntas": path.name,
         "fluxo": args.fluxo,
         "modelo_embeddings": settings.embedding_model,
-        "modelo_llm": None if args.sem_geracao else settings.ollama_model,
+        "modelo_llm": None if args.sem_geracao else (settings.ollama_model if settings.llm_provider == "ollama" else settings.llm_api_model),
         "resposta_estruturada": None if not use_llm else args.fluxo == "agentes" or settings.structured_answers,
         "tentativas_maximas": None if not use_llm else (2 if args.fluxo == "agentes" else settings.max_generation_attempts),
         "num_predict": None if not use_llm else (max(1600, settings.ollama_num_predict) if args.fluxo == "agentes" else settings.ollama_num_predict),

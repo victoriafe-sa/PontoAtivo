@@ -70,6 +70,7 @@
   }
 
   function setUser(value) {
+    if (user?.id !== value?.id) forecastSeen.clear();
     user = value;
     byId("meeting-account-label").textContent = user
       ? "Sua conta · " + user.apelido
@@ -220,10 +221,14 @@
     if (event.publico && event.publico !== "misto") {
       item.append(node("p", event.publico === "mulheres" ? "Só para mulheres" : "Só para homens", "meeting-audience"));
     }
-    // Alertas: horário e grupo agora; sol e chuva chegam com a previsão do tempo.
+    // Alertas: horário e grupo agora; UV, chuva e luz natural são atualizados com a previsão do Open-Meteo.
     const alerts = node("ul", undefined, "meeting-alerts");
     alerts.setAttribute("aria-label", "Alertas deste encontro");
-    for (const text of timeAlerts(event)) alerts.append(node("li", text));
+    for (const text of timeAlerts(event)) {
+      const li = node("li", text); li.dataset.timeAlert = ""; alerts.append(li);
+    }
+    const local = placeMap.get(event.local.id);
+    alerts.append(node("li", local?.hor ? `Funcionamento informado: ${local.hor}. Confirme com o local se o encontro cabe nesse horário.` : "Horário de funcionamento não confirmado: consulte o local antes de ir."));
     if (event.alerta_regiao) {
       const r = event.alerta_regiao;
       const vezes = r.vezes_media_df.toFixed(1).replace(".", ",");
@@ -284,6 +289,7 @@
   const dayKey = new Intl.DateTimeFormat("en-CA", {timeZone: "America/Sao_Paulo"});
   const holidaysByYear = new Map();
   const weatherByKey = new Map();
+  const forecastSeen = new Map();
   const FORECAST_DAYS = 15;
 
   function holidaysOf(year) {
@@ -297,7 +303,8 @@
   }
 
   function weatherOf(place, inicio) {
-    const key = [place.lat.toFixed(2), place.lon.toFixed(2), inicio.slice(0, 13)].join("|");
+    const key = [place.lat.toFixed(2), place.lon.toFixed(2), inicio.slice(0, 13), Math.floor(Date.now() / 1800000)].join("|");
+    if (weatherByKey.size > 300) weatherByKey.clear();
     if (!weatherByKey.has(key)) {
       const query = new URLSearchParams({lat: place.lat, lon: place.lon, inicio});
       weatherByKey.set(key, api("/api/clima?" + query).catch(() => {
@@ -378,6 +385,25 @@
     weatherEl.hidden = false;
     const alerts = weatherEl.closest(".meeting-card")?._alerts;
     if (alerts) {
+      if (weather.nascer_sol && weather.por_sol) {
+        const sunrise = new Date(weather.nascer_sol + "-03:00");
+        const sunset = new Date(weather.por_sol + "-03:00");
+        if (Number.isFinite(+sunrise) && Number.isFinite(+sunset)) {
+          alerts.querySelectorAll("[data-time-alert]").forEach(el => el.remove());
+          if (start < sunrise || start >= sunset) alerts.append(node("li", "Encontro sem luz do dia: prefira locais iluminados e combine a ida e a volta. Pôr do sol previsto às " + new Intl.DateTimeFormat("pt-BR", {timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit"}).format(sunset) + " (Brasília)."));
+        }
+      }
+      const signature = JSON.stringify(weatherAlerts(weather, start));
+      if (event.participando) {
+        const previous = forecastSeen.get(event.id);
+        if (previous && previous.signature !== signature) {
+          forecastSeen.set(event.id, {signature, changed: true});
+        } else if (!previous) forecastSeen.set(event.id, {signature, changed: false});
+        if (forecastSeen.get(event.id).changed) {
+          const notice = node("li", "A previsão mudou desde sua última consulta. Confira os avisos atualizados e combine com o grupo.");
+          notice.setAttribute("role", "status"); alerts.append(notice);
+        }
+      }
       for (const text of weatherAlerts(weather, start)) alerts.append(node("li", text));
       alerts.hidden = !alerts.children.length;
     }
