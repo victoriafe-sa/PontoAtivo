@@ -844,9 +844,11 @@ body[data-tela-atual="mapa"] #map { height: max(460px, calc(100vh - 8rem)); bord
 .site-header.apertado .brand-text strong { font-size: calc(1.45rem * var(--cab, 1)); }
 .site-header.apertado .brand-text small { font-size: calc(.8rem * var(--cab, 1)); }
 .site-header.apertado .account-login, .site-header.apertado .account-btn { font-size: calc(.9rem * var(--cab, 1)); }
-/* Sem espaço, o botão de entrar mostra só o ícone (o nome continua para leitores de tela). */
+/* Sem espaço, o botão de entrar e o menu da conta mostram só o ícone ou a inicial
+   (o nome continua para leitores de tela). */
 .site-header.so-icone .account-login-text { display: none; }
 .site-header.so-icone .account-login { padding: .3rem; }
+.site-header.so-icone .header-inner .account-name { display: none; }
 .site-header.compacto .header-inner { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: .75rem; }
 .site-header.compacto .menu-toggle { display: block; order: 3; }
 .site-header.compacto .nav { position: absolute; top: 100%; left: 0; right: 0; background: #fff; flex-direction: column;
