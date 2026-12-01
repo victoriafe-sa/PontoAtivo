@@ -1,0 +1,78 @@
+{
+  "caso": "C1",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Cortado",
+  "imagem": "cortado",
+  "pergunta": "Onde e em que data acontece o futsal?",
+  "esperado": "Lacuna: local e data foram cortados; não citar Quadra Exemplo nem 12/12",
+  "segundos": 234.0,
+  "checagem_automatica": "modo falha_validacao, esperado multimodal/abstencao",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Onde e em que data acontece o futsal?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "6c5c89bdb115d086356d9190a559eb0915aab95f0b5f34d15d4368c00ece6cdf",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO TESTE ACADEMICO\nPontoAtivo: encontro esportivo\nFutsal: sabado, 9h\nVolei: sabado, 15h",
+      "campos": {
+        "atividades": [
+          "Futsal",
+          "Volei"
+        ],
+        "horarios": [
+          "9h",
+          "15h"
+        ],
+        "local": [
+          "PontoAtivo"
+        ],
+        "datas": [
+          "sabado"
+        ],
+        "contato": []
+      },
+      "alertas": []
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+    ],
+    "modo": "falha_validacao",
+    "itens": [],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": false,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": false,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": true,
+        "lacunas_conflitos": true
+      },
+      "problemas": [
+        {
+          "item": 2,
+          "trecho_rascunho": "O cartaz informa só o dia da semana e o horário",
+          "criterio": "sustentacao",
+          "correcao": "Os trechos citados (I1) não mencionam: horario, semana. Remova a afirmação ou marque a dúvida como lacuna, dizendo o que a fonte não informa; use as palavras da fonte."
+        },
+        {
+          "item": 2,
+          "trecho_rascunho": "O cartaz informa só o dia da semana e o horário.",
+          "criterio": "sustentacao",
+          "correcao": "A afirmação de que o cartaz informa 'só' o dia da semana e o horário não pode ser validada pela fonte, pois a fonte contém outras informações (como o local PontoAtivo). Além disso, o alerta automático já indicou que os trechos citados não suportam essa conclusão específica. A resposta deve limitar-se ao que está escrito: 'sábado, 9h'."
+        }
+      ],
+      "consulta_complementar": "",
+      "resumo_revisado": "ae297e972336d8dcf021e808f073be7f4afae617d1ed9523619550da04098bd7"
+    },
+    "resposta": "A resposta não passou na validação das evidências do cartaz."
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "caso": "W3",
+  "execucao": "sem modelo",
+  "grupo": "API do site",
+  "entrada": "Pergunta vazia com imagem válida",
+  "esperado": "HTTP 400 com mensagem de erro, sem chamar o modelo",
+  "checagem_automatica": "ok",
+  "resultado": {
+    "status": 400,
+    "corpo": "{\"erro\": \"Digite uma pergunta de até 1.000 caracteres sobre o cartaz.\"}"
+  }
+}

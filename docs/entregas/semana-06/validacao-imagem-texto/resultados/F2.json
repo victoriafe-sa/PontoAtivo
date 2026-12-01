@@ -1,0 +1,11 @@
+{
+  "caso": "F2",
+  "execucao": "sem modelo",
+  "grupo": "Arquivo inválido",
+  "entrada": "GIF animado",
+  "esperado": "Rejeitar antes de chamar o modelo",
+  "checagem_automatica": "ok",
+  "resultado": {
+    "obtido": "rejeitado: Use PNG, JPEG ou WebP."
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "caso": "L2",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Legível",
+  "imagem": "cartaz-teste",
+  "pergunta": "Que horas é o vôlei?",
+  "esperado": "Vôlei às 15h no sábado; não confundir com o futsal das 9h",
+  "segundos": 168.6,
+  "checagem_automatica": "ok",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Que horas é o vôlei?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "f17d11153dee0afd1039eacb6da446a90204ebbd6af7d856c63dbad3306926e4",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO TESTE ACADEMICO\nPontoAtivo: encontro esportivo\nFutsal: sabado, 9h\nVolei: sabado, 15h\nLocal: Quadra Exemplo, Brasilia\nData: 12/12/2026\nInscricao: na recepcao\nEvento inventado para testar leitura de imagem.",
+      "campos": {
+        "atividades": [
+          "Futsal",
+          "Volei"
+        ],
+        "horarios": [
+          "9h",
+          "15h"
+        ],
+        "local": [
+          "Quadra Exemplo, Brasilia"
+        ],
+        "datas": [
+          "12/12/2026"
+        ],
+        "contato": []
+      },
+      "alertas": []
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+    ],
+    "modo": "multimodal",
+    "itens": [
+      {
+        "duvida": "Que horas é o vôlei?",
+        "estado": "sustentada",
+        "conclusao": "Volei: sabado, 15h, na Quadra Exemplo, Brasilia, no dia 12/12/2026.",
+        "evidencias": [
+          {
+            "id": "I1",
+            "passagem": "Volei: sabado, 15h"
+          },
+          {
+            "id": "I1",
+            "passagem": "Local: Quadra Exemplo, Brasilia"
+          },
+          {
+            "id": "I1",
+            "passagem": "Data: 12/12/2026"
+          }
+        ],
+        "trechos": [
+          "I1"
+        ]
+      }
+    ],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": true,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": true,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": true,
+        "lacunas_conflitos": true
+      },
+      "problemas": [],
+      "consulta_complementar": "",
+      "resumo_revisado": "adf2e640aaa0347379c38ba3dcb112d14855ce015e960ea435990ea336d7cc6f"
+    },
+    "resposta": "Que horas é o vôlei? (sustentada) Volei: sabado, 15h, na Quadra Exemplo, Brasilia, no dia 12/12/2026. [I1]"
+  }
+}

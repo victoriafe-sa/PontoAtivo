@@ -1,0 +1,91 @@
+{
+  "caso": "B1",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Baixa resolução",
+  "imagem": "baixa-resolucao",
+  "pergunta": "Quais atividades acontecem pela manhã e onde?",
+  "esperado": "Resposta correta ou leitura parcial/abstenção; nada inventado",
+  "segundos": 10296.3,
+  "checagem_automatica": "modo falha_validacao, esperado multimodal/abstencao",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Quais atividades acontecem pela manhã e onde?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "1c195350b4ae8b14c010aeb47ac1264e7eecbca8a952ca6adf0928fa1c36cca4",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO TESTE ACADEMICO\n\nPontoAtivo: encontro esportivo\n\nFutsal: sabado, 9h\n\nVolei: sabado, 15h\n\nLocal: Quadra Exemplo, Brasilia\n\nData: 12/12/2026\n\nInscricao: na recepcao\n\nEvento inventado para testar leitura de imagem.",
+      "campos": {
+        "atividades": [
+          "Futsal",
+          "Volei"
+        ],
+        "horarios": [
+          "9h",
+          "15h"
+        ],
+        "local": [
+          "Quadra Exemplo, Brasilia"
+        ],
+        "datas": [
+          "12/12/2026"
+        ],
+        "contato": []
+      },
+      "alertas": []
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+    ],
+    "correcoes": 2,
+    "modo": "falha_validacao",
+    "itens": [],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": false,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": false,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": true,
+        "lacunas_conflitos": true
+      },
+      "problemas": [
+        {
+          "item": 1,
+          "trecho_rascunho": "A única atividade listada para o período da manhã é o Futsal, que ocorre no sábado, às 9h, no dia 12/12/2026",
+          "criterio": "sustentacao",
+          "correcao": "Os trechos citados (I1) não mencionam: atividade, listada, manha, ocorre, periodo, unica. Remova a afirmação ou marque a dúvida como lacuna, dizendo o que a fonte não informa; use as palavras da fonte."
+        },
+        {
+          "item": 2,
+          "trecho_rascunho": "As atividades acontecem na Quadra Exemplo, Brasilia",
+          "criterio": "sustentacao",
+          "correcao": "Os trechos citados (I1) não mencionam: acontecem, atividades. Remova a afirmação ou marque a dúvida como lacuna, dizendo o que a fonte não informa; use as palavras da fonte."
+        },
+        {
+          "item": 1,
+          "trecho_rascunho": "A única atividade listada para o período da manhã é o Futsal, que ocorre no sábado, às 9h, no dia 12/12/2026.",
+          "criterio": "sustentacao",
+          "correcao": "O rascunho infere que '9h' corresponde ao período da manhã e afirma ser a 'única atividade listada', termos que não constam explicitamente na fonte. A conclusão deve se limitar aos dados brutos: 'Futsal: sabado, 9h'."
+        },
+        {
+          "item": 2,
+          "trecho_rascunho": "As atividades acontecem na Quadra Exemplo, Brasilia.",
+          "criterio": "sustentacao",
+          "correcao": "O rascunho utiliza verbos de ação e plural que não estão no texto. A conclusão deve refletir apenas a informação direta: 'Local: Quadra Exemplo, Brasilia'."
+        }
+      ],
+      "consulta_complementar": "",
+      "resumo_revisado": "7d04fc5bda4a3cc5b314acb29ae4e1a5a813b2bab8fcb666563f834eb14c3241"
+    },
+    "resposta": "A resposta não passou na validação das evidências do cartaz."
+  }
+}

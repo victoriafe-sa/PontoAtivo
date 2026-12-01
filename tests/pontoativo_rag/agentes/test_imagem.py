@@ -156,7 +156,27 @@ def test_reprovacao_nao_publica_rascunho_apos_correcao(monkeypatch):
     resultado = responder_imagem("Horário?", png(), agente=agente(), cliente_texto=texto)
     assert resultado["modo"] == "falha_validacao"
     assert resultado["itens"] == []
-    assert revisor.revisar.call_count == 2
+    # Primeira revisão + uma por correção; depois do limite, nada é publicado.
+    assert revisor.revisar.call_count == 1 + multimodal.MAX_CORRECOES
+    assert resultado["correcoes"] == multimodal.MAX_CORRECOES
+
+
+def test_limite_de_correcoes_configuravel(monkeypatch):
+    from pontoativo_rag.agentes import multimodal
+    item = {"duvida": "Horário?", "estado": "sustentada", "conclusao": "Futsal às 9h",
+            "trechos": ["I1"], "evidencias": [{"id": "I1", "passagem": "Futsal às 9h"}]}
+    texto = Mock(model="texto-teste")
+    texto.complete.return_value = json.dumps([item])
+    reprovado = {"aprovado": False, "problemas": [{"item": 1, "trecho_rascunho": "Futsal às 9h",
+                 "criterio": "completude", "correcao": "Detalhe de redação."}]}
+    revisor = Mock()
+    revisor.revisar.side_effect = [reprovado, reprovado, {"aprovado": True, "problemas": []}]
+    monkeypatch.setattr(multimodal, "AgenteValidacao", lambda _: revisor)
+    resultado = responder_imagem("Horário?", png(), agente=agente(), cliente_texto=texto,
+                                 max_correcoes=2)
+    assert resultado["modo"] == "multimodal"
+    assert resultado["correcoes"] == 2
+    assert "Futsal às 9h" in resultado["resposta"]
 
 
 def test_avisos_do_sistema_nao_sao_evidencias_do_cartaz():

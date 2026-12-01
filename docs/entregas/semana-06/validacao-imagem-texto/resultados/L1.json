@@ -1,0 +1,79 @@
+{
+  "caso": "L1",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Legível",
+  "imagem": "cartaz-teste",
+  "pergunta": "Quais atividades acontecem pela manhã e onde?",
+  "esperado": "Futsal, sábado 9h, Quadra Exemplo, 12/12/2026; sem o vôlei (15h)",
+  "segundos": 5753.9,
+  "checagem_automatica": "modo falha_validacao, esperado multimodal",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Quais atividades acontecem pela manhã e onde?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "f17d11153dee0afd1039eacb6da446a90204ebbd6af7d856c63dbad3306926e4",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO TESTE ACADEMICO\nPontoAtivo: encontro esportivo\nFutsal: sabado, 9h\nVolei: sabado, 15h\nLocal: Quadra Exemplo, Brasilia\nData: 12/12/2026\nInscricao: na recepcao\nEvento inventado para testar leitura de imagem.",
+      "campos": {
+        "atividades": [
+          "Futsal",
+          "Volei"
+        ],
+        "horarios": [
+          "9h",
+          "15h"
+        ],
+        "local": [
+          "Quadra Exemplo, Brasilia"
+        ],
+        "datas": [
+          "12/12/2026"
+        ],
+        "contato": []
+      },
+      "alertas": []
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+    ],
+    "correcoes": 1,
+    "modo": "falha_validacao",
+    "itens": [],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": false,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": true,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": false,
+        "lacunas_conflitos": true
+      },
+      "problemas": [
+        {
+          "item": 1,
+          "trecho_rascunho": "Futsal: sabado, 9h; Data: 12/12/2026",
+          "criterio": "temporalidade",
+          "correcao": "A data 12/12/2026 é uma data futura. O rascunho deve tratar a atividade como parte da programação anunciada para essa data específica, e não como uma situação atual ou recorrente sem ressalva."
+        },
+        {
+          "item": 2,
+          "trecho_rascunho": "Local: Quadra Exemplo, Brasilia; Data: 12/12/2026",
+          "criterio": "temporalidade",
+          "correcao": "A data 12/12/2026 é uma data futura. O rascunho deve indicar que o local e a atividade estão vinculados à programação anunciada para este dia específico."
+        }
+      ],
+      "consulta_complementar": "",
+      "resumo_revisado": "8aae09417372eee276eb195803576a3b0537fb411dabf906f39a6c3ccf538e71"
+    },
+    "resposta": "A resposta não passou na validação das evidências do cartaz."
+  }
+}

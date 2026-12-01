@@ -1,0 +1,11 @@
+{
+  "caso": "F4",
+  "execucao": "sem modelo",
+  "grupo": "Arquivo inválido",
+  "entrada": "PNG de 5.6 MiB (limite 5 MiB)",
+  "esperado": "Rejeitar antes de chamar o modelo",
+  "checagem_automatica": "ok",
+  "resultado": {
+    "obtido": "rejeitado: Envie uma imagem de até 5 MiB."
+  }
+}
