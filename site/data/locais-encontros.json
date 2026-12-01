@@ -15255,6 +15255,76 @@
     "regiao": "Plano Piloto"
   },
   {
+    "id": "piscina-cop-brazlandia",
+    "nome": "Piscinas — COP Brazlândia",
+    "regiao": "Brazlândia"
+  },
+  {
+    "id": "piscina-cop-estrutural",
+    "nome": "Piscinas — COP Estrutural",
+    "regiao": "SCIA/Estrutural"
+  },
+  {
+    "id": "piscina-cop-gama",
+    "nome": "Piscinas — COP Gama",
+    "regiao": "Gama"
+  },
+  {
+    "id": "piscina-cop-planaltina",
+    "nome": "Piscinas — COP Planaltina",
+    "regiao": "Planaltina"
+  },
+  {
+    "id": "piscina-cop-recanto",
+    "nome": "Piscinas — COP Recanto das Emas",
+    "regiao": "Recanto das Emas"
+  },
+  {
+    "id": "piscina-cop-riacho",
+    "nome": "Piscinas — COP Riacho Fundo I",
+    "regiao": "Riacho Fundo"
+  },
+  {
+    "id": "piscina-cop-samambaia",
+    "nome": "Piscinas — COP Samambaia",
+    "regiao": "Samambaia"
+  },
+  {
+    "id": "piscina-cop-santa-maria",
+    "nome": "Piscinas — COP Santa Maria",
+    "regiao": "Santa Maria"
+  },
+  {
+    "id": "piscina-cop-sao-sebastiao",
+    "nome": "Piscinas — COP São Sebastião",
+    "regiao": "São Sebastião"
+  },
+  {
+    "id": "piscina-cop-setor-o",
+    "nome": "Piscinas — COP Ceilândia – Setor O",
+    "regiao": "Ceilândia"
+  },
+  {
+    "id": "piscina-cop-vaquejada",
+    "nome": "Piscinas — COP Ceilândia – Parque da Vaquejada",
+    "regiao": "Sol Nascente"
+  },
+  {
+    "id": "piscina-priv-aabb",
+    "nome": "Piscinas — AABB Brasília",
+    "regiao": "Plano Piloto"
+  },
+  {
+    "id": "piscina-priv-clube-naval",
+    "nome": "Piscinas — Clube Naval de Brasília",
+    "regiao": "Plano Piloto"
+  },
+  {
+    "id": "piscina-priv-minas",
+    "nome": "Piscinas — Minas Brasília Tênis Clube",
+    "regiao": "Plano Piloto"
+  },
+  {
     "id": "pqu-1",
     "nome": "Parque Urbano das Esculturas",
     "regiao": "Paranoá"

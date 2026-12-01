@@ -218,6 +218,8 @@ def ingest_catalog(
     report.segments_removed = len(obsolete)
     report.vectors_in_store = store.count()
     report.duration_seconds = time.perf_counter() - start
+    from .versionamento import salvar_manifesto
+    salvar_manifesto(settings, report, catalog_path)
     return report
 
 

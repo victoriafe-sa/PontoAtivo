@@ -39,6 +39,21 @@ class Database:
                     user_id TEXT NOT NULL REFERENCES users(id),
                     PRIMARY KEY(event_id, user_id)
                 );
+                CREATE TABLE IF NOT EXISTS inscricoes_push (
+                    endpoint TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    inscricao TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS push_usuario ON inscricoes_push(user_id);
+                CREATE TABLE IF NOT EXISTS previsoes_encontros (
+                    event_id TEXT PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+                    assinatura TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS avisos_clima (
+                    event_id TEXT NOT NULL, user_id TEXT NOT NULL, atualizado_em TEXT NOT NULL,
+                    PRIMARY KEY(event_id, user_id),
+                    FOREIGN KEY(event_id, user_id) REFERENCES members(event_id, user_id) ON DELETE CASCADE
+                );
                 CREATE TABLE IF NOT EXISTS event_requests (
                     user_id TEXT NOT NULL REFERENCES users(id),
                     request_id TEXT NOT NULL,

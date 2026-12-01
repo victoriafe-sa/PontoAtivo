@@ -224,3 +224,90 @@ def test_preferencias_podem_ser_editadas_e_apagadas(tmp_path):
 
     accounts.update_preferences(user["id"], {"esportes": [], "regiao": ""})
     assert accounts.current(token)["preferencias"] == {"esportes": [], "regiao": ""}
+
+
+def test_alerta_climatico_persiste_so_para_quem_ja_participava(app):
+    from pontoativo_rag.alertas_clima import atualizar_alertas
+
+    db, _, meetings, users = app
+    event_id = meetings.criar_encontro(users[0]['id'], event(formato='grupo', capacidade=5))['id']
+    meetings.entrar(event_id, users[1]['id'])
+
+    class Clima:
+        chuva = 30
+
+        def clima(self, lat, lon, quando, *, incluir_ar):
+            assert not incluir_ar
+            return dict(disponivel=True, chance_chuva=self.chuva, uv=3, temperatura=24)
+
+    clima = Clima()
+    locais = {'campo-1': {'lat': -15.8, 'lon': -47.9}}
+    t0 = datetime.now(timezone.utc)
+    atualizar_alertas(db, locais, clima, t0)
+    assert meetings.listar_encontros({}, users[1]['id'])[0]['previsao_alterada_em'] is None
+    clima.chuva = 65
+    t1 = t0 + timedelta(minutes=30)
+    atualizar_alertas(db, locais, clima, t1)
+    atualizar_alertas(db, locais, clima, t1 + timedelta(minutes=30))
+    meetings.entrar(event_id, users[2]['id'])
+    reopened = Meetings(Database(db.path), list(meetings.places.values()))
+    for user in users[:2]:
+        assert reopened.listar_encontros({}, user['id'])[0]['previsao_alterada_em'] == t1.isoformat()
+    assert reopened.listar_encontros({}, users[2]['id'])[0]['previsao_alterada_em'] is None
+    assert reopened.listar_encontros({})[0]['previsao_alterada_em'] is None
+    meetings.sair(event_id, users[1]['id'])
+    assert meetings.entrar(event_id, users[1]['id'])['previsao_alterada_em'] is None
+
+
+def test_horario_regular_compara_hora_de_brasilia_e_limite_de_fechamento(app):
+    db, _, meetings, users = app
+    horarios = {'fonte': 'https://www.ibram.df.gov.br/', 'locais': {'campo-1': {'abre': '06:00', 'fecha': '19:00'}}}
+    meetings = Meetings(db, list(meetings.places.values()), horarios=horarios)
+    base = (datetime.now(timezone.utc) + timedelta(days=2)).replace(hour=22, minute=0)
+    dentro = meetings.criar_encontro(users[0]['id'], event(inicio=(base - timedelta(minutes=1)).isoformat()))
+    fora = meetings.criar_encontro(users[1]['id'], event(inicio=base.isoformat()))
+    assert dentro['funcionamento']['fora_do_horario'] is False
+    assert fora['funcionamento']['fora_do_horario'] is True
+
+
+def test_push_envia_apenas_a_participante_inscrito_e_sem_payload(app, tmp_path, monkeypatch):
+    import base64
+    pywebpush = pytest.importorskip('pywebpush')
+    from py_vapid import Vapid
+    from pontoativo_rag.push_clima import PushClima
+
+    db, _, meetings, users = app
+    evento = meetings.criar_encontro(users[0]['id'], event())
+    key = tmp_path / 'vapid.pem'
+    vapid = Vapid()
+    vapid.generate_keys()
+    vapid.save_key(str(key))
+    push = PushClima(db, key, 'https://example.com/pontoativo')
+    assert len(push.chave_publica) == 87
+    assert 'Authorization' in push.vapid.sign({'sub': push.contato, 'aud': 'https://fcm.googleapis.com'})
+
+    def b64(size):
+        return base64.urlsafe_b64encode(bytes(size)).decode().rstrip('=')
+
+    def dados(endpoint):
+        return {'endpoint': endpoint, 'keys': {'p256dh': b64(65), 'auth': b64(16)}}
+
+    endpoint = 'https://fcm.googleapis.com/fcm/send/token-test'
+    with pytest.raises(ApiError):
+        push.inscrever(users[0]['id'], dados('https://fcm.googleapis.com@127.0.0.1/fcm/send/token'))
+    with pytest.raises(ApiError):
+        push.inscrever(users[0]['id'], dados('https://fcm.googleapis.com/fcm/send/../token'))
+    push.inscrever(users[0]['id'], dados(endpoint))
+    push.inscrever(users[1]['id'], dados(endpoint + '-visitante'))
+    aviso = datetime.now(timezone.utc).isoformat()
+    with db.transaction() as con:
+        con.execute('INSERT INTO avisos_clima VALUES(?,?,?)', (evento['id'], users[0]['id'], aviso))
+    mensagens = []
+    monkeypatch.setattr(pywebpush, 'webpush', lambda insc, **kwargs: mensagens.append((insc, kwargs)))
+    push.avisar(evento['id'], aviso)
+    assert [m[0]['endpoint'] for m in mensagens] == [endpoint]
+    assert 'data' not in mensagens[0][1]
+    push.cancelar(users[0]['id'], endpoint)
+    mensagens.clear()
+    push.avisar(evento['id'], aviso)
+    assert not mensagens

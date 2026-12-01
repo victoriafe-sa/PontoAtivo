@@ -5,6 +5,7 @@
 
 // ---------- Configuração dos tipos ----------
 const TYPES = {
+  piscina: { label: "Piscina", short: "Piscina", color: "#0891b2", ico: "🏊", featured: true },
   cop:       { label: "Centro Olímpico e Paralímpico", short: "COP", color: "#2f78c8", ico: "🏅", featured: true },
   para:      { label: "Paradesporto",                 short: "Paradesporto", color: "#1f5fb0", ico: "♿", featured: true },
   estadio:   { label: "Estádio, ginásio ou complexo", short: "Complexo", color: "#172649", ico: "🏟️", featured: true },
@@ -323,6 +324,82 @@ function initMap() {
   });
   map.addControl(new ClearControl());
   watchPopupFit();
+  loadSafetyLayer();
+}
+
+async function loadSafetyLayer() {
+  try {
+    const response = await fetch("data/seguranca-ras.geojson");
+    if (!response.ok) throw new Error("Camada indisponível");
+    const data = await response.json();
+    const color = p => p.taxa_100mil == null ? "#888888" : p.alerta ? "#b45309" : "#2563eb";
+    const layer = L.geoJSON(data, {
+      style: feature => ({color: color(feature.properties), weight: 1, fillOpacity: 0.23}),
+      onEachFeature(feature, polygon) {
+        const p = feature.properties;
+        polygon.bindPopup(`<strong>${esc(p.nome)}</strong><p>${p.taxa_100mil == null ? "Sem dado comparável nesta RA." : `${esc(p.taxa_100mil)} ocorrências por 100 mil moradores (${esc(p.ano)}). ${p.alerta ? "Acima do limiar de alerta." : "Abaixo do limiar de alerta; não significa ausência de risco."}`}</p><p>Indicador anual por RA: C.V.L.I., roubo a transeunte e estupro. Não mede risco individual nem tem recorte por mulheres.</p><p>SSP-DF / IPEDF; limites IDE-DF. Consulta: ${esc(data.consultado_em)}.</p><p>${esc(data.observacao)}</p>`);
+      },
+    });
+    const controls = L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {collapsed: false}).addTo(map);
+    const indicadores = [
+      {arquivo: "violencia-domestica-ras", titulo: "Violência doméstica e familiar", cor: "#7c3aed", tom: "Roxo",
+        limites: [300, 1000], contexto: "Registros no recorte da Lei Maria da Penha."},
+      {arquivo: "importunacao-sexual-ras", titulo: "Importunação sexual", cor: "#be185d", tom: "Rosa",
+        limites: [20, 60], contexto: "A distribuição por RA inclui todas as vítimas e ambientes."},
+    ];
+    for (const indicador of indicadores) addReportedIncidentsLayer(data, controls, indicador).catch(() => {});
+    const legend = L.control({position: "bottomleft"});
+    legend.onAdd = () => {
+      const el = L.DomUtil.create("div", "safety-legend");
+      el.textContent = "SSP-DF 2025 · Laranja: ≥1,5× média DF · Azul: abaixo do limiar · Cinza: sem dado. Dado anual, sem recorte por gênero.";
+      L.DomEvent.disableClickPropagation(el);
+      return el;
+    };
+    map.on("overlayadd", event => { if (event.layer === layer) legend.addTo(map); });
+    map.on("overlayremove", event => { if (event.layer === layer) legend.remove(); });
+  } catch (_) {
+    // O mapa de locais continua disponível se a camada opcional não carregar.
+    const notice = L.control({position: "bottomleft"});
+    notice.onAdd = () => { const el = L.DomUtil.create("div", "safety-legend"); el.textContent = "Indicador por RA indisponível."; return el; };
+    notice.addTo(map);
+  }
+}
+
+async function addReportedIncidentsLayer(boundaries, controls, indicador) {
+  const response = await fetch(`data/${indicador.arquivo}.json`);
+  if (!response.ok) return;
+  const data = await response.json();
+  const key = value => norm(value).replace(/[^a-z0-9]/g, "");
+  const counts = new Map(Object.entries(data.regioes).map(([name, count]) => [key(name), count]));
+  const aliases = {scia: "sciaestrutural", solnascenteepordosol: "solnascentepordosol"};
+  const countFor = feature => {
+    const name = key(feature.properties.nome);
+    return counts.get(aliases[name] || name);
+  };
+  const [baixo, alto] = indicador.limites;
+  const layer = L.geoJSON(boundaries, {
+    style: feature => {
+      const count = countFor(feature);
+      return {color: count == null ? "#777" : indicador.cor, weight: 1,
+        fillOpacity: count == null ? 0.17 : count < baixo ? 0.20 : count < alto ? 0.36 : 0.54};
+    },
+    onEachFeature(feature, polygon) {
+      const count = countFor(feature);
+      const profile = data.vitimas_df
+        ? `<p>No DF como um todo, ${fmt(data.vitimas_df.sexo_feminino)} das ${fmt(data.vitimas_df.total)} vítimas eram do sexo feminino. O relatório não cruza sexo, via pública e RA.</p>` : "";
+      polygon.bindPopup(`<strong>${esc(feature.properties.nome)} · ${esc(indicador.titulo)}</strong><p>${count == null ? "Sem dado separado nesta região." : `${fmt(count)} ocorrências registradas em ${esc(data.ano)}.`}</p><p>${esc(indicador.contexto)} As contagens anuais não estimam o risco em ruas, parques ou encontros.</p>${profile}<a href="${esc(data.fonte)}" target="_blank" rel="noopener">Relatório da SSP-DF, tabela 1</a>`);
+    },
+  });
+  controls.addOverlay(layer, `${indicador.titulo} · SSP-DF ${data.ano}`);
+  const legend = L.control({position: "bottomleft"});
+  legend.onAdd = () => {
+    const el = L.DomUtil.create("div", "safety-legend");
+    el.textContent = `${indicador.titulo} · SSP-DF ${data.ano} · ${indicador.tom} claro: menos de ${fmt(baixo)} registros · Médio: ${fmt(baixo)}–${fmt(alto - 1)} · Escuro: ${fmt(alto)} ou mais · Cinza: sem dado separado. As contagens não medem risco em espaços esportivos.`;
+    L.DomEvent.disableClickPropagation(el);
+    return el;
+  };
+  map.on("overlayadd", event => { if (event.layer === layer) legend.addTo(map); });
+  map.on("overlayremove", event => { if (event.layer === layer) legend.remove(); });
 }
 
 function meetupCount(r) {
@@ -390,6 +467,17 @@ function renderAccessibilityMatrix(r) {
   return accMore(`<div class="acc-matrix" role="group" aria-label="Atributos de acessibilidade">${cells}</div>`, known, keys.length);
 }
 
+let paradasProximas = null;
+fetch("data/paradas-proximas.json").then(r => r.ok ? r.json() : null).then(data => {
+  paradasProximas = data;
+  for (const slot of $$("[data-parada-local]")) slot.innerHTML = paradaHtml({id: slot.dataset.paradaLocal});
+}).catch(() => {});
+function paradaHtml(r) {
+  const stop = paradasProximas?.locais?.[r.id];
+  if (!stop) return '<p class="meta">Parada próxima não confirmada. <a href="https://dfnoponto.semob.df.gov.br/" target="_blank" rel="noopener">Consultar ônibus no DF no Ponto</a>.</p>';
+  return `<p class="meta">🚏 ${esc(stop.nome)}${stop.codigo ? ` · Parada ${esc(stop.codigo)}` : ""} · ${esc(stop.distancia_m)} m em linha reta. <a href="${esc(paradasProximas.fonte)}" target="_blank" rel="noopener">${esc(paradasProximas.fonte_nome || "Fonte dos dados")}</a> · Dados: ${esc(paradasProximas.data_fonte)}.</p>`;
+}
+
 function details(r, compact) {
   const t = TYPES[r.t] || { label: r.t, color: "#172649", short: r.t };
   const orig = r.ownership || (r.t === "para" ? "social" : "public");
@@ -407,7 +495,8 @@ function details(r, compact) {
     ${r.mods ? `<p class="meta">Modalidades: ${esc(r.mods.join(", "))}${r.mods_inferidas ? ' <em title="Deduzidas pelo tipo de equipamento">(pelo tipo de equipamento)</em>' : ""}</p>` : ""}
     ${cond ? `<p class="meta">${cond}</p>` : ""}
     ${r.tel ? `<p class="meta">☎ ${esc(r.tel)}</p>` : ""}
-    ${r.obs && !compact ? `<p class="meta obs">${esc(r.obs)}</p>` : ""}
+    ${r.obs && (!compact || r.t === "piscina") ? `<p class="meta obs">${esc(r.obs)}</p>` : ""}
+    <div data-parada-local="${esc(r.id)}">${paradaHtml(r)}</div>
     ${renderAccessibilityMatrix(r)}
     <p class="src">Fonte: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · Dados de ${esc(r.data)}` : ""}${r.lat == null ? " · <strong>Localização exata pendente</strong>" : ""}${revDate}</p>`;
 }
@@ -459,7 +548,11 @@ let rotasDisponiveis = false;
 let routeLayer = null;
 fetch("/api/servicos", { headers: { Accept: "application/json" } })
   .then((r) => (r.ok ? r.json() : {}))
-  .then((d) => { rotasDisponiveis = Boolean(d.rotas); })
+  .then((d) => {
+    rotasDisponiveis = Boolean(d.rotas);
+    const privacy = document.getElementById("duv-privacy");
+    if (privacy && d.duvidas_provedor && d.duvidas_provedor !== "ollama") privacy.textContent = "As perguntas e os trechos das fontes são enviados ao provedor de IA externo. Não inclua dados pessoais ou sensíveis.";
+  })
   .catch(() => {});
 
 function askLocation() {
@@ -777,6 +870,7 @@ function cardHtml(r) {
     cond ? `<p>${cond}</p>` : "",
     r.tel ? `<p><b>Telefone:</b> ${esc(r.tel)}</p>` : "",
     r.obs ? `<p>${esc(r.obs)}</p>` : "",
+    `<div data-parada-local="${esc(r.id)}">${paradaHtml(r)}</div>`,
     renderAccessibilityMatrix(r),
     `<p class="src">Fonte: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · dados de ${esc(r.data)}` : ""}${r.reviewed_at ? ` · revisado em ${esc(r.reviewed_at)}` : ""}</p>`,
   ].join("");
@@ -969,7 +1063,7 @@ const ASK_TYPES = [
   { re: /parquinhos?|parques? infant(il|is)|playgrounds?|brinquedos?|escorregador|balanco|gangorra/, tipos: ["parquinho"], nome: "parquinho" },
   { re: /parques?|caminhada|caminhar|correr|corrida|trilha|pedalar|bicicleta|ciclovia/, tipos: ["parque", "pec"], nome: "parque / caminhada" },
   { re: /\bpracas?\b/, tipos: ["praca"], nome: "praça" },
-  { re: /natacao|piscina|nadar|hidroginastica/, tipos: ["cop", "estadio"], nome: "natação" },
+  { re: /natacao|piscina|nadar|hidroginastica/, tipos: ["piscina"], nome: "natação" },
   { re: /centros? olimpicos?|\bcops?\b/, tipos: ["cop"], nome: "Centro Olímpico" },
   { re: /estadio|ginasio|complexo/, tipos: ["estadio"], nome: "estádio / ginásio" },
   { re: /paradesporto|paralimpic|cadeira de rodas|deficien|\bpcd\b|adaptad|goalball|bocha/, tipos: ["cop", "para"], nome: "esporte adaptado", pcd: true },

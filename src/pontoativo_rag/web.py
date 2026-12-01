@@ -13,12 +13,13 @@ import posixpath
 import re
 import unicodedata
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock, Thread
 
 from .persistencia import Database, ApiError
 from .contas import Accounts, SESSION_SECONDS
 from .encontros import Meetings
 from .amigos import Amigos
+from .alertas_clima import monitorar_clima
 from .agentes.imagem import ExtracaoInvalida, ImagemInvalida, MAX_BYTES, preparar_imagem
 from .configuracao import Settings
 from .geracao import LLMUnavailable, OllamaClient
@@ -173,6 +174,7 @@ class Chat:
         return {
             "rota": route,
             "modo": answer.mode,
+            "provenance": answer.provenance,
             "resposta": answer.answer,
             "fontes": [
                 {
@@ -231,7 +233,7 @@ def public_extraction(extraction):
 
 
 # Só o site é público; ferramentas, documentos internos e pastas ocultas não.
-PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.js", "/encontros.js", "/telas.js", "/amigos.js"}
+PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.js", "/encontros.js", "/telas.js", "/amigos.js", "/push-clima.js"}
 PUBLIC_DIRS = ("/assets/", "/data/")
 EVENT_ROUTE = re.compile(r"/api/encontros/([a-f0-9]{32})/(participacao|cancelamento)")
 FRIEND_ROUTE = re.compile(r"/api/amigos/([a-f0-9]{32})(?:/(pedido|aceite|nota|bloqueio))?")
@@ -255,13 +257,14 @@ def is_public(path):
 class Handler(SimpleHTTPRequestHandler):
     def __init__(
         self, *args, chat, accounts=None, meetings=None, public_origin=None,
-        trust_proxy=False, services=None, friends=None, **kwargs,
+        trust_proxy=False, services=None, friends=None, push=None, **kwargs,
     ):
         self.chat = chat
         self.services = services or ServicosExternos()
         self.accounts = accounts
         self.meetings = meetings
         self.friends = friends
+        self.push = push
         self.public_origin = public_origin
         self.trust_proxy = trust_proxy
         super().__init__(*args, **kwargs)
@@ -480,7 +483,11 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/me":
                 self.reply(200, {"usuario": self.user(), "admin_local": self.local_access()})
             elif path == "/api/servicos":
-                self.reply(200, {"rotas": self.services.rotas_disponiveis})
+                self.reply(200, {"rotas": self.services.rotas_disponiveis,
+                                 "duvidas_provedor": getattr(getattr(self.chat, "settings", None), "llm_provider", "ollama")})
+            elif path == "/api/push-clima":
+                self.user(required=True)
+                self.reply(200, {"chave_publica": self.push.chave_publica if self.push else None})
             elif path == "/api/clima":
                 query = parse_qs(urlsplit(self.path).query)
                 try:
@@ -522,6 +529,16 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.ask()
             if path == "/api/perguntar-imagem" and method == "POST":
                 return self.ask_image()
+            if path == "/api/push-clima" and method in ("PUT", "DELETE"):
+                usuario = self.user(required=True)["id"]
+                if self.push is None:
+                    raise ApiError(503, "Notificações do navegador indisponíveis.")
+                dados = self.read_json()
+                if method == "PUT":
+                    self.push.inscrever(usuario, dados)
+                else:
+                    self.push.cancelar(usuario, dados.get("endpoint"))
+                return self.reply(200, {"ativo": method == "PUT"})
             if path == "/api/conta" and method == "POST":
                 data = self.read_json()
                 self.accounts.register(data)
@@ -613,32 +630,63 @@ def carregar_seguranca(root):
     return json.loads(caminho.read_text(encoding="utf-8"))
 
 
+def validar_origem_publica(value):
+    if not value:
+        return None
+    parsed = urlsplit(value)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+            or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
+        raise ValueError("PONTOATIVO_PUBLIC_ORIGIN deve ser uma origem HTTPS, sem caminho ou credenciais.")
+    return value.rstrip("/")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--porta", type=int, default=8766)
     args = parser.parse_args()
     settings = Settings.from_env(Path(__file__).resolve().parents[2])
+    public_origin = validar_origem_publica(os.getenv("PONTOATIVO_PUBLIC_ORIGIN"))
     database_path = Path(os.getenv("PONTOATIVO_ENCONTROS_DB", str(settings.data_dir / "encontros.sqlite3"))).resolve()
     static_dir = (settings.root / "site").resolve()
     if database_path.is_relative_to(static_dir):
         raise ValueError("O banco de contas deve ficar fora dos arquivos públicos.")
     database = Database(database_path)
     places = json.loads((static_dir / "data/locais-encontros.json").read_text(encoding="utf-8"))
+    horarios = json.loads((static_dir / 'data/horarios-locais.json').read_text(encoding='utf-8'))
+    # locais.js é um artefato gerado: só interpretamos o JSON, sem executar JavaScript.
+    catalogo = (static_dir / 'data/locais.js').read_text(encoding='utf-8')
+    dados_locais = catalogo.split('window.PA_LOCAIS = ', 1)[1].strip().removesuffix(';')
+    coordenadas = {p['id']: p for p in json.loads(dados_locais)}
+    services = ServicosExternos(ors_key=os.getenv("PONTOATIVO_ORS_API_KEY", ""))
+    push = None
+    if arquivo_push := os.getenv("PONTOATIVO_PUSH_CHAVE_PEM"):
+        from .push_clima import PushClima
+        chave_push = Path(arquivo_push).resolve(strict=True)
+        if chave_push.is_relative_to(static_dir):
+            raise ValueError("A chave Web Push deve ficar fora dos arquivos públicos.")
+        push = PushClima(database, chave_push, os.getenv("PONTOATIVO_PUSH_CONTATO", ""))
     handler = partial(
         Handler, chat=Chat(settings), accounts=Accounts(database, regions={place["regiao"] for place in places if place.get("regiao")}),
-        meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root)),
+        meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root), horarios=horarios),
         friends=Amigos(database),
-        public_origin=os.getenv("PONTOATIVO_PUBLIC_ORIGIN"),
+        public_origin=public_origin,
         # Rotas a pé e para cadeira de rodas: chave gratuita do openrouteservice.
-        services=ServicosExternos(ors_key=os.getenv("PONTOATIVO_ORS_API_KEY", "")),
+        services=services, push=push,
         # Só ative atrás de um proxy HTTPS local que sobrescreva X-Forwarded-For.
         trust_proxy=os.getenv("PONTOATIVO_PROXY_CONFIAVEL", "").strip() in {"1", "sim", "true"},
         directory=static_dir,
     )
     with ThreadingHTTPServer(("127.0.0.1", args.porta), handler) as server:
         print(f"PontoAtivo: http://127.0.0.1:{args.porta}/", flush=True)
-        print(f"Modelo do mapa: {settings.map_model} · modelo das dúvidas: {settings.ollama_model}", flush=True)
-        server.serve_forever()
+        modelo_duvidas = settings.ollama_model if settings.llm_provider == "ollama" else settings.llm_api_model
+        print(f"Modelo do mapa: {settings.map_model} · modelo das dúvidas: {modelo_duvidas}", flush=True)
+        parar = Event()
+        worker = Thread(target=monitorar_clima, args=(database, coordenadas, services, parar, push), daemon=True)
+        worker.start()
+        try:
+            server.serve_forever()
+        finally:
+            parar.set()
 
 
 if __name__ == "__main__":

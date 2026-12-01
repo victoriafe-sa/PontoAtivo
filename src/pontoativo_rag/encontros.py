@@ -49,8 +49,9 @@ def _matches(key, wanted, value):
 
 
 class Meetings:
-    def __init__(self, db, places, seguranca=None):
+    def __init__(self, db, places, seguranca=None, horarios=None):
         self.db = db
+        self.horarios = horarios or {}
         self.places = {place["id"]: place for place in places}
         if len(self.places) != len(places):
             raise ValueError("Identificadores de locais duplicados.")
@@ -117,13 +118,25 @@ class Meetings:
         ).fetchone()
         return conhecidos is None
 
+    def _funcionamento(self, row):
+        horario = self.horarios.get('locais', {}).get(row['place_id'])
+        if horario is None:
+            return None
+        hora = datetime.fromisoformat(row['start']).astimezone(BRASILIA).strftime('%H:%M')
+        return {**horario, 'fora_do_horario': not (horario['abre'] <= hora < horario['fecha']),
+                'fonte': self.horarios['fonte']}
+
     def _view(self, db, row, user_id=None):
         place = self.places.get(row["place_id"], {"id": row["place_id"], "nome": "Local fora do cadastro", "regiao": ""})
         count = db.execute("SELECT count(*) FROM members WHERE event_id=?", (row["id"],)).fetchone()[0]
         joined = db.execute("SELECT 1 FROM members WHERE event_id=? AND user_id=?", (row["id"], user_id)).fetchone() is not None
         nickname = db.execute("SELECT nickname FROM users WHERE id=?", (row["organizer"],)).fetchone()[0]
         state = "cancelado" if row["cancelled"] else "passado" if row["start"] <= now() else "lotado" if count >= row["capacity"] else "aberto"
+        aviso_clima = db.execute('SELECT atualizado_em FROM avisos_clima WHERE event_id=? AND user_id=?',
+                                 (row['id'], user_id)).fetchone() if joined and not row['cancelled'] else None
         return {
+            "funcionamento": self._funcionamento(row),
+            "previsao_alterada_em": aviso_clima['atualizado_em'] if aviso_clima else None,
             "id": row["id"], "local": place, "esporte": row["sport"], "inicio": row["start"],
             "nivel": row["level"], "idade": row["age"], "formato": row["format"],
             "publico": row["audience"] if "audience" in row.keys() else "misto",

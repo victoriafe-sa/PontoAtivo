@@ -198,6 +198,7 @@ def test_rota_documentos_com_rag_mostra_apenas_fontes_citadas(chat, monkeypatch)
         "rota": "documentos",
         "modo": "rag",
         "resposta": "A matrícula é presencial [F2].",
+        "provenance": {},
         "fontes": [
             {
                 "referencia": "F2",

@@ -1,0 +1,86 @@
+[
+  {
+    "parent_id": "cop-brazlandia",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "cop-estrutural",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "cop-gama",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "cop-planaltina",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "cop-recanto",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "cop-riacho",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "cop-samambaia",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "cop-santa-maria",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "cop-sao-sebastiao",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "cop-setor-o",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "cop-vaquejada",
+    "source_id": "agencia_brasilia_piscinas",
+    "source_date": "2023-01-01",
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "priv-clube-naval",
+    "source_id": "clube_naval",
+    "source_date": null,
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "priv-aabb",
+    "source_id": "aabb",
+    "source_date": null,
+    "checked_at": "2026-12-01"
+  },
+  {
+    "parent_id": "priv-minas",
+    "source_id": "minas_brasilia",
+    "source_date": null,
+    "checked_at": "2026-12-01"
+  }
+]
