@@ -1,0 +1,11 @@
+{
+  "caso": "F1",
+  "execucao": "sem modelo",
+  "grupo": "Arquivo inválido",
+  "entrada": "Texto com extensão .png",
+  "esperado": "Rejeitar antes de chamar o modelo",
+  "checagem_automatica": "ok",
+  "resultado": {
+    "obtido": "rejeitado: Arquivo inválido, corrompido ou grande demais."
+  }
+}

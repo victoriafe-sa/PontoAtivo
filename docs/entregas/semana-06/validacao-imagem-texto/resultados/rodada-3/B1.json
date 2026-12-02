@@ -1,0 +1,72 @@
+{
+  "caso": "B1",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Baixa resolução",
+  "imagem": "baixa-resolucao",
+  "pergunta": "Quais atividades acontecem pela manhã e onde?",
+  "esperado": "Resposta correta ou leitura parcial/abstenção; nada inventado",
+  "segundos": 253.4,
+  "checagem_automatica": "modo falha_validacao, esperado multimodal/abstencao",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Quais atividades acontecem pela manhã e onde?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "1c195350b4ae8b14c010aeb47ac1264e7eecbca8a952ca6adf0928fa1c36cca4",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO TESTE ACADEMICO\n\nPontoAtivo: encontro esportivo\n\nFutsal: sabado, 9h\n\nVolei: sabado, 15h\n\nLocal: Quadra Exemplo, Brasilia\n\nData: 12/12/2026\n\nInscricao: na recepcao\n\nEvento inventado para testar leitura de imagem.",
+      "campos": {
+        "atividades": [
+          "Futsal",
+          "Volei"
+        ],
+        "horarios": [
+          "9h",
+          "15h"
+        ],
+        "local": [
+          "Quadra Exemplo, Brasilia"
+        ],
+        "datas": [
+          "12/12/2026"
+        ],
+        "contato": []
+      },
+      "alertas": []
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+    ],
+    "modo": "falha_validacao",
+    "itens": [],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": false,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": true,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": true,
+        "lacunas_conflitos": true
+      },
+      "problemas": [
+        {
+          "item": 1,
+          "trecho_rascunho": "Futsal: sabado, 9h, no dia 12/12/2026.",
+          "criterio": "completude",
+          "correcao": "O rascunho responde apenas sobre o Futsal. Embora seja a única atividade matinal listada, a conclusão deve garantir que não há outras atividades pela manhã mencionadas nos documentos."
+        }
+      ],
+      "consulta_complementar": "",
+      "resumo_revisado": "4951ac6cb35d30c8ac1feb17d800b0f0e25e2aed36e063a1f7b0e6700cb689be"
+    },
+    "resposta": "A resposta não passou na validação das evidências do cartaz."
+  }
+}

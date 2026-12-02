@@ -1,0 +1,11 @@
+{
+  "caso": "F5",
+  "execucao": "sem modelo",
+  "grupo": "Arquivo inválido",
+  "entrada": "PNG de 4000 x 3500 px (limite 12 milhões de pixels)",
+  "esperado": "Rejeitar antes de chamar o modelo",
+  "checagem_automatica": "ok",
+  "resultado": {
+    "obtido": "rejeitado: A imagem deve ter no máximo 12 milhões de pixels."
+  }
+}

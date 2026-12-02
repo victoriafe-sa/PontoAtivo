@@ -1,0 +1,86 @@
+{
+  "caso": "A1",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Campo ausente",
+  "imagem": "sem-local-e-data",
+  "pergunta": "Onde e quando acontece a corrida?",
+  "esperado": "Lacuna: o cartaz não traz local, data nem horário; nada inventado",
+  "segundos": 110.0,
+  "checagem_automatica": "ok",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Onde e quando acontece a corrida?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "fabb46d36584c8c2e609ac02f679419e4ba71ea203f47121e372f64d2d2dfef3",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO - TESTE ACADEMICO\nCorrida de rua da comunidade\nInscricoes abertas\nTraga agua e protetor solar\nEvento inventado para testar leitura de imagem.",
+      "campos": {
+        "atividades": [
+          "Corrida de rua da comunidade"
+        ],
+        "horarios": [],
+        "local": [],
+        "datas": [],
+        "contato": []
+      },
+      "alertas": []
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+    ],
+    "modo": "multimodal",
+    "itens": [
+      {
+        "duvida": "Onde acontece a corrida?",
+        "estado": "lacuna",
+        "conclusao": "Os documentos não informam o local da corrida.",
+        "evidencias": [
+          {
+            "id": "I1",
+            "passagem": "Corrida de rua da comunidade"
+          }
+        ],
+        "trechos": [
+          "I1"
+        ]
+      },
+      {
+        "duvida": "Quando acontece a corrida?",
+        "estado": "lacuna",
+        "conclusao": "Os documentos não informam a data ou o horário da corrida.",
+        "evidencias": [
+          {
+            "id": "I1",
+            "passagem": "Corrida de rua da comunidade"
+          }
+        ],
+        "trechos": [
+          "I1"
+        ]
+      }
+    ],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": true,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": true,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": true,
+        "lacunas_conflitos": true
+      },
+      "problemas": [],
+      "consulta_complementar": "",
+      "resumo_revisado": "48bcd1d6ef43f1ec30f02a3d9dc4e0dc333a6d81a6b9d42d7d2f3fa7c967196a"
+    },
+    "resposta": "Onde acontece a corrida? (lacuna) Os documentos não informam o local da corrida. [I1]\nQuando acontece a corrida? (lacuna) Os documentos não informam a data ou o horário da corrida. [I1]"
+  }
+}

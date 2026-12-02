@@ -1,0 +1,14 @@
+{
+  "caso": "U2",
+  "execucao": "modelo real",
+  "grupo": "Modelo indisponível",
+  "entrada": "Modelo sem visão (llama3.2:3b)",
+  "pergunta": "Quais atividades acontecem pela manhã e onde?",
+  "esperado": "Erro explícito ou abstenção; nunca uma resposta inventada",
+  "segundos": 1.9,
+  "checagem_automatica": "ok",
+  "resultado": {
+    "erro": "LLMUnavailable",
+    "mensagem": "Ollama indisponível (Client error '400 Bad Request' for url 'http://127.0.0.1:11434/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400)"
+  }
+}
