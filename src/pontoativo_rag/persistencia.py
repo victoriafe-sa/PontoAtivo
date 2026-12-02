@@ -99,6 +99,7 @@ class Database:
                 if column not in names:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
             ensure_column("users", "gender", "gender TEXT NOT NULL DEFAULT ''")
+            ensure_column("users", "gender_visible", "gender_visible INTEGER NOT NULL DEFAULT 0")
             ensure_column("events", "audience", "audience TEXT NOT NULL DEFAULT 'misto'")
 
     @contextmanager

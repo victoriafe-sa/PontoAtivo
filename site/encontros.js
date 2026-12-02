@@ -39,7 +39,6 @@
   let creating = false;
   let publication = null;
   let appliedPrefsFor = null; // aplica as preferências uma vez por login, sem sobrepor escolhas feitas depois
-  let adminLocal = false; // o servidor só libera o admin para quem abre o site no próprio computador
   const MAX_SPORTS = 5;
 
   function node(tag, text, className) {
@@ -53,7 +52,7 @@
   let publicHours = {};
   function previewHours() {
     const hours = publicHours[form.elements.local_id.value];
-    const hour = form.elements.inicio.value.slice(11, 16);
+    const hour = form.elements.hora_inicio.value;
     hoursPreview.hidden = !hours || !hour || (hour >= hours.abre && hour < hours.fecha);
     if (!hoursPreview.hidden) hoursPreview.textContent = `O encontro começa fora do horário publicado (${hours.abre} às ${hours.fecha}). Confira com o local antes de publicar.`;
   }
@@ -61,7 +60,7 @@
     publicHours = data?.locais || {};
     previewHours();
   }).catch(() => {});
-  form.elements.inicio.addEventListener("input", previewHours);
+  form.elements.hora_inicio.addEventListener("input", previewHours);
   form.elements.local_id.addEventListener("change", previewHours);
 
   function option(select, value, label) {
@@ -165,7 +164,6 @@
     byId("meeting-account-label").textContent = user
       ? "Sua conta · " + user.apelido
       : "Entre para organizar ou participar.";
-    byId("meeting-login").hidden = Boolean(user);
     byId("meeting-account").hidden = Boolean(user);
     byId("account-menu").hidden = !user;
     byId("header-login").hidden = Boolean(user);
@@ -180,7 +178,6 @@
       const info = [user.idade ? user.idade + " anos" : "", (prefs.esportes || []).join(", "), prefs.regiao || ""];
       byId("account-who-info").textContent = info.filter(Boolean).join(" · ");
     }
-    document.querySelectorAll("[data-admin-login]").forEach(b => { b.hidden = !adminLocal || Boolean(user); });
     byId("meeting-logout").hidden = !user;
     byId("meeting-prefs").hidden = !user;
     if (!user) {
@@ -202,14 +199,16 @@
     fieldset.querySelector("[data-pref-region]").value = prefs.regiao || "";
     const gender = fieldset.querySelector("[data-pref-gender]");
     if (gender) gender.value = (user && user.genero) || "";
+    fieldset.querySelector('[data-pref-gender-visible]').checked = Boolean(user?.genero_visivel);
     limitSports(fieldset);
   }
 
-  function readPrefFields(fieldset) {
+  function readPrefFields(fieldset, profile = fieldset) {
     return {
       esportes: [...fieldset.querySelectorAll("[data-pref-sports] input:checked")].map(input => input.value),
       regiao: fieldset.querySelector("[data-pref-region]").value,
-      genero: fieldset.querySelector("[data-pref-gender]")?.value || "",
+      genero: profile.querySelector("[data-pref-gender]").value,
+      genero_visivel: profile.querySelector("[data-pref-gender-visible]").checked,
     };
   }
 
@@ -250,6 +249,7 @@
 
   function showAuth(forCreate = false) {
     returnToCreate = forCreate;
+    authForm.reset();
     byId("meeting-auth-status").textContent = "";
     authDialog.showModal();
   }
@@ -578,7 +578,6 @@
   authForm.elements.idade.disabled = true;
   byId("meeting-place-query").addEventListener("input", e => renderPlaces(e.target.value));
   byId("meeting-create").addEventListener("click", () => create());
-  byId("meeting-login").addEventListener("click", () => showAuth());
   byId("header-login").addEventListener("click", () => showAuth());
   byId("meeting-all").addEventListener("click", () => { mine = false; refresh(); });
   byId("meeting-mine").addEventListener("click", () => {
@@ -640,6 +639,8 @@
     authForm.elements.apelido.disabled = !register;
     authForm.elements.idade.disabled = !register;
     regFields.disabled = !register;
+    authForm.elements.genero.disabled = !register;
+    authForm.querySelector("[data-pref-gender-visible]").disabled = !register;
     authForm.elements.senha.minLength = register ? 10 : 1;
     authForm.elements.senha.autocomplete = register ? "new-password" : "current-password";
     byId("meeting-auth-title").textContent = register ? "Criar conta" : "Entrar";
@@ -655,9 +656,10 @@
     byId("meeting-auth-status").textContent = "Conectando…";
     try {
       const body = Object.fromEntries(new FormData(authForm));
-      if (register) Object.assign(body, readPrefFields(regFields));
+      if (register) Object.assign(body, readPrefFields(regFields, authForm));
       else delete body.esportes;
       const result = await api(register ? "/api/conta" : "/api/sessao", {method: "POST", body});
+      authForm.reset();
       setUser(result.usuario);
       authDialog.close();
       applyPreferences();
@@ -668,20 +670,6 @@
       button.disabled = false;
     }
   });
-
-  document.querySelectorAll("[data-admin-login]").forEach(button => button.addEventListener("click", async () => {
-    button.disabled = true;
-    try {
-      setUser((await api("/api/sessao/admin", {method: "POST", body: {}})).usuario);
-      if (authDialog.open) authDialog.close();
-      applyPreferences();
-      await refresh();
-    } catch (error) {
-      (authDialog.open ? byId("meeting-auth-status") : status).textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
-  }));
 
   byId("meeting-logout").addEventListener("click", async () => {
     try {
@@ -701,8 +689,8 @@
     button.disabled = true;
     byId("meeting-form-status").textContent = "Publicando…";
     try {
-      const data = Object.fromEntries(new FormData(form));
-      data.inicio += ":00-03:00";
+      const {data_inicio, hora_inicio, ...data} = Object.fromEntries(new FormData(form));
+      data.inicio = `${data_inicio}T${hora_inicio}:00-03:00`;
       if (data.capacidade) data.capacidade = Number(data.capacidade);
       const payload = JSON.stringify(data);
       if (!publication || publication.payload !== payload) {
@@ -794,8 +782,8 @@
     byId("pref-status").textContent = "Salvando…";
     try {
       const result = await api("/api/conta/preferencias", {method: "PUT", body: prefs});
-      const {genero, ...preferencias} = result.preferencias;
-      user = {...user, preferencias, ...(genero !== undefined ? {genero} : {})};
+      const {genero, genero_visivel, ...preferencias} = result.preferencias;
+      user = {...user, preferencias, ...(genero !== undefined ? {genero} : {}), ...(genero_visivel !== undefined ? {genero_visivel} : {})};
       appliedPrefsFor = null;
       filters.reset();
       prefDialog.close();
@@ -823,7 +811,6 @@
   async function initialize() {
     try {
       const me = await api("/api/me");
-      adminLocal = Boolean(me.admin_local);
       setUser(me.usuario);
     }
     catch (error) { status.textContent = error.message; return; }

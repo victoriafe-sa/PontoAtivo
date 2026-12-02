@@ -15,7 +15,7 @@ def mundo(tmp_path):
     db = Database(tmp_path / "db.sqlite3")
     accounts = Accounts(db)
     ids = {}
-    for login, genero in (("ana", "mulher"), ("beto", "homem"), ("cris", ""), ("dani", "outro")):
+    for login, genero in (("ana", "mulher"), ("beto", "homem"), ("cris", "nao_informar"), ("dani", "outro")):
         ids[login] = accounts.register({"login": login, "senha": "senha-segura-123", "apelido": login.title(),
                                         "idade": "25-34", "genero": genero})["id"]
     return db, accounts, Meetings(db, PLACES), ids
@@ -39,7 +39,7 @@ def test_genero_fica_na_conta_e_so_aparece_para_a_propria_pessoa(mundo):
     assert "mulher" not in str({k: v for k, v in evento.items() if k != "publico"})
 
 
-@pytest.mark.parametrize("genero", ["feminino", 3, ["mulher"]])
+@pytest.mark.parametrize("genero", [None, "", "feminino", 3, ["mulher"]])
 def test_genero_invalido_e_recusado(tmp_path, genero):
     accounts = Accounts(Database(tmp_path / "db.sqlite3"))
     with pytest.raises(ApiError) as erro:

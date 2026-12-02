@@ -241,7 +241,7 @@ def public_extraction(extraction):
 
 
 # Só o site é público; ferramentas, documentos internos e pastas ocultas não.
-PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.js", "/encontros.js", "/telas.js", "/amigos.js", "/push-clima.js"}
+PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.js", "/encontros.js", "/telas.js", "/amigos.js", "/push-clima.js", "/contribuicoes.js"}
 PUBLIC_DIRS = ("/assets/", "/data/")
 EVENT_ROUTE = re.compile(r"/api/encontros/([a-f0-9]{32})/(participacao|cancelamento)")
 FRIEND_ROUTE = re.compile(r"/api/amigos/([a-f0-9]{32})(?:/(pedido|aceite|nota|bloqueio))?")
@@ -297,21 +297,6 @@ class Handler(SimpleHTTPRequestHandler):
             if hops:
                 return hops[-1]
         return self.client_address[0]
-
-    def local_access(self):
-        """True só para quem abre o site no próprio computador, sem proxy no meio.
-
-        Atrás de um proxy (endereço público ou X-Forwarded-For), toda conexão
-        chega de 127.0.0.1; por isso o acesso local fica desligado nesse caso.
-        """
-        if self.public_origin or self.trust_proxy:
-            return False
-        if self.headers.get("X-Forwarded-For") or self.headers.get("Forwarded"):
-            return False
-        if self.client_address[0] not in ("127.0.0.1", "::1"):
-            return False
-        host = urlsplit("//" + self.headers.get("Host", "")).hostname
-        return host in ("127.0.0.1", "localhost")
 
     def reply(self, status, payload, cookie=None):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -489,7 +474,7 @@ class Handler(SimpleHTTPRequestHandler):
             return super().do_GET()
         try:
             if path == "/api/me":
-                self.reply(200, {"usuario": self.user(), "admin_local": self.local_access()})
+                self.reply(200, {"usuario": self.user()})
             elif path == "/api/servicos":
                 self.reply(200, {"rotas": self.services.rotas_disponiveis,
                                  "duvidas_provedor": getattr(getattr(self.chat, "settings", None), "llm_provider", "ollama")})
@@ -574,11 +559,6 @@ class Handler(SimpleHTTPRequestHandler):
                 except (TypeError, ValueError, IndexError):
                     raise ApiError(400, "Coordenada inválida.") from None
                 return self.reply(200, self.services.rota(origem, destino, data.get("perfil")))
-            if path == "/api/sessao/admin" and method == "POST":
-                if not self.local_access():
-                    raise ApiError(403, "O acesso de admin só funciona no computador do servidor.")
-                token, user = self.accounts.admin_login()
-                return self.reply(200, {"usuario": user}, self.cookie(token))
             if path == "/api/conta/preferencias" and method == "PUT":
                 user = self.user(required=True)
                 return self.reply(200, {"preferencias": self.accounts.update_preferences(user["id"], self.read_json())})

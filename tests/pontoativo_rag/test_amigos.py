@@ -22,7 +22,7 @@ def mundo(tmp_path):
     meetings = Meetings(db, PLACES)
     ids = {}
     for login in ("ana", "beto", "caio"):
-        ids[login] = accounts.register({"login": login, "senha": "senha-segura-123", "apelido": login.title(), "idade": "25-34"})["id"]
+        ids[login] = accounts.register({"login": login, "senha": "senha-segura-123", "apelido": login.title(), "idade": "25-34", "genero": "nao_informar"})["id"]
     return db, meetings, Amigos(db), ids
 
 
@@ -123,7 +123,7 @@ def test_nota_em_estrelas_e_anonima_e_so_aparece_com_3_notas(mundo):
 
 def test_media_aparece_com_3_notas_e_nunca_diz_quem_deu(mundo):
     db, meetings, amigos, ids = mundo
-    dani = Accounts(db).register({"login": "dani", "senha": "senha-segura-123", "apelido": "Dani", "idade": "25-34"})["id"]
+    dani = Accounts(db).register({"login": "dani", "senha": "senha-segura-123", "apelido": "Dani", "idade": "25-34", "genero": "nao_informar"})["id"]
     praticaram(db, meetings, ids["ana"], ids["beto"], ids["caio"], dani)
     for quem, nota in ((ids["beto"], 5), (ids["caio"], 4), (dani, 3)):
         amigos.avaliar(quem, ids["ana"], nota)
@@ -143,6 +143,18 @@ def test_nota_invalida_e_recusada(mundo, nota):
     with pytest.raises(ApiError) as erro:
         amigos.avaliar(ids["ana"], ids["beto"], nota)
     assert erro.value.status == 400
+
+
+def test_perfil_so_exibe_genero_com_consentimento(mundo):
+    db, meetings, amigos, ids = mundo
+    praticaram(db, meetings, ids["ana"], ids["beto"])
+    contas = Accounts(db)
+    contas.update_preferences(ids["ana"], {"genero": "mulher"})
+    assert "genero" not in amigos.perfil(ids["beto"], ids["ana"])
+    contas.update_preferences(ids["ana"], {"genero_visivel": True})
+    assert amigos.perfil(ids["beto"], ids["ana"])["genero"] == "mulher"
+    contas.update_preferences(ids["ana"], {"genero_visivel": False})
+    assert "genero" not in amigos.perfil(ids["beto"], ids["ana"])
 
 
 def test_encontro_mostra_os_amigos_que_vao(mundo):

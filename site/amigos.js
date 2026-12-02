@@ -5,9 +5,8 @@
   const byId = (id) => document.getElementById(id);
   const status = byId("friends-status");
   const content = byId("friends-content");
-  const loginBox = byId("friends-login");
+  const drawer = byId("amigos");
   const dateFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" });
-  let logged = false;
 
   function node(tag, text, className) {
     const el = document.createElement(tag);
@@ -160,7 +159,8 @@
       head.append(avatar(p.apelido));
       const info = node("div");
       info.append(node("strong", p.apelido));
-      const linha = [p.idade ? `${p.idade} anos` : "", p.regiao].filter(Boolean).join(" · ");
+      const genero = {mulher: "Mulher", homem: "Homem", outro: "Outro"}[p.genero];
+      const linha = [p.idade ? `${p.idade} anos` : "", p.regiao, genero].filter(Boolean).join(" · ");
       if (linha) info.append(node("small", linha));
       if (AMIZADE[p.amizade]) info.append(node("span", AMIZADE[p.amizade], "friend-tag"));
       head.append(info);
@@ -196,7 +196,7 @@
   }
   function notifyRequests(pedidos) {
     if (!userId) return;
-    if (window.PontoAtivoTelas && window.PontoAtivoTelas.atual === "amigos") {
+    if (drawer.open) {
       saveSeen(pedidos.map((p) => p.id));
       toast.hidden = true;
       return;
@@ -209,21 +209,20 @@
       : `${novos.length} pessoas querem ser suas amigas.`;
     toast.hidden = false;
   }
-  byId("friend-toast-go").addEventListener("click", () => { toast.hidden = true; window.PontoAtivoTelas.ir("amigos"); });
+  byId("friend-toast-go").addEventListener("click", () => { toast.hidden = true; openFriends(); });
   byId("friend-toast-close").addEventListener("click", () => { toast.hidden = true; });
 
   async function load() {
+    if (!userId) return;
+    const requestedUser = userId;
     try {
       const data = await api("/api/amigos");
-      logged = true;
-      loginBox.hidden = true;
+      if (requestedUser !== userId) return;
       content.hidden = false;
       render(data);
     } catch (error) {
       if (error.status === 401) {
-        logged = false;
         content.hidden = true;
-        loginBox.hidden = false;
       } else {
         status.textContent = error.message;
       }
@@ -262,14 +261,21 @@
     }
   });
 
-  byId("friends-login-btn").addEventListener("click", () => byId("header-login")?.click());
-  byId("account-friends").addEventListener("click", () => window.PontoAtivoTelas.ir("amigos"));
-  // A tela carrega ao ser aberta e sempre que a pessoa entra ou sai da conta.
-  document.addEventListener("pa:tela", (e) => { if (e.detail === "amigos") load(); });
+  function openFriends() {
+    if (!userId) return;
+    if (!drawer.open) drawer.showModal();
+    load();
+  }
+
+  byId("account-friends").addEventListener("click", openFriends);
   document.addEventListener("pa:conta", (e) => {
-    userId = e.detail ? e.detail.id : null;
-    if (!userId) toast.hidden = true;
-    if (Boolean(e.detail) !== logged || window.PontoAtivoTelas.atual === "amigos") load();
+    userId = e.detail?.id || null;
+    content.hidden = true;
+    if (userId) load();
+    else {
+      toast.hidden = true;
+      if (drawer.open) drawer.close();
+      if (profile.open) profile.close();
+    }
   });
-  if (window.PontoAtivoTelas && window.PontoAtivoTelas.atual === "amigos") load();
 })();

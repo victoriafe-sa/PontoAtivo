@@ -33,7 +33,7 @@ def api(tmp_path):
 
 
 def signup(client, login):
-    result = client.post("/api/conta", json={"login": login, "senha": "senha-segura-123", "apelido": login, "idade": "25-34"})
+    result = client.post("/api/conta", json={"login": login, "senha": "senha-segura-123", "apelido": login, "idade": "25-34", "genero": "nao_informar"})
     assert result.status_code == 201
     assert "HttpOnly" in result.headers["set-cookie"]
     assert "SameSite=Strict" in result.headers["set-cookie"]
@@ -160,7 +160,7 @@ def test_limite_de_login_usa_ip_do_proxy_somente_quando_confiavel(tmp_path):
 
     db = Database(tmp_path / "db.sqlite3")
     accounts = Accounts(db)
-    accounts.register({"login": "vitima", "senha": "senha-segura-123", "apelido": "Vítima", "idade": "25-34"})
+    accounts.register({"login": "vitima", "senha": "senha-segura-123", "apelido": "Vítima", "idade": "25-34", "genero": "nao_informar"})
 
     def serve(trust_proxy):
         factory = partial(Handler, chat=None, accounts=accounts, meetings=None,
@@ -215,55 +215,9 @@ def test_rota_de_preferencias_exige_login_e_salva(api):
     assert invalid.status_code == 400
 
 
-def test_admin_entra_sem_cadastro_no_proprio_computador(api):
-    a, b, _ = api
-    assert a.get("/api/me").json()["admin_local"] is True
-    entrou = a.post("/api/sessao/admin", json={})
-    assert entrou.status_code == 200
-    assert "HttpOnly" in entrou.headers["set-cookie"]
-    admin = entrou.json()["usuario"]
-    assert admin["apelido"] == "Admin"
-    assert a.get("/api/me").json()["usuario"]["id"] == admin["id"]
-    # Entrar de novo reaproveita a mesma conta.
-    assert b.post("/api/sessao/admin", json={}).json()["usuario"]["id"] == admin["id"]
-
-
-def test_admin_nao_entra_por_senha_nem_por_cadastro(api):
-    a, _, _ = api
-    a.post("/api/sessao/admin", json={})
-    tentativa = a.post("/api/sessao", json={"login": "admin", "senha": "qualquer-senha-123"})
-    assert tentativa.status_code == 401
-    cadastro = a.post("/api/conta", json={"login": "admin", "senha": "senha-segura-123", "apelido": "Falso", "idade": "25-34"})
-    assert cadastro.status_code == 409
-
-
-@pytest.mark.parametrize("headers", [
-    {"X-Forwarded-For": "203.0.113.7"},
-    {"Forwarded": "for=203.0.113.7"},
-    {"Host": "pontoativo.exemplo.org"},
-])
-def test_admin_bloqueado_quando_o_acesso_nao_e_local(api, headers):
-    a, _, _ = api
-    assert a.get("/api/me", headers=headers).json()["admin_local"] is False
-    assert a.post("/api/sessao/admin", json={}, headers=headers).status_code == 403
-
-
-def test_admin_bloqueado_atras_de_proxy(tmp_path):
-    db = Database(tmp_path / "private" / "db.sqlite3")
-    class Chat:
-        def answer(self, question, foco="locais"):
-            return {}
-    factory = partial(Handler, chat=Chat(), accounts=Accounts(db), meetings=Meetings(db, []),
-                      public_origin="https://pontoativo.exemplo.org", directory=str(tmp_path / "public"))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), factory)
-    thread = Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    url = f"http://127.0.0.1:{server.server_port}"
-    try:
-        with httpx.Client(base_url=url, headers={"Origin": url}, trust_env=False) as client:
-            assert client.get("/api/me").json()["admin_local"] is False
-            assert client.post("/api/sessao/admin", json={}).status_code == 403
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join()
+def test_atalho_admin_nao_cria_conta_nem_sessao(api):
+    client, _, _ = api
+    response = client.post("/api/sessao/admin", json={})
+    assert response.status_code == 404
+    assert "set-cookie" not in response.headers
+    assert client.get("/api/me").json()["usuario"] is None

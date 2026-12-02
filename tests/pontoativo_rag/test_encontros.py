@@ -14,7 +14,7 @@ def app(tmp_path):
     db = Database(tmp_path / "encontros.sqlite3")
     accounts = Accounts(db)
     users = [
-        accounts.register({"login": f"pessoa{i}", "senha": "senha-segura-123", "apelido": f"Pessoa {i}", "idade": age})
+        accounts.register({"login": f"pessoa{i}", "senha": "senha-segura-123", "apelido": f"Pessoa {i}", "idade": age, "genero": "nao_informar"})
         for i, age in enumerate(["25-34", "25-34", "25-34", "60+"])
     ]
     meetings = Meetings(db, [{"id": "campo-1", "nome": "Campo 1", "regiao": "Ceilândia"}])
@@ -94,7 +94,7 @@ def test_contas_sessoes_privacidade_e_limite(app):
         row = connection.execute("SELECT password FROM users LIMIT 1").fetchone()
         assert "senha-segura" not in row["password"]
     with pytest.raises(ApiError):
-        accounts.register({"login": "pessoa0", "senha": "senha-segura-123", "apelido": "Outro", "idade": "25-34"})
+        accounts.register({"login": "pessoa0", "senha": "senha-segura-123", "apelido": "Outro", "idade": "25-34", "genero": "nao_informar"})
     with pytest.raises(ApiError):
         accounts.register({"login": "menor", "senha": "senha-segura-123", "apelido": "Menor", "idade": "17"})
     for _ in range(5):
@@ -162,7 +162,7 @@ def test_filtro_de_faixa_inclui_encontros_para_todos_os_adultos(app):
 )
 def test_cadastro_recusa_apelido_ou_usuario_improprio(app, dados, mensagem):
     db, accounts, _, _ = app
-    base = {"login": "novo.usuario", "senha": "senha-segura-123", "apelido": "Novo", "idade": "25-34"}
+    base = {"login": "novo.usuario", "senha": "senha-segura-123", "apelido": "Novo", "idade": "25-34", "genero": "nao_informar"}
 
     with pytest.raises(ApiError, match=re.escape(mensagem)) as erro:
         accounts.register({**base, **dados})
@@ -176,12 +176,12 @@ def test_cadastro_recusa_apelido_ou_usuario_improprio(app, dados, mensagem):
 def test_cadastro_aceita_apelidos_comuns(app, apelido):
     _, accounts, _, _ = app
     criado = accounts.register({"login": "comum." + str(abs(hash(apelido)) % 10000), "senha": "senha-segura-123",
-                                "apelido": apelido, "idade": "25-34"})
+                                "apelido": apelido, "idade": "25-34", "genero": "nao_informar"})
     assert criado["apelido"] == apelido
 
 
 def _conta(accounts, login, **prefs):
-    return accounts.register({"login": login, "senha": "senha-segura-123", "apelido": login, "idade": "25-34", **prefs})
+    return accounts.register({"login": login, "senha": "senha-segura-123", "apelido": login, "idade": "25-34", "genero": "nao_informar", **prefs})
 
 
 def test_cadastro_guarda_preferencias_opcionais(tmp_path):

@@ -12,8 +12,6 @@ from .moderacao import termo_improprio
 from .persistencia import ApiError
 
 AGES = ("18-24", "25-34", "35-44", "45-59", "60+")
-# Gênero é opcional e nunca aparece para outras pessoas. Serve só para conferir
-# quem pode entrar em encontros só para mulheres ou só para homens.
 GENDERS = ("", "mulher", "homem", "outro", "nao_informar")
 SESSION_SECONDS = 7 * 24 * 60 * 60
 # Mesma lista de esportes dos encontros (encontros.js). Preferências são
@@ -25,11 +23,7 @@ SPORTS = (
     "Goalball", "Atletismo", "Tênis em cadeira de rodas", "Basquete em cadeira de rodas",
 )
 MAX_SPORTS = 5
-# Conta do dono do piloto. Só entra pelo botão "Entrar como admin", que o
-# servidor libera apenas para quem abre o site no próprio computador.
 ADMIN_LOGIN = "admin"
-ADMIN_NICKNAME = "Admin"
-ADMIN_AGE = "25-34"
 
 
 def password_hash(password, salt=None):
@@ -42,6 +36,7 @@ def public_user(row, preferences=None):
     return {
         "id": row["id"], "apelido": row["nickname"], "idade": row["age"],
         "genero": row["gender"] if "gender" in row.keys() else "",
+        "genero_visivel": bool(row["gender_visible"]),
         "preferencias": preferences or {"esportes": [], "regiao": ""},
     }
 
@@ -104,11 +99,23 @@ class Accounts:
     def update_preferences(self, user_id, data):
         preferences = self.clean_preferences(data)
         gender = self.clean_gender(data) if "genero" in data else None
+        visible = self.clean_gender_visibility(data) if "genero_visivel" in data else None
         with self.db.transaction() as db:
             self._save_preferences(db, user_id, preferences)
             if gender is not None:
                 db.execute("UPDATE users SET gender=? WHERE id=?", (gender, user_id))
-        return {**preferences, **({"genero": gender} if gender is not None else {})}
+                preferences["genero"] = gender
+            if visible is not None:
+                db.execute("UPDATE users SET gender_visible=? WHERE id=?", (visible, user_id))
+                preferences["genero_visivel"] = visible
+        return preferences
+
+    @staticmethod
+    def clean_gender_visibility(data):
+        visible = data.get("genero_visivel", False)
+        if not isinstance(visible, bool):
+            raise ApiError(400, "Escolha se o gênero aparece no perfil.")
+        return visible
 
     def register(self, data):
         login = str(data.get("login", "")).strip().casefold()
@@ -132,17 +139,23 @@ class Accounts:
             raise ApiError(400, f'O usuário tem um termo impróprio ("{termo}"). Escolha outro.')
         preferences = self.clean_preferences(data)
         gender = self.clean_gender(data)
+        if not gender:
+            raise ApiError(400, "Selecione um gênero ou a opção Prefiro não informar.")
+        visible = self.clean_gender_visibility(data)
         user_id = uuid4().hex
         hashed = password_hash(password)
         try:
             with self.db.transaction() as db:
-                db.execute("INSERT INTO users(id, login, nickname, age, password, gender) VALUES(?,?,?,?,?,?)",
-                           (user_id, login, nickname, age, hashed, gender))
+                db.execute(
+                    "INSERT INTO users(id, login, nickname, age, password, gender, gender_visible) VALUES(?,?,?,?,?,?,?)",
+                    (user_id, login, nickname, age, hashed, gender, visible),
+                )
                 if preferences["esportes"] or preferences["regiao"]:
                     self._save_preferences(db, user_id, preferences)
         except sqlite3.IntegrityError:
             raise ApiError(409, "Esse usuário já está cadastrado.") from None
-        return {"id": user_id, "apelido": nickname, "idade": age, "genero": gender, "preferencias": preferences}
+        return {"id": user_id, "apelido": nickname, "idade": age, "genero": gender,
+                "genero_visivel": visible, "preferencias": preferences}
 
     def login(self, login, password, address):
         if not isinstance(login, str) or not isinstance(password, str) or len(password) > 128:
@@ -169,23 +182,6 @@ class Accounts:
         if token is None:
             raise ApiError(401, "Usuário ou senha incorretos.")
         return token, user
-
-    def admin_login(self):
-        """Abre uma sessão da conta admin, criando-a na primeira vez.
-
-        A senha é aleatória e não é guardada em lugar nenhum: a conta só entra
-        por aqui. Quem chama confere antes se o acesso vem do próprio computador.
-        """
-        with self.db.transaction() as db:
-            row = db.execute("SELECT * FROM users WHERE login=?", (ADMIN_LOGIN,)).fetchone()
-            if row is None:
-                db.execute("INSERT INTO users(id, login, nickname, age, password) VALUES(?,?,?,?,?)", (
-                    uuid4().hex, ADMIN_LOGIN, ADMIN_NICKNAME, ADMIN_AGE,
-                    password_hash(secrets.token_urlsafe(32)),
-                ))
-                row = db.execute("SELECT * FROM users WHERE login=?", (ADMIN_LOGIN,)).fetchone()
-            token = _open_session(db, row["id"], time.time())
-            return token, public_user(row, _read_preferences(db, row["id"]))
 
     def current(self, token):
         if not token:

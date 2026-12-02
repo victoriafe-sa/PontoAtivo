@@ -5,21 +5,21 @@
 
 // ---------- Configuração dos tipos ----------
 const TYPES = {
-  piscina: { label: "Piscina", short: "Piscina", color: "#0891b2", ico: "🏊", featured: true },
-  cop:       { label: "Centro Olímpico e Paralímpico", short: "COP", color: "#2f78c8", ico: "🏅", featured: true },
-  para:      { label: "Paradesporto",                 short: "Paradesporto", color: "#1f5fb0", ico: "♿", featured: true },
-  estadio:   { label: "Estádio, ginásio ou complexo", short: "Complexo", color: "#172649", ico: "🏟️", featured: true },
-  clube:     { label: "Clube / academia privada",     short: "Clube", color: "#8b5cf6", ico: "🏊", featured: true },
-  parque:    { label: "Parque",                       short: "Parque", color: "#0b6e4f", ico: "🌳", featured: true },
-  praca:     { label: "Praça",                        short: "Praça", color: "#6d8f3a", ico: "🌿" },
-  pec:       { label: "PEC – Ponto de Encontro Comunitário", short: "PEC", color: "#34a853", ico: "💪" },
-  ginastica: { label: "Aparelhos de ginástica",       short: "Ginástica", color: "#0f9d8a", ico: "🤸" },
-  quadra:    { label: "Quadra poliesportiva",         short: "Quadra", color: "#f39200", ico: "🏀" },
-  areia:     { label: "Quadra de areia",              short: "Areia", color: "#d4a000", ico: "🏐" },
-  tenis:     { label: "Quadra de tênis",              short: "Tênis", color: "#c0392b", ico: "🎾" },
-  campo:     { label: "Campo de futebol",             short: "Campo", color: "#5a9e2f", ico: "⚽" },
-  skate:     { label: "Pista de skate",               short: "Skate", color: "#8e44ad", ico: "🛹" },
-  parquinho: { label: "Parquinho (parque infantil)",  short: "Parquinho", color: "#e8590c", ico: "🛝" },
+  piscina: { label: "Piscina", short: "Piscina", color: "#0891b2", featured: true },
+  cop:       { label: "Centro Olímpico e Paralímpico", short: "COP", color: "#2f78c8", featured: true },
+  para:      { label: "Paradesporto",                 short: "Paradesporto", color: "#1f5fb0", featured: true },
+  estadio:   { label: "Estádio, ginásio ou complexo", short: "Complexo", color: "#172649", featured: true },
+  clube:     { label: "Clube / academia privada",     short: "Clube", color: "#8b5cf6", featured: true },
+  parque:    { label: "Parque",                       short: "Parque", color: "#0b6e4f", featured: true },
+  praca:     { label: "Praça",                        short: "Praça", color: "#6d8f3a" },
+  pec:       { label: "PEC – Ponto de Encontro Comunitário", short: "PEC", color: "#34a853" },
+  ginastica: { label: "Aparelhos de ginástica",       short: "Ginástica", color: "#0f9d8a" },
+  quadra:    { label: "Quadra poliesportiva",         short: "Quadra", color: "#f39200" },
+  areia:     { label: "Quadra de areia",              short: "Areia", color: "#d4a000" },
+  tenis:     { label: "Quadra de tênis",              short: "Tênis", color: "#c0392b" },
+  campo:     { label: "Campo de futebol",             short: "Campo", color: "#5a9e2f" },
+  skate:     { label: "Pista de skate",               short: "Skate", color: "#8e44ad" },
+  parquinho: { label: "Parquinho (parque infantil)",  short: "Parquinho", color: "#e8590c" },
 };
 const ORDER = Object.keys(TYPES);
 const ACC_LABELS = { rota: "Rota sem degraus", banheiro: "Banheiro acessível", tatil: "Piso tátil", vaga: "Vaga PcD", adaptado: "Esporte adaptado / PcD" };
@@ -413,7 +413,7 @@ function icon(r) {
   const pin = (size, extra = "") => L.divIcon({
     className: "", iconSize: [size, size], iconAnchor: [size / 2, Math.round(size * 1.21)],
     popupAnchor: [0, -Math.round(size * 1.1)],
-    html: `<span class="mk-pin ${extra}" style="--pin:${t.color}"><span>${t.ico}</span></span>` +
+    html: `<span class="mk-pin ${extra}" style="--pin:${t.color}"></span>` +
       (n ? `<span class="mk-badge">${n}</span>` : ""),
   });
   if (n) return pin(38, "mk-pin-meet");
@@ -429,12 +429,12 @@ function accTags(r) {
 }
 const routeUrl = (r, from) => `https://www.google.com/maps/dir/?api=1${from ? `&origin=${from[0]},${from[1]}` : ""}&destination=${r.lat},${r.lon}`;
 const wazeUrl = (r) => `https://waze.com/ul?ll=${r.lat},${r.lon}&navigate=yes`;
-const routeLinks = (r, from) => `<a class="go go-gmaps" href="${routeUrl(r, from)}" target="_blank" rel="noopener" aria-label="Abrir rota no Google Maps para ${esc(r.n)}">🗺️ Google Maps</a><a class="go go-waze" href="${wazeUrl(r)}" target="_blank" rel="noopener" aria-label="Abrir rota no Waze para ${esc(r.n)}">🚗 Waze</a>`;
+const routeLinks = (r, from) => `<a class="go go-gmaps" href="${routeUrl(r, from)}" target="_blank" rel="noopener" aria-label="Abrir rota no Google Maps para ${esc(r.n)}">Google Maps</a><a class="go go-waze" href="${wazeUrl(r)}" target="_blank" rel="noopener" aria-label="Abrir rota no Waze para ${esc(r.n)}">Waze</a>`;
 
 // A acessibilidade fica recolhida em "Ver acessibilidade", com o resumo do que é conhecido.
 function accMore(inner, known, total) {
   const resumo = known ? `${known} de ${total} informados` : "nada verificado ainda";
-  return `<details class="acc-more"><summary>♿ Ver acessibilidade <small>(${resumo})</small></summary>${inner}</details>`;
+  return `<details class="acc-more"><summary>Ver acessibilidade <small>(${resumo})</small></summary>${inner}</details>`;
 }
 
 function renderAccessibilityMatrix(r) {
@@ -475,27 +475,27 @@ fetch("data/paradas-proximas.json").then(r => r.ok ? r.json() : null).then(data 
 function paradaHtml(r) {
   const stop = paradasProximas?.locais?.[r.id];
   if (!stop) return '<p class="meta">Parada próxima não confirmada. <a href="https://dfnoponto.semob.df.gov.br/" target="_blank" rel="noopener">Consultar ônibus no DF no Ponto</a>.</p>';
-  return `<p class="meta">🚏 ${esc(stop.nome)}${stop.codigo ? ` · Parada ${esc(stop.codigo)}` : ""} · ${esc(stop.distancia_m)} m em linha reta. <a href="${esc(paradasProximas.fonte)}" target="_blank" rel="noopener">${esc(paradasProximas.fonte_nome || "Fonte dos dados")}</a> · Dados: ${esc(paradasProximas.data_fonte)}.</p>`;
+  return `<p class="meta">Transporte: ${esc(stop.nome)}${stop.codigo ? ` · Parada ${esc(stop.codigo)}` : ""} · ${esc(stop.distancia_m)} m em linha reta. <a href="${esc(paradasProximas.fonte)}" target="_blank" rel="noopener">${esc(paradasProximas.fonte_nome || "Fonte dos dados")}</a> · Dados: ${esc(paradasProximas.data_fonte)}.</p>`;
 }
 
-function details(r, compact) {
+function details(r) {
   const t = TYPES[r.t] || { label: r.t, color: "#172649", short: r.t };
   const orig = r.ownership || (r.t === "para" ? "social" : "public");
   const origInfo = OWNERSHIP_LABELS[orig] || { label: orig, cls: "ownership-public" };
   const meta = [r.ra, r.dist != null ? `${r.dist.toFixed(1)} km` : null, r.custo].filter(Boolean).map(esc).join(" · ");
   const cond = [
     r.cons ? `Conservação: ${esc(r.cons)}` : null,
-    r.luz === true ? "Iluminação pública ✓" : r.luz === false ? "Sem iluminação pública" : null,
+    r.luz === true ? "Com iluminação pública" : r.luz === false ? "Sem iluminação pública" : null,
   ].filter(Boolean).join(" · ");
   const revDate = r.reviewed_at ? ` · Revisado em: ${esc(r.reviewed_at)}` : "";
   const isRep = r.geo && r.geo.includes("representativo");
   return `
     <p class="meta">${meta} <span class="ownership-badge ${origInfo.cls}">${origInfo.label}</span></p>
-    ${r.end ? `<p class="meta">📍 ${esc(r.end)}${isRep ? " <em>(ponto representativo da área)</em>" : r.aprox ? " <em>(posição aproximada)</em>" : ""}</p>` : ""}
+    ${r.end ? `<p class="meta">Endereço: ${esc(r.end)}${isRep ? " <em>(ponto representativo da área)</em>" : r.aprox ? " <em>(posição aproximada)</em>" : ""}</p>` : ""}
     ${r.mods ? `<p class="meta">Modalidades: ${esc(r.mods.join(", "))}${r.mods_inferidas ? ' <em title="Deduzidas pelo tipo de equipamento">(pelo tipo de equipamento)</em>' : ""}</p>` : ""}
     ${cond ? `<p class="meta">${cond}</p>` : ""}
-    ${r.tel ? `<p class="meta">☎ ${esc(r.tel)}</p>` : ""}
-    ${r.obs && (!compact || r.t === "piscina") ? `<p class="meta obs">${esc(r.obs)}</p>` : ""}
+    ${r.tel ? `<p class="meta">Telefone: ${esc(r.tel)}</p>` : ""}
+    ${r.obs ? `<p class="meta obs">${esc(r.obs)}</p>` : ""}
     <div data-parada-local="${esc(r.id)}">${paradaHtml(r)}</div>
     ${renderAccessibilityMatrix(r)}
     <p class="src">Fonte: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · Dados de ${esc(r.data)}` : ""}${r.lat == null ? " · <strong>Localização exata pendente</strong>" : ""}${revDate}</p>`;
@@ -518,7 +518,7 @@ function meetupsHtml(r) {
   const more = events.length > shown.length ? `<p class="meta">+ ${events.length - shown.length} no mesmo local</p>` : "";
   const notice = meetupNotice && meetupNotice.until > Date.now() && events.some((e) => e.id === meetupNotice.eventId)
     ? meetupNotice.text : "";
-  return `<div class="pop-meet"><p class="pop-meet-title">📅 ${events.length === 1 ? "1 encontro marcado" : `${events.length} encontros marcados`}</p>
+  return `<div class="pop-meet"><p class="pop-meet-title">${events.length === 1 ? "1 encontro marcado" : `${events.length} encontros marcados`}</p>
     <ul>${items}</ul>${more}<p class="pop-meet-status" role="status" aria-live="polite">${esc(notice)}</p>
     <a href="#encontros">Ver todos os encontros</a></div>`;
 }
@@ -528,16 +528,16 @@ const podeMarcarEncontro = (r) => r.t !== "parquinho";
 
 function popupHtml(r) {
   return `<div class="pop"><div class="pop-head"><div><b>${esc(r.n)}</b><br><small style="color:${TYPES[r.t].color};font-weight:700">${TYPES[r.t].label}</small></div>
-      ${podeMarcarEncontro(r) ? `<button type="button" class="pop-meet-add" data-meeting-place="${esc(r.id)}" title="Marcar um encontro esportivo neste local"><span aria-hidden="true">📅</span> Marcar encontro</button>` : ""}</div>
+      ${podeMarcarEncontro(r) ? `<button type="button" class="pop-meet-add" data-meeting-place="${esc(r.id)}" title="Marcar um encontro esportivo neste local">Marcar encontro</button>` : ""}</div>
     ${meetupsHtml(r)}
-    ${details(r, true)}
+    ${details(r)}
     ${r.lat != null && rotasDisponiveis ? `<div class="pop-rotas" role="group" aria-label="Traçar rota até ${esc(r.n)}">
-      <button type="button" data-rota="${esc(r.id)}" data-perfil="cadeira_de_rodas">♿ Rota para cadeira de rodas</button>
-      <button type="button" data-rota="${esc(r.id)}" data-perfil="a_pe">🚶 Rota a pé</button>
+      <button type="button" data-rota="${esc(r.id)}" data-perfil="cadeira_de_rodas">Rota para cadeira de rodas</button>
+      <button type="button" data-rota="${esc(r.id)}" data-perfil="a_pe">Rota a pé</button>
     </div>` : ""}
     <div class="place-actions">
       ${r.lat != null ? routeLinks(r) : ""}
-      <button type="button" class="btn-contribute" data-contribute-id="${esc(r.id)}" data-contribute-name="${esc(r.n)}">✍️ Colaborar</button>
+      <button type="button" class="btn-contribute" data-contribute-id="${esc(r.id)}" data-contribute-name="${esc(r.n)}">Colaborar</button>
     </div></div>`;
 }
 
@@ -1817,7 +1817,6 @@ $("#duv-img-remove").addEventListener("click", () => {
     setDuvImage(item.getAsFile());
   });
 })();
-$$(".duv-ex").forEach((b) => b.addEventListener("click", () => { $("#duv-q").value = b.textContent; askDuvida(b.textContent); }));
 $("#ask-q").addEventListener("input", syncClearSearch);
 $$(".ask-ex").forEach((b) => b.addEventListener("click", () => { $("#ask-q").value = b.textContent; ask(b.textContent); }));
 $("#ask-answer").addEventListener("click", (e) => {
@@ -1872,50 +1871,6 @@ $("#ask-answer").addEventListener("click", (e) => {
 })();
 
 // ---------- CTA ----------
-$("#cta-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const form = e.currentTarget, msg = $("#cta-msg"), button = form.querySelector('button[type="submit"]');
-  if (button.disabled) return;
-  for (const field of form.querySelectorAll("input[required], textarea[required]")) {
-    field.value = field.value.trim();
-  }
-  if (!form.reportValidity()) return;
-  const data = Object.fromEntries(new FormData(form));
-  button.disabled = true;
-  button.textContent = "Enviando…";
-  form.setAttribute("aria-busy", "true");
-  msg.hidden = false;
-  msg.dataset.state = "pending";
-  msg.textContent = "Enviando sua contribuição…";
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
-  try {
-    const response = await fetch(form.action, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(data),
-      signal: controller.signal,
-    });
-    const result = await response.json();
-    if (!response.ok || result.success !== true) {
-      msg.dataset.state = "error";
-      msg.textContent = result.erro || "Não foi possível enviar. Seu texto foi mantido.";
-      return;
-    }
-    msg.dataset.state = "success";
-    msg.textContent = "Contribuição enviada para a equipe do PontoAtivo. Obrigado por ajudar a melhorar o mapa!";
-    form.reset();
-  } catch {
-    msg.dataset.state = "error";
-    msg.textContent = "Não foi possível confirmar o envio agora. Seu texto foi mantido. Tente novamente em instantes.";
-  } finally {
-    clearTimeout(timeout);
-    button.disabled = false;
-    button.textContent = "Enviar contribuição";
-    form.removeAttribute("aria-busy");
-  }
-});
-
 // ---------- Moderação e Contribuição Comunitária (Etapa 7) ----------
 const SUBMISSIONS_KEY = "pontoativo.contribuicoes.v1";
 
