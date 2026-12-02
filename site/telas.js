@@ -1,5 +1,5 @@
 /* PontoAtivo – navegação por telas.
- * Cada <section data-tela="..."> pertence a uma tela: inicio, mapa, encontros ou duvidas.
+ * Cada <section data-tela="..."> pertence a uma tela.
  * O endereço decide a tela: #mapa, #encontros e #duvidas abrem a tela de mesmo nome;
  * um link para qualquer elemento (#pergunte, #fontes...) abre a tela que o contém e
  * rola até ele. Elementos fora das telas (#topo, #conteudo) não trocam a tela.
@@ -31,6 +31,13 @@
   // Abre a tela de um id (sem "#") e rola até ele.
   function go(id) {
     if (!id || id === "inicio") { show("inicio"); top(); return; }
+    if (/^usuario-[a-f0-9]{32}$/.test(id)) {
+      if (!show("perfil-usuario")) {
+        document.dispatchEvent(new CustomEvent("pa:tela", {detail: "perfil-usuario"}));
+      }
+      top();
+      return;
+    }
     if (names.has(id)) { show(id); top(); return; }
     const target = document.getElementById(id);
     const screen = target && target.closest("[data-tela]");

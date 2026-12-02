@@ -5,21 +5,21 @@
 
 // ---------- Configuração dos tipos ----------
 const TYPES = {
-  piscina: { label: "Piscina", short: "Piscina", color: "#0891b2", featured: true },
-  cop:       { label: "Centro Olímpico e Paralímpico", short: "COP", color: "#2f78c8", featured: true },
-  para:      { label: "Paradesporto",                 short: "Paradesporto", color: "#1f5fb0", featured: true },
-  estadio:   { label: "Estádio, ginásio ou complexo", short: "Complexo", color: "#172649", featured: true },
-  clube:     { label: "Clube / academia privada",     short: "Clube", color: "#8b5cf6", featured: true },
-  parque:    { label: "Parque",                       short: "Parque", color: "#0b6e4f", featured: true },
-  praca:     { label: "Praça",                        short: "Praça", color: "#6d8f3a" },
-  pec:       { label: "PEC – Ponto de Encontro Comunitário", short: "PEC", color: "#34a853" },
-  ginastica: { label: "Aparelhos de ginástica",       short: "Ginástica", color: "#0f9d8a" },
-  quadra:    { label: "Quadra poliesportiva",         short: "Quadra", color: "#f39200" },
-  areia:     { label: "Quadra de areia",              short: "Areia", color: "#d4a000" },
-  tenis:     { label: "Quadra de tênis",              short: "Tênis", color: "#c0392b" },
-  campo:     { label: "Campo de futebol",             short: "Campo", color: "#5a9e2f" },
-  skate:     { label: "Pista de skate",               short: "Skate", color: "#8e44ad" },
-  parquinho: { label: "Parquinho (parque infantil)",  short: "Parquinho", color: "#e8590c" },
+  piscina: { label: "Piscina", short: "Piscina", color: "#0891b2", ico: "🏊", featured: true },
+  cop:       { label: "Centro Olímpico e Paralímpico", short: "COP", color: "#2f78c8", ico: "🏅", featured: true },
+  para:      { label: "Paradesporto",                 short: "Paradesporto", color: "#1f5fb0", ico: "♿", featured: true },
+  estadio:   { label: "Estádio, ginásio ou complexo", short: "Complexo", color: "#172649", ico: "🏟️", featured: true },
+  clube:     { label: "Clube / academia privada",     short: "Clube", color: "#8b5cf6", ico: "🏊", featured: true },
+  parque:    { label: "Parque",                       short: "Parque", color: "#0b6e4f", ico: "🌳", featured: true },
+  praca:     { label: "Praça",                        short: "Praça", color: "#6d8f3a", ico: "🌿" },
+  pec:       { label: "PEC – Ponto de Encontro Comunitário", short: "PEC", color: "#34a853", ico: "💪" },
+  ginastica: { label: "Aparelhos de ginástica",       short: "Ginástica", color: "#0f9d8a", ico: "🤸" },
+  quadra:    { label: "Quadra poliesportiva",         short: "Quadra", color: "#f39200", ico: "🏀" },
+  areia:     { label: "Quadra de areia",              short: "Areia", color: "#d4a000", ico: "🏐" },
+  tenis:     { label: "Quadra de tênis",              short: "Tênis", color: "#c0392b", ico: "🎾" },
+  campo:     { label: "Campo de futebol",             short: "Campo", color: "#5a9e2f", ico: "⚽" },
+  skate:     { label: "Pista de skate",               short: "Skate", color: "#8e44ad", ico: "🛹" },
+  parquinho: { label: "Parquinho (parque infantil)",  short: "Parquinho", color: "#e8590c", ico: "🛝" },
 };
 const ORDER = Object.keys(TYPES);
 const ACC_LABELS = { rota: "Rota sem degraus", banheiro: "Banheiro acessível", tatil: "Piso tátil", vaga: "Vaga PcD", adaptado: "Esporte adaptado / PcD" };
@@ -288,6 +288,7 @@ function applyFilters(f) {
 // ---------- Mapa ----------
 const DF_BOUNDS = [[-16.08, -48.32], [-15.47, -47.28]];
 const START_VIEW = { center: [-15.80, -47.92], zoom: 11 };
+const SAFETY_PANE = "indicadores-seguranca";
 let map, cluster, userLayer, meetLayer, userPos = null;
 const markerById = new Map();
 const placeByMarkerId = new Map();
@@ -297,10 +298,41 @@ const meetupDate = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
 });
 
+function loadBasemap() {
+  const status = $("#map-basemap-status");
+  const showError = () => {
+    status.textContent = "O fundo do mapa está indisponível. Você ainda pode consultar os locais pelos pinos ou pela lista.";
+    status.hidden = false;
+  };
+  if (!L.maplibreGL || !window.maplibregl) {
+    showError();
+    return;
+  }
+  const basemap = L.maplibreGL({ style: "https://tiles.openfreemap.org/styles/liberty" });
+  const removeBasemap = basemap.onRemove;
+  // O adaptador 0.1.3 tenta remover o renderizador mesmo quando o WebGL falha na inicialização.
+  basemap.onRemove = function (leafletMap) {
+    if (this.getMaplibreMap()) removeBasemap.call(this, leafletMap);
+    else this.getContainer()?.remove();
+  };
+  try {
+    basemap.addTo(map);
+    const renderer = basemap.getMaplibreMap();
+    renderer.once("error", showError);
+    renderer.once("load", () => {
+      renderer.off("error", showError);
+      status.hidden = true;
+    });
+  } catch {
+    basemap.remove();
+    showError();
+  }
+}
+
 function initMap() {
   if (!window.L) { $("#map").innerHTML = '<p style="padding:1rem">Não foi possível carregar o mapa. Use a lista abaixo.</p>'; return; }
-  map = L.map("map", { scrollWheelZoom: false, maxBounds: DF_BOUNDS, maxBoundsViscosity: 0.8, minZoom: 9 }).setView(START_VIEW.center, START_VIEW.zoom);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; colaboradores do OpenStreetMap" }).addTo(map);
+  map = L.map("map", { scrollWheelZoom: false, maxBounds: DF_BOUNDS, maxBoundsViscosity: 0.8, minZoom: 9, maxZoom: 19 }).setView(START_VIEW.center, START_VIEW.zoom);
+  map.createPane(SAFETY_PANE).style.zIndex = "450";
   map.on("focus", () => map.scrollWheelZoom.enable());
   map.on("blur", () => map.scrollWheelZoom.disable());
   cluster = L.markerClusterGroup
@@ -325,15 +357,16 @@ function initMap() {
   map.addControl(new ClearControl());
   watchPopupFit();
   loadSafetyLayer();
+  loadBasemap();
 }
 
-async function loadSafetyLayer() {
+function loadSafetyLayer() {
   try {
-    const response = await fetch("data/seguranca-ras.geojson");
-    if (!response.ok) throw new Error("Camada indisponível");
-    const data = await response.json();
+    const data = window.PA_SEGURANCA_RAS;
+    if (!data) throw new Error("Camada indisponível");
     const color = p => p.taxa_100mil == null ? "#888888" : p.alerta ? "#b45309" : "#2563eb";
     const layer = L.geoJSON(data, {
+      pane: SAFETY_PANE,
       style: feature => ({color: color(feature.properties), weight: 1, fillOpacity: 0.23}),
       onEachFeature(feature, polygon) {
         const p = feature.properties;
@@ -347,7 +380,7 @@ async function loadSafetyLayer() {
       {arquivo: "importunacao-sexual-ras", titulo: "Importunação sexual", cor: "#be185d", tom: "Rosa",
         limites: [20, 60], contexto: "A distribuição por RA inclui todas as vítimas e ambientes."},
     ];
-    for (const indicador of indicadores) addReportedIncidentsLayer(data, controls, indicador).catch(() => {});
+    for (const indicador of indicadores) addReportedIncidentsLayer(data, controls, indicador);
     const legend = L.control({position: "bottomleft"});
     legend.onAdd = () => {
       const el = L.DomUtil.create("div", "safety-legend");
@@ -365,10 +398,9 @@ async function loadSafetyLayer() {
   }
 }
 
-async function addReportedIncidentsLayer(boundaries, controls, indicador) {
-  const response = await fetch(`data/${indicador.arquivo}.json`);
-  if (!response.ok) return;
-  const data = await response.json();
+function addReportedIncidentsLayer(boundaries, controls, indicador) {
+  const data = window.PA_INDICADORES_SSP?.[indicador.arquivo];
+  if (!data) return;
   const key = value => norm(value).replace(/[^a-z0-9]/g, "");
   const counts = new Map(Object.entries(data.regioes).map(([name, count]) => [key(name), count]));
   const aliases = {scia: "sciaestrutural", solnascenteepordosol: "solnascentepordosol"};
@@ -378,6 +410,7 @@ async function addReportedIncidentsLayer(boundaries, controls, indicador) {
   };
   const [baixo, alto] = indicador.limites;
   const layer = L.geoJSON(boundaries, {
+    pane: SAFETY_PANE,
     style: feature => {
       const count = countFor(feature);
       return {color: count == null ? "#777" : indicador.cor, weight: 1,
@@ -413,7 +446,7 @@ function icon(r) {
   const pin = (size, extra = "") => L.divIcon({
     className: "", iconSize: [size, size], iconAnchor: [size / 2, Math.round(size * 1.21)],
     popupAnchor: [0, -Math.round(size * 1.1)],
-    html: `<span class="mk-pin ${extra}" style="--pin:${t.color}"></span>` +
+    html: `<span class="mk-pin ${extra}" style="--pin:${t.color}"><span aria-hidden="true">${t.ico}</span></span>` +
       (n ? `<span class="mk-badge">${n}</span>` : ""),
   });
   if (n) return pin(38, "mk-pin-meet");
@@ -490,15 +523,17 @@ function details(r) {
   const revDate = r.reviewed_at ? ` · Revisado em: ${esc(r.reviewed_at)}` : "";
   const isRep = r.geo && r.geo.includes("representativo");
   return `
-    <p class="meta">${meta} <span class="ownership-badge ${origInfo.cls}">${origInfo.label}</span></p>
-    ${r.end ? `<p class="meta">Endereço: ${esc(r.end)}${isRep ? " <em>(ponto representativo da área)</em>" : r.aprox ? " <em>(posição aproximada)</em>" : ""}</p>` : ""}
-    ${r.mods ? `<p class="meta">Modalidades: ${esc(r.mods.join(", "))}${r.mods_inferidas ? ' <em title="Deduzidas pelo tipo de equipamento">(pelo tipo de equipamento)</em>' : ""}</p>` : ""}
+    <div class="pop-summary"><p class="meta">${meta}</p><span class="ownership-badge ${origInfo.cls}">${origInfo.label}</span></div>
+    <div class="pop-info">
+    ${r.end ? `<p class="meta"><strong>Endereço</strong> ${esc(r.end)}${isRep ? " <em>(ponto representativo da área)</em>" : r.aprox ? " <em>(posição aproximada)</em>" : ""}</p>` : ""}
+    ${r.mods ? `<p class="meta"><strong>Modalidades</strong> ${esc(r.mods.join(", "))}${r.mods_inferidas ? ' <em title="Deduzidas pelo tipo de equipamento">(pelo tipo de equipamento)</em>' : ""}</p>` : ""}
     ${cond ? `<p class="meta">${cond}</p>` : ""}
     ${r.tel ? `<p class="meta">Telefone: ${esc(r.tel)}</p>` : ""}
+    </div>
     ${r.obs ? `<p class="meta obs">${esc(r.obs)}</p>` : ""}
-    <div data-parada-local="${esc(r.id)}">${paradaHtml(r)}</div>
+    <div class="pop-transit" data-parada-local="${esc(r.id)}">${paradaHtml(r)}</div>
     ${renderAccessibilityMatrix(r)}
-    <p class="src">Fonte: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · Dados de ${esc(r.data)}` : ""}${r.lat == null ? " · <strong>Localização exata pendente</strong>" : ""}${revDate}</p>`;
+    <p class="src"><strong>Fonte</strong> <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · Dados de ${esc(r.data)}` : ""}${r.lat == null ? " · <strong>Localização exata pendente</strong>" : ""}${revDate}</p>`;
 }
 
 function meetupsHtml(r) {
@@ -1869,135 +1904,6 @@ $("#ask-answer").addEventListener("click", (e) => {
     else if (was && !status.textContent.startsWith("Não")) status.textContent = "";
   };
 })();
-
-// ---------- CTA ----------
-// ---------- Moderação e Contribuição Comunitária (Etapa 7) ----------
-const SUBMISSIONS_KEY = "pontoativo.contribuicoes.v1";
-
-function getLocalSubmissions() {
-  try {
-    return JSON.parse(localStorage.getItem(SUBMISSIONS_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalSubmission(sub) {
-  const current = getLocalSubmissions();
-  current.unshift(sub);
-  localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(current));
-  renderSavedContributions();
-}
-
-function renderSavedContributions() {
-  const listEl = $("#c-saved-list");
-  if (!listEl) return;
-  const subs = getLocalSubmissions();
-  if (!subs.length) {
-    listEl.innerHTML = '<p class="meta">Nenhuma contribuição salva localmente ainda.</p>';
-    return;
-  }
-  listEl.innerHTML = subs.map((s, idx) => `
-    <div class="saved-item">
-      <div>
-        <strong>${esc(s.place_name || s.place_id)}</strong> · <small>${new Date(s.submitted_at).toLocaleString("pt-BR")}</small>
-        <div><small>${s.kind === "accessibility" ? "Acessibilidade física" : "Informar mudança"}</small></div>
-      </div>
-      <span class="saved-badge">${s.status === "pending_review" ? "Pendente de revisão" : s.status}</span>
-    </div>
-  `).join("");
-}
-
-function openContributionModal(placeId, placeName) {
-  const modal = $("#modal-contribuir");
-  if (!modal) return;
-  $("#c-place-id").value = placeId || "";
-  $("#c-place-name").textContent = placeName ? `Local: ${placeName}` : "";
-  $("#form-contribuir").reset();
-  $("#c-form-msg").textContent = "";
-  modal.hidden = false;
-  renderSavedContributions();
-  $("#c-notes").focus();
-}
-
-function closeContributionModal() {
-  const modal = $("#modal-contribuir");
-  if (modal) modal.hidden = true;
-}
-
-if ($("#btn-close-modal")) $("#btn-close-modal").addEventListener("click", closeContributionModal);
-if ($("#btn-cancel-modal")) $("#btn-cancel-modal").addEventListener("click", closeContributionModal);
-
-document.addEventListener("click", (e) => {
-  const btn = e.target.closest && e.target.closest("[data-contribute-id]");
-  if (btn) {
-    openContributionModal(btn.dataset.contributeId, btn.dataset.contributeName);
-  }
-});
-
-const formContrib = $("#form-contribuir");
-if (formContrib) {
-  formContrib.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const consent = $("#c-consent").checked;
-    const msg = $("#c-form-msg");
-    if (!consent) {
-      msg.textContent = "É obrigatório consentir com o envio das informações para moderação.";
-      msg.style.color = "#b91c1c";
-      return;
-    }
-    const placeId = $("#c-place-id").value;
-    const placeName = $("#c-place-name").textContent.replace("Local: ", "");
-    const kind = $("#c-kind").value;
-    const notes = $("#c-notes").value.trim();
-
-    const answers = {
-      step_free_route: $('input[name="ans_rota"]:checked')?.value || "unknown",
-      entry_barrier_free: $('input[name="ans_entrada"]:checked')?.value || "unknown",
-      circulation: $('input[name="ans_circulacao"]:checked')?.value || "unknown",
-      accessible_toilet: $('input[name="ans_banheiro"]:checked')?.value || "unknown",
-      accessible_parking: $('input[name="ans_vaga"]:checked')?.value || "unknown",
-      tactile_paving: $('input[name="ans_tatil"]:checked')?.value || "unknown",
-    };
-
-    const submission = {
-      id: "sub-" + Date.now(),
-      place_id: placeId,
-      place_name: placeName,
-      kind: kind,
-      answers: answers,
-      notes: notes,
-      consent: true,
-      status: "pending_review",
-      level: "colaborativo",
-      submitted_at: new Date().toISOString(),
-    };
-
-    saveLocalSubmission(submission);
-    msg.textContent = "Contribuição gravada localmente com sucesso! Aguarda revisão do moderador.";
-    msg.style.color = "#166534";
-    setTimeout(() => {
-      closeContributionModal();
-    }, 1500);
-  });
-}
-
-if ($("#btn-export-contributions")) {
-  $("#btn-export-contributions").addEventListener("click", () => {
-    const subs = getLocalSubmissions();
-    if (!subs.length) {
-      alert("Nenhuma contribuição salva para exportar.");
-      return;
-    }
-    const blob = new Blob([JSON.stringify(subs, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pontoativo-contribuicoes-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  });
-}
 
 // ---------- Revelar ao rolar e botão topo ----------
 const io = new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } }), { threshold: 0.12 });

@@ -10,9 +10,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=issue50-genero" />
+  <link rel="stylesheet" href="styles.css?v=contribuicoes" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -50,7 +51,7 @@
         <a href="#duvidas" data-nav-tela="duvidas">Dúvidas</a>
         <a href="#participe" class="btn btn-small btn-light">Ajude a verificar</a>
       </nav>
-      <button type="button" class="account-login" id="header-login" hidden aria-label="Entrar ou criar conta">
+      <button type="button" class="account-login" id="header-login" aria-label="Entrar ou criar conta">
         <span class="account-avatar account-avatar-empty" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
         </span>
@@ -70,6 +71,8 @@
           </div>
           <hr />
           <button type="button" id="meeting-prefs">Minhas preferências</button>
+          <button type="button" id="account-users" hidden>Consultar usuários</button>
+          <button type="button" id="account-contributions" hidden>Contribuições</button>
           <button type="button" id="account-agenda">Minha agenda</button>
           <button type="button" id="account-friends">Amigos <span class="account-badge" id="account-friends-badge" hidden></span></button>
           <hr />
@@ -270,6 +273,7 @@
         <div class="map-layout">
           <div class="map-col">
             <div id="map" role="region" aria-label="Mapa interativo dos espaços esportivos do DF"></div>
+            <p id="map-basemap-status" class="map-meet-status" role="status" hidden></p>
           </div>
           <aside class="map-meet" aria-labelledby="map-meet-title">
             <h3 id="map-meet-title">Encontros de hoje e amanhã</h3>
@@ -375,7 +379,7 @@
       <form id="meeting-auth-form" autocomplete="off">
         <div class="meeting-dialog-heading"><h2 id="meeting-auth-title">Entrar</h2><button type="button" data-close-dialog aria-label="Fechar acesso à conta">✕</button></div>
         <label>Usuário<input name="login" autocomplete="username" pattern="[A-Za-z0-9_.-]{3,50}" minlength="3" maxlength="50" required /><small>De 3 a 50 letras, números, pontos ou traços.</small></label>
-        <label>Senha<input name="senha" type="password" autocomplete="current-password" maxlength="128" required /></label>
+        <label>Senha<input name="senha" type="password" autocomplete="current-password" maxlength="128" aria-describedby="meeting-password-hint" required /><small id="meeting-password-hint" hidden>De 8 a 12 caracteres.</small></label>
         <div id="meeting-registration" hidden>
           <label>Apelido público<input name="apelido" minlength="2" maxlength="50" autocomplete="nickname" /><small>Seu apelido aparece nos encontros que você organizar.</small></label>
           <label>Sua faixa etária<select name="idade"><option value="">Selecione</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-59</option><option>60+</option></select><small>Ao criar a conta, você declara ter 18 anos ou mais.</small></label>
@@ -389,10 +393,37 @@
           </fieldset>
         </div>
         <p id="meeting-auth-status" class="meetings-status" role="status"></p>
+        <p id="meeting-auth-local" hidden>Para entrar ou criar conta, abra o PontoAtivo pelo servidor. <a href="http://127.0.0.1:8766/">Abrir servidor local</a></p>
         <button type="submit" class="btn btn-primary" id="meeting-auth-submit">Entrar</button>
         <button type="button" id="meeting-auth-toggle">Criar uma conta</button>
       </form>
     </dialog>
+
+    <section id="usuarios" data-tela="usuarios" class="section meetings-section" aria-labelledby="admin-users-title" hidden>
+      <div class="container">
+        <h2 id="admin-users-title" tabindex="-1">Consultar usuários</h2>
+        <p id="admin-users-status" role="status"></p>
+        <ul id="admin-users-list" class="meetings-list"></ul>
+      </div>
+    </section>
+
+    <section id="perfil-usuario" data-tela="perfil-usuario" class="section meetings-section" aria-labelledby="admin-profile-title" hidden>
+      <div class="container">
+        <a href="#usuarios">← Voltar para usuários</a>
+        <h2 id="admin-profile-title" tabindex="-1">Perfil do usuário</h2>
+        <p id="admin-profile-status" role="status"></p>
+        <div id="admin-user-profile"></div>
+      </div>
+    </section>
+
+    <section id="contribuicoes" data-tela="contribuicoes" class="section meetings-section" aria-labelledby="admin-contributions-title" hidden>
+      <div class="container">
+        <h2 id="admin-contributions-title" tabindex="-1">Contribuições</h2>
+        <p id="admin-contributions-status" role="status"></p>
+        <ul id="admin-contributions-list" class="meetings-list"></ul>
+        <button type="button" id="admin-contributions-more" class="btn btn-outline" hidden>Carregar mais</button>
+      </div>
+    </section>
 
     <dialog id="pref-dialog" class="meeting-dialog" aria-labelledby="pref-title">
       <form id="pref-form">
@@ -721,7 +752,7 @@
           <h3 id="modal-contribuir-title">Colaborar com o PontoAtivo</h3>
           <button type="button" class="btn-close-modal" id="btn-close-modal" aria-label="Fechar janela">×</button>
         </header>
-        <form id="form-contribuir" class="form-modal" novalidate>
+        <form id="form-contribuir" class="form-modal">
           <input type="hidden" id="c-place-id" />
           <p id="c-place-name" class="modal-place-name"></p>
           
@@ -775,12 +806,12 @@
 
           <div class="field">
             <label for="c-notes">Observações e detalhes</label>
-            <textarea id="c-notes" rows="3" placeholder="Conte detalhes sobre o espaço, conservação ou horários…"></textarea>
+            <textarea id="c-notes" maxlength="3000" rows="3" placeholder="Conte detalhes sobre o espaço, conservação ou horários…"></textarea>
           </div>
 
           <div class="field">
-            <label for="c-attachment">Foto ou anexo de comprovação (opcional)</label>
-            <input type="file" id="c-attachment" accept="image/*" />
+            <label for="c-attachment">Foto de comprovação (opcional, até 5 MiB)</label>
+            <input type="file" id="c-attachment" accept="image/jpeg,image/png,image/webp" />
             <small><strong>Atenção à privacidade:</strong> não fotografe rostos de pessoas, placas de veículos ou documentos pessoais.</small>
           </div>
 
@@ -792,23 +823,16 @@
           </div>
 
           <p class="modal-alert-note">
-            <strong>Moderação transparente:</strong> as contribuições comunitárias são armazenadas localmente no navegador (<code>localStorage</code>) e aguardam moderação. Nenhuma contribuição comunitária altera automaticamente a base pública como "verificada em campo".
+            <strong>Revisão pela equipe:</strong> a administração recebe sua contribuição e analisa as informações antes de atualizar o mapa.
           </p>
 
           <div class="modal-actions">
             <button type="button" class="btn btn-outline" id="btn-cancel-modal">Cancelar</button>
-            <button type="submit" class="btn btn-primary" id="btn-submit-modal">Salvar contribuição</button>
+            <button type="submit" class="btn btn-primary" id="btn-submit-modal">Enviar contribuição</button>
           </div>
           <p id="c-form-msg" class="form-feedback" aria-live="polite"></p>
         </form>
 
-        <section class="local-submissions-section" aria-label="Contribuições locais salvas">
-          <h4>Minhas contribuições salvas neste navegador</h4>
-          <div id="c-saved-list" class="saved-contributions-list"></div>
-          <div class="saved-actions">
-            <button type="button" class="btn btn-ghost" id="btn-export-contributions">Exportar contribuições (JSON)</button>
-          </div>
-        </section>
       </div>
     </div>
 
@@ -880,11 +904,14 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" defer></script>
-  <script src="contribuicoes.js" defer></script>
-  <script src="telas.js?v=telas-4" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js" defer></script>
+  <script src="contribuicoes.js?v=pagina-contribuicoes" defer></script>
+  <script src="telas.js?v=consulta-usuarios" defer></script>
   <script src="data/locais.js" defer></script>
-  <script src="app.js?v=issue50" defer></script>
-  <script src="encontros.js?v=issue50-genero" defer></script>
-  <script src="amigos.js?v=issue50" defer></script>
+  <script src="data/seguranca-ras.js" defer></script>
+  <script src="app.js?v=indicadores-locais" defer></script>
+  <script src="encontros.js?v=consulta-usuarios" defer></script>
+  <script src="amigos.js?v=consulta-usuarios" defer></script>
 </body>
 </html>

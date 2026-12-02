@@ -19,7 +19,21 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; font-size: var(--fs); }
-body { margin: 0; font-family: "Montserrat", system-ui, sans-serif; color: var(--text); background: var(--bg); line-height: 1.55; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-family: "Montserrat", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.55;
+}
+#conteudo { flex: 1 0 auto; }
+body:is([data-tela-atual="usuarios"], [data-tela-atual="perfil-usuario"], [data-tela-atual="contribuicoes"]) #conteudo {
+  background: var(--tint);
+}
 img { max-width: 100%; }
 a { color: var(--green-d); }
 h1, h2, h3 { line-height: 1.15; margin: 0 0 .5em; color: var(--navy); }
@@ -290,12 +304,15 @@ body.no-motion .reveal { opacity: 1; transform: none; }
 .modal-alert-note { font-size: 0.8rem; color: #475569; background: #f0fdf4; border-left: 4px solid var(--green); padding: 0.6rem 0.8rem; border-radius: 4px; margin: 0; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 0.8rem; margin-top: 0.5rem; }
 .form-feedback { font-weight: 700; font-size: 0.88rem; margin: 0; }
-.local-submissions-section { margin-top: 2rem; border-top: 2px dashed var(--line); padding-top: 1.2rem; }
-.local-submissions-section h4 { margin: 0 0 0.8rem; color: var(--navy); font-size: 0.95rem; }
-.saved-contributions-list { display: grid; gap: 0.6rem; max-height: 180px; overflow-y: auto; font-size: 0.8rem; }
-.saved-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.6rem 0.8rem; display: flex; justify-content: space-between; align-items: center; }
-.saved-badge { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.4rem; border-radius: 4px; background: #fef3c7; color: #92400e; }
-.saved-actions { margin-top: 0.8rem; display: flex; justify-content: flex-end; }
+.form-feedback[data-state="success"] { color: #166534; }
+.form-feedback[data-state="error"] { color: #b91c1c; }
+.admin-account [data-meeting-place],
+.admin-account [data-contribute-id] { display: none !important; }
+#admin-user-profile h3 { margin-top: 1rem; }
+#admin-contributions-list .meeting-card { overflow-wrap: anywhere; }
+#admin-contributions-list .contribution-notes { white-space: pre-wrap; }
+#admin-contributions-list img { display: block; max-height: 24rem; object-fit: contain; }
+#admin-contributions-more { margin-top: 1rem; }
 
 /* Badges e Matriz de Evidência e Atributos */
 .badge-ev { display: inline-block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; padding: 0.15rem 0.45rem; border-radius: 4px; letter-spacing: 0.03em; }
@@ -356,7 +373,18 @@ body.no-motion .reveal { opacity: 1; transform: none; }
 .mk-dot { display: block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(19,138,54,.25); }
 .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background-color: rgba(19,138,54,.85); color: #fff; font-weight: 700; font-family: "Montserrat", sans-serif; }
-.pop .meta, .pop .src { margin: .35rem 0 0; font-size: .78rem; }
+.pop { display: grid; gap: .65rem; line-height: 1.45; }
+.pop .meta, .pop .src { margin: 0; font-size: .78rem; }
+.pop .pop-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
+.pop .pop-summary .ownership-badge { margin: 0; }
+.pop-info, .pop-transit, .pop .src { padding-top: .6rem; border-top: 1px solid var(--line); }
+.pop-info { display: grid; gap: .35rem; }
+.pop-info:not(:has(.meta)) { display: none; }
+.pop .obs { padding: .55rem .65rem; background: var(--tint); border-radius: 8px; }
+.pop .acc-more, .pop .place-actions { margin: 0; }
+.pop .place-actions { padding-top: .6rem; border-top: 1px solid var(--line); }
+.pop-head > div { min-width: 0; overflow-wrap: anywhere; }
+.pop-head .pop-meet-add { white-space: nowrap; }
 .pop .acc-tags span { font-size: .66rem; }
 .pop a { font-weight: 700; }
 .place .obs { font-size: .78rem; background: var(--tint); padding: .5rem .6rem; border-radius: 8px; }

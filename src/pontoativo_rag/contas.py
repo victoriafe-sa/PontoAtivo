@@ -24,6 +24,8 @@ SPORTS = (
 )
 MAX_SPORTS = 5
 ADMIN_LOGIN = "admin"
+PASSWORD_MIN = 8
+PASSWORD_MAX = 12
 
 
 def password_hash(password, salt=None):
@@ -33,7 +35,10 @@ def password_hash(password, salt=None):
 
 
 def public_user(row, preferences=None):
+    if row["login"] == ADMIN_LOGIN:
+        return {"admin": True, "id": row["id"], "apelido": row["nickname"]}
     return {
+        "admin": False,
         "id": row["id"], "apelido": row["nickname"], "idade": row["age"],
         "genero": row["gender"] if "gender" in row.keys() else "",
         "genero_visivel": bool(row["gender_visible"]),
@@ -62,6 +67,26 @@ class Accounts:
         # Regiões válidas para a preferência (as mesmas do mapa); vazio aceita qualquer nome curto.
         self.regions = frozenset(regions)
         self.dummy_password = password_hash("invalid-password-placeholder")
+
+    def list_profiles(self):
+        with self.db.transaction() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT id, nickname AS apelido FROM users WHERE login<>? ORDER BY nickname COLLATE NOCASE, id",
+                (ADMIN_LOGIN,),
+            )]
+
+    def read_profile(self, user_id):
+        with self.db.transaction() as db:
+            row = db.execute(
+                "SELECT id, login, nickname, age, gender, gender_visible FROM users WHERE id=? AND login<>?",
+                (user_id, ADMIN_LOGIN),
+            ).fetchone()
+            if row is None:
+                raise ApiError(404, "Pessoa não encontrada.")
+            profile = public_user(row, _read_preferences(db, user_id))
+            if not profile.pop("genero_visivel"):
+                profile.pop("genero")
+            return profile
 
     def clean_preferences(self, data):
         sports = data.get("esportes", [])
@@ -126,8 +151,8 @@ class Accounts:
             raise ApiError(400, "O usuário deve ter de 3 a 50 letras, números, pontos ou traços.")
         if login == ADMIN_LOGIN:
             raise ApiError(409, "Esse usuário já está cadastrado.")
-        if not isinstance(password, str) or not 10 <= len(password) <= 128:
-            raise ApiError(400, "Escolha uma senha de 10 a 128 caracteres.")
+        if not isinstance(password, str) or not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
+            raise ApiError(400, f"Escolha uma senha de {PASSWORD_MIN} a {PASSWORD_MAX} caracteres.")
         if not 2 <= len(nickname) <= 50 or age not in AGES:
             raise ApiError(400, "Informe um apelido e uma faixa etária a partir de 18 anos.")
         # O apelido aparece para todos nos cartões dos encontros.
@@ -157,6 +182,16 @@ class Accounts:
         return {"id": user_id, "apelido": nickname, "idade": age, "genero": gender,
                 "genero_visivel": visible, "preferencias": preferences}
 
+    def ensure_admin(self, password):
+        if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
+            raise ValueError(f"PONTOATIVO_ADMIN_PASSWORD deve ter de {PASSWORD_MIN} a {PASSWORD_MAX} caracteres.")
+        with self.db.transaction() as db:
+            db.execute(
+                "INSERT INTO users (id, login, nickname, age, password) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(login) DO NOTHING",
+                (secrets.token_hex(16), ADMIN_LOGIN, "Administrador", "25-34", password_hash(password)),
+            )
+
     def login(self, login, password, address):
         if not isinstance(login, str) or not isinstance(password, str) or len(password) > 128:
             raise ApiError(401, "Usuário ou senha incorretos.")
@@ -174,7 +209,8 @@ class Accounts:
             if row and valid:
                 db.execute("DELETE FROM login_attempts WHERE key=?", (key,))
                 token = _open_session(db, row["id"], now)
-                user = public_user(row, _read_preferences(db, row["id"]))
+                preferences = _read_preferences(db, row["id"]) if login != ADMIN_LOGIN else None
+                user = public_user(row, preferences)
             else:
                 db.execute("""INSERT INTO login_attempts VALUES(?,1,?)
                               ON CONFLICT(key) DO UPDATE SET count=count+1""", (key, now + 900))
@@ -190,7 +226,10 @@ class Accounts:
             row = db.execute("""SELECT users.* FROM users JOIN sessions ON users.id=sessions.user_id
                                 WHERE token=? AND expires>?""",
                              (hashlib.sha256(token.encode()).hexdigest(), time.time())).fetchone()
-            return public_user(row, _read_preferences(db, row["id"])) if row else None
+            if row is None:
+                return None
+            preferences = _read_preferences(db, row["id"]) if row["login"] != ADMIN_LOGIN else None
+            return public_user(row, preferences)
 
     def logout(self, token):
         with self.db.transaction() as db:

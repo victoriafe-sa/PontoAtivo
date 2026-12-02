@@ -16,7 +16,7 @@ from pathlib import Path
 from threading import Event, Lock, Thread
 
 from .persistencia import Database, ApiError
-from .contribuicoes import enviar_contribuicao
+from .contribuicoes import enviar_contribuicao, listar_contribuicoes_mapa, salvar_contribuicao_mapa
 from .contas import Accounts, SESSION_SECONDS
 from .encontros import Meetings
 from .amigos import Amigos
@@ -246,6 +246,7 @@ PUBLIC_DIRS = ("/assets/", "/data/")
 EVENT_ROUTE = re.compile(r"/api/encontros/([a-f0-9]{32})/(participacao|cancelamento)")
 FRIEND_ROUTE = re.compile(r"/api/amigos/([a-f0-9]{32})(?:/(pedido|aceite|nota|bloqueio))?")
 PROFILE_ROUTE = re.compile(r"/api/amigos/([a-f0-9]{32})/perfil")
+ADMIN_PROFILE_ROUTE = re.compile(r"/api/admin/usuarios/([a-f0-9]{32})")
 
 
 def is_public(path):
@@ -429,21 +430,31 @@ class Handler(SimpleHTTPRequestHandler):
         return cookie["pa_session"].value if "pa_session" in cookie else ""
 
     def user(self, required=False):
-        user = self.accounts.current(self.token())
+        user = self.accounts.current(self.token()) if self.accounts else None
         if required and user is None:
             raise ApiError(401, "Entre na sua conta para continuar.")
         return user
+
+    def social_user(self, required=True):
+        user = self.user(required=required)
+        if user and user["admin"]:
+            raise ApiError(403, "A conta de administração é somente para consulta.")
+        return user
+
+    def require_admin(self):
+        if not self.user(required=True)["admin"]:
+            raise ApiError(403, "Acesso restrito à administração.")
 
     def cookie(self, token, expires=SESSION_SECONDS):
         secure = "; Secure" if (self.public_origin or "").startswith("https://") else ""
         return f"pa_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={expires}{secure}"
 
-    def read_json(self):
+    def read_json(self, max_bytes=16384):
         if self.headers.get_content_type() != "application/json":
             raise ApiError(400, "Envie os dados em JSON.")
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 16384:
+            if not 0 < size <= max_bytes:
                 raise ValueError
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
@@ -475,11 +486,23 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             if path == "/api/me":
                 self.reply(200, {"usuario": self.user()})
+            elif path == "/api/admin/usuarios":
+                self.require_admin()
+                self.reply(200, {"usuarios": self.accounts.list_profiles()})
+            elif path == "/api/admin/contribuicoes":
+                self.require_admin()
+                params = parse_qs(urlsplit(self.path).query)
+                self.reply(200, listar_contribuicoes_mapa(self.accounts.db, params))
+            elif match := ADMIN_PROFILE_ROUTE.fullmatch(path):
+                self.require_admin()
+                user_id = match.group(1)
+                self.reply(200, {"usuario": self.accounts.read_profile(user_id),
+                                 "encontros": self.meetings.encontros_do_perfil(user_id)})
             elif path == "/api/servicos":
                 self.reply(200, {"rotas": self.services.rotas_disponiveis,
                                  "duvidas_provedor": getattr(getattr(self.chat, "settings", None), "llm_provider", "ollama")})
             elif path == "/api/push-clima":
-                self.user(required=True)
+                self.social_user()
                 self.reply(200, {"chave_publica": self.push.chave_publica if self.push else None})
             elif path == "/api/clima":
                 query = parse_qs(urlsplit(self.path).query)
@@ -496,16 +519,18 @@ class Handler(SimpleHTTPRequestHandler):
                     raise ApiError(400, "Ano inválido.") from None
                 self.reply(200, {"feriados": self.services.feriados(ano), "fonte": "BrasilAPI"})
             elif path == "/api/amigos" and self.friends:
-                self.reply(200, self.friends.resumo(self.user(required=True)["id"]))
+                self.reply(200, self.friends.resumo(self.social_user()["id"]))
             elif self.friends and PROFILE_ROUTE.fullmatch(path):
                 other = PROFILE_ROUTE.fullmatch(path).group(1)
-                self.reply(200, self.friends.perfil(self.user(required=True)["id"], other))
+                self.reply(200, self.friends.perfil(self.social_user()["id"], other))
             elif path in ("/api/encontros", "/api/encontros/meus"):
-                user = self.user(required=path.endswith("/meus"))
+                mine = path.endswith("/meus")
+                user = self.social_user() if mine else self.user()
                 filters = {key: values[0] for key, values in parse_qs(urlsplit(self.path).query).items()
                            if key in ("regiao", "esporte", "data", "nivel", "idade", "formato", "publico")}
-                filters["meus"] = path.endswith("/meus")
-                self.reply(200, {"encontros": self.meetings.listar_encontros(filters, user["id"] if user else None)})
+                filters["meus"] = mine
+                viewer = user["id"] if user and not user["admin"] else None
+                self.reply(200, {"encontros": self.meetings.listar_encontros(filters, viewer)})
             else:
                 raise ApiError(404, "Rota inexistente.")
         except ApiError as error:
@@ -518,6 +543,11 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             self.check_origin()
             path = urlsplit(self.path).path
+            if path == "/api/contribuicoes/mapa" and method == "POST":
+                self.social_user(required=False)
+                data = self.read_json(4 * ((MAX_BYTES + 2) // 3) + 32768)
+                salvar_contribuicao_mapa(self.accounts.db, data, self.client_ip())
+                return self.reply(201, {"success": True})
             if path == "/api/contribuicoes" and method == "POST":
                 enviar_contribuicao(self.read_json(), self.client_ip())
                 return self.reply(200, {"success": True})
@@ -526,7 +556,7 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/perguntar-imagem" and method == "POST":
                 return self.ask_image()
             if path == "/api/push-clima" and method in ("PUT", "DELETE"):
-                usuario = self.user(required=True)["id"]
+                usuario = self.social_user()["id"]
                 if self.push is None:
                     raise ApiError(503, "Notificações do navegador indisponíveis.")
                 dados = self.read_json()
@@ -536,6 +566,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self.push.cancelar(usuario, dados.get("endpoint"))
                 return self.reply(200, {"ativo": method == "PUT"})
             if path == "/api/conta" and method == "POST":
+                self.social_user(required=False)
                 data = self.read_json()
                 self.accounts.register(data)
                 token, user = self.accounts.login(data["login"], data["senha"], self.client_ip())
@@ -560,11 +591,11 @@ class Handler(SimpleHTTPRequestHandler):
                     raise ApiError(400, "Coordenada inválida.") from None
                 return self.reply(200, self.services.rota(origem, destino, data.get("perfil")))
             if path == "/api/conta/preferencias" and method == "PUT":
-                user = self.user(required=True)
+                user = self.social_user()
                 return self.reply(200, {"preferencias": self.accounts.update_preferences(user["id"], self.read_json())})
             friend = FRIEND_ROUTE.fullmatch(path) if self.friends else None
             if friend:
-                user = self.user(required=True)
+                user = self.social_user()
                 other, action = friend.groups()
                 if action == "nota" and method == "PUT":
                     return self.reply(200, self.friends.avaliar(user["id"], other, self.read_json().get("nota")))
@@ -583,7 +614,7 @@ class Handler(SimpleHTTPRequestHandler):
             match = EVENT_ROUTE.fullmatch(path)
             if not (path == "/api/encontros" or match):
                 raise ApiError(404, "Rota inexistente.")
-            user = self.user(required=True)
+            user = self.social_user()
             if path == "/api/encontros" and method == "POST":
                 return self.reply(201, self.meetings.criar_encontro(user["id"], self.read_json()))
             if match:
@@ -656,8 +687,11 @@ def main():
         if chave_push.is_relative_to(static_dir):
             raise ValueError("A chave Web Push deve ficar fora dos arquivos públicos.")
         push = PushClima(database, chave_push, os.getenv("PONTOATIVO_PUSH_CONTATO", ""))
+    accounts = Accounts(database, regions={place["regiao"] for place in places if place.get("regiao")})
+    if admin_password := os.getenv("PONTOATIVO_ADMIN_PASSWORD"):
+        accounts.ensure_admin(admin_password)
     handler = partial(
-        Handler, chat=Chat(settings), accounts=Accounts(database, regions={place["regiao"] for place in places if place.get("regiao")}),
+        Handler, chat=Chat(settings), accounts=accounts,
         meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root), horarios=horarios),
         friends=Amigos(database),
         public_origin=public_origin,

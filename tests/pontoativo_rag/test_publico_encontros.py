@@ -16,7 +16,7 @@ def mundo(tmp_path):
     accounts = Accounts(db)
     ids = {}
     for login, genero in (("ana", "mulher"), ("beto", "homem"), ("cris", "nao_informar"), ("dani", "outro")):
-        ids[login] = accounts.register({"login": login, "senha": "senha-segura-123", "apelido": login.title(),
+        ids[login] = accounts.register({"login": login, "senha": "senha-12345", "apelido": login.title(),
                                         "idade": "25-34", "genero": genero})["id"]
     return db, accounts, Meetings(db, PLACES), ids
 
@@ -31,7 +31,7 @@ def encontro(meetings, quem, publico="misto"):
 
 def test_genero_fica_na_conta_e_so_aparece_para_a_propria_pessoa(mundo):
     db, accounts, meetings, ids = mundo
-    token, ana = accounts.login("ana", "senha-segura-123", "127.0.0.1")
+    token, ana = accounts.login("ana", "senha-12345", "127.0.0.1")
     assert ana["genero"] == "mulher"
     assert accounts.current(token)["genero"] == "mulher"
     # O cartão do encontro não expõe o gênero de ninguém.
@@ -43,7 +43,7 @@ def test_genero_fica_na_conta_e_so_aparece_para_a_propria_pessoa(mundo):
 def test_genero_invalido_e_recusado(tmp_path, genero):
     accounts = Accounts(Database(tmp_path / "db.sqlite3"))
     with pytest.raises(ApiError) as erro:
-        accounts.register({"login": "eva", "senha": "senha-segura-123", "apelido": "Eva", "idade": "25-34", "genero": genero})
+        accounts.register({"login": "eva", "senha": "senha-12345", "apelido": "Eva", "idade": "25-34", "genero": genero})
     assert erro.value.status == 400
 
 

@@ -22,7 +22,7 @@ def mundo(tmp_path):
     meetings = Meetings(db, PLACES)
     ids = {}
     for login in ("ana", "beto", "caio"):
-        ids[login] = accounts.register({"login": login, "senha": "senha-segura-123", "apelido": login.title(), "idade": "25-34", "genero": "nao_informar"})["id"]
+        ids[login] = accounts.register({"login": login, "senha": "senha-12345", "apelido": login.title(), "idade": "25-34", "genero": "nao_informar"})["id"]
     return db, meetings, Amigos(db), ids
 
 
@@ -123,7 +123,7 @@ def test_nota_em_estrelas_e_anonima_e_so_aparece_com_3_notas(mundo):
 
 def test_media_aparece_com_3_notas_e_nunca_diz_quem_deu(mundo):
     db, meetings, amigos, ids = mundo
-    dani = Accounts(db).register({"login": "dani", "senha": "senha-segura-123", "apelido": "Dani", "idade": "25-34", "genero": "nao_informar"})["id"]
+    dani = Accounts(db).register({"login": "dani", "senha": "senha-12345", "apelido": "Dani", "idade": "25-34", "genero": "nao_informar"})["id"]
     praticaram(db, meetings, ids["ana"], ids["beto"], ids["caio"], dani)
     for quem, nota in ((ids["beto"], 5), (ids["caio"], 4), (dani, 3)):
         amigos.avaliar(quem, ids["ana"], nota)
@@ -213,7 +213,7 @@ def api(tmp_path, mundo):
     clients = {}
     for login in ("ana", "beto"):
         client = httpx.Client(base_url=url, headers={"Origin": url}, trust_env=False)
-        assert client.post("/api/sessao", json={"login": login, "senha": "senha-segura-123"}).status_code == 200
+        assert client.post("/api/sessao", json={"login": login, "senha": "senha-12345"}).status_code == 200
         clients[login] = client
     yield clients, db, meetings, ids
     for client in clients.values():

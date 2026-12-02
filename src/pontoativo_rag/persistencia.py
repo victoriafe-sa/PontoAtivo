@@ -20,6 +20,12 @@ class Database:
                     id TEXT PRIMARY KEY, login TEXT UNIQUE NOT NULL,
                     nickname TEXT NOT NULL, age TEXT NOT NULL, password TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS map_contributions (
+                    id INTEGER PRIMARY KEY,
+                    submitted_at TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    image TEXT
+                );
                 CREATE TABLE IF NOT EXISTS sessions (
                     token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
                     expires REAL NOT NULL

@@ -17,7 +17,7 @@ def mundo(tmp_path):
     pessoas = [("ana", "mulher"), ("bia", "mulher"), ("caio", "homem"), ("davi", "homem"),
                ("edu", "homem"), ("fabi", "mulher"), ("gil", "nao_informar")]
     for login, genero in pessoas:
-        ids[login] = accounts.register({"login": login, "senha": "senha-segura-123", "apelido": login.title(),
+        ids[login] = accounts.register({"login": login, "senha": "senha-12345", "apelido": login.title(),
                                         "idade": "25-34", "genero": genero})["id"]
     return db, Meetings(db, PLACES), ids
 
@@ -91,7 +91,7 @@ SEGURANCA = {"ano": 2025, "regioes": {
 
 def test_alerta_de_regiao_usa_a_tabela_da_ssp(tmp_path):
     db = Database(tmp_path / "db.sqlite3")
-    quem = Accounts(db).register({"login": "ana", "senha": "senha-segura-123", "apelido": "Ana", "idade": "25-34", "genero": "nao_informar"})["id"]
+    quem = Accounts(db).register({"login": "ana", "senha": "senha-12345", "apelido": "Ana", "idade": "25-34", "genero": "nao_informar"})["id"]
     lugares = [{"id": "a", "nome": "COP Ceilândia", "regiao": "Ceilândia"},
                {"id": "b", "nome": "Lago", "regiao": "Lago Sul"},
                {"id": "c", "nome": "PEC", "regiao": "Sol Nascente"},
@@ -111,7 +111,7 @@ def test_alerta_de_regiao_usa_a_tabela_da_ssp(tmp_path):
 
 def test_sem_tabela_nao_ha_alerta_de_regiao(tmp_path):
     db = Database(tmp_path / "db.sqlite3")
-    quem = Accounts(db).register({"login": "ana", "senha": "senha-segura-123", "apelido": "Ana", "idade": "25-34", "genero": "nao_informar"})["id"]
+    quem = Accounts(db).register({"login": "ana", "senha": "senha-12345", "apelido": "Ana", "idade": "25-34", "genero": "nao_informar"})["id"]
     meetings = Meetings(db, [{"id": "a", "nome": "COP", "regiao": "Ceilândia"}])
     e = meetings.criar_encontro(quem, {"local_id": "a", "esporte": "Corrida", "nivel": "todos", "idade": "todos",
                                        "formato": "dupla", "inicio": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()})

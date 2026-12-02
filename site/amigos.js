@@ -269,7 +269,7 @@
 
   byId("account-friends").addEventListener("click", openFriends);
   document.addEventListener("pa:conta", (e) => {
-    userId = e.detail?.id || null;
+    userId = e.detail?.admin ? null : e.detail?.id || null;
     content.hidden = true;
     if (userId) load();
     else {
