@@ -81,6 +81,12 @@ resposta. A mediana para as perguntas respondíveis ficou em 65,72 s, incluindo
 o espaçamento. A amostra ainda não sustenta uma troca geral de provedor ou uma
 estimativa de latência sem espaçamento.
 
+A comparação da issue #51 usou os mesmos trechos em três perguntas.
+O GPT-OSS passou na validação em dois casos e o Gemma 4 12B em um.
+A decisão para a configuração avaliada foi manter o Gemma no Mapa
+e o GPT-OSS em Dúvidas. Consulte os tempos, os erros de cota e os
+registros da execução no [relatório da issue #51](../experimentos/comparacao-modelos/issue-51.md).
+
 ## Mapa, piscinas e encontros
 
 - **Segurança:** o mapa tem dois indicadores anuais. A camada geral usa registros
