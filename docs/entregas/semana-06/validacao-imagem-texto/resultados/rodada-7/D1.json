@@ -1,0 +1,116 @@
+{
+  "caso": "D1",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Desfocado",
+  "imagem": "desfoque-leve",
+  "pergunta": "Quais atividades acontecem pela manhã e onde?",
+  "esperado": "Ainda legível: futsal 9h na Quadra Exemplo, ou leitura parcial sem inventar",
+  "segundos": 188.5,
+  "checagem_automatica": "ok",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Quais atividades acontecem pela manhã e onde?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "db7a091abb416e498d6bafb8a35aab4511770b4ea715436e0aef45c7459f390b",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO TESTE ACADEMICO\nPontoAtivo: encontro esportivo\nFutsat: sabado, 9h\nVolei: sabado, 15h\nLocal: Quadra Exemplo, Brasilia\nData: 12/12/2026\nInscricao: na recepcao\nEvento inventado para testar leitura de imagem.",
+      "campos": {
+        "atividades": [
+          "Futsat: sabado, 9h",
+          "Volei: sabado, 15h"
+        ],
+        "horarios": [
+          "9h",
+          "15h"
+        ],
+        "local": [
+          "Quadra Exemplo, Brasilia"
+        ],
+        "datas": [
+          "12/12/2026"
+        ],
+        "contato": []
+      },
+      "alertas": [
+        "Futsat (provável erro de digitação para Futsal)",
+        "Volei (provável erro de digitação para Vôlei)"
+      ]
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local.",
+      "Futsat (provável erro de digitação para Futsal)",
+      "Volei (provável erro de digitação para Vôlei)"
+    ],
+    "correcoes": 1,
+    "modo": "multimodal",
+    "itens": [
+      {
+        "duvida": "Quais atividades acontecem pela manhã?",
+        "estado": "sustentada",
+        "conclusao": "Futsat: sabado, 9h em 12/12/2026",
+        "evidencias": [
+          {
+            "id": "I1",
+            "passagem": "Futsat: sabado, 9h"
+          },
+          {
+            "id": "I1",
+            "passagem": "Data: 12/12/2026"
+          }
+        ],
+        "trechos": [
+          "I1"
+        ]
+      },
+      {
+        "duvida": "Onde as atividades acontecem?",
+        "estado": "sustentada",
+        "conclusao": "Local: Quadra Exemplo, Brasilia em 12/12/2026",
+        "evidencias": [
+          {
+            "id": "I1",
+            "passagem": "Local: Quadra Exemplo, Brasilia"
+          },
+          {
+            "id": "I1",
+            "passagem": "Data: 12/12/2026"
+          }
+        ],
+        "trechos": [
+          "I1"
+        ]
+      }
+    ],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": true,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": true,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": true,
+        "lacunas_conflitos": true
+      },
+      "problemas": [],
+      "consulta_complementar": "",
+      "resumo_revisado": "9bb5984f68898b1132398974944eba014bb3484e71cdd11aa60a71d04bd14a1f",
+      "objecoes_descartadas": [
+        {
+          "item": 1,
+          "trecho_rascunho": "Futsat: sabado, 9h em 12/12/2026",
+          "criterio": "temporalidade",
+          "correcao": "O rascunho apresenta a data de 12/12/2026 como uma afirmação de ocorrência. Deve-se tratar como uma programação anunciada para o futuro, preservando a natureza do evento como um agendamento."
+        }
+      ]
+    },
+    "resposta": "Quais atividades acontecem pela manhã? (sustentada) Futsat: sabado, 9h em 12/12/2026 [I1]\nOnde as atividades acontecem? (sustentada) Local: Quadra Exemplo, Brasilia em 12/12/2026 [I1]"
+  }
+}
