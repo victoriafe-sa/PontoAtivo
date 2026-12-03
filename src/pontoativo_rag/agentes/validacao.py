@@ -192,9 +192,26 @@ def conferir_apoio(
         referencia = {_radical(p) for p in _palavras(
             " ".join(_texto_de_referencia(por_id[r]) for r in item["trechos"])
         )}
+        passagens = [e["passagem"] for e in item["evidencias"]]
         for frase in _FRASE.findall(item["conclusao"]):
             frase = frase.strip()
             faltam = sorted(p for p in _palavras(frase) if _radical(p) not in referencia)
+            # Detecta inversão literal de polaridade sem tratar qualquer "não"
+            # do documento inteiro como negação de todos os seus fatos.
+            normal = " ".join(_normalizar(frase).split())
+            def sem_negacao(texto):
+                return re.sub(r"\bnao\s+", "", texto)
+
+            inversao = any(
+                normal != referencia
+                and sem_negacao(normal) == sem_negacao(referencia)
+                for passagem in passagens
+                for referencia in [" ".join(_normalizar(passagem).strip(" .;!?").split())]
+            )
+            if inversao:
+                problemas.append({"item": numero, "trecho_rascunho": frase,
+                    "criterio": "sustentacao",
+                    "correcao": "A conclusão inverte a negação da evidência citada. Preserve seu sentido."})
             if faltam:
                 problemas.append({
                     "item": numero,

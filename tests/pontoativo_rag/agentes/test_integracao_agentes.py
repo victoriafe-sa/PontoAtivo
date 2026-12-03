@@ -63,7 +63,7 @@ def test_coordenador_abstem_sem_chamar_o_modelo():
 
     pesquisa = AgentePesquisa(Mock(search=Mock(return_value=[])), max_distance=0.12)
     cliente = Mock()
-    resposta, _ = FluxoDocumental(pesquisa, cliente).responder("Qual é o horário?")
+    resposta, _ = FluxoDocumental(pesquisa, cliente).responder("Qual é o horário do Parque da Cidade?")
     assert resposta.mode == "abstencao"
     cliente.complete.assert_not_called()
 
@@ -95,7 +95,9 @@ def test_coordenador_publica_comunicado_com_referencias_na_ordem_da_resposta():
     assert resposta.mode == "rag"
     assert "Entrada gratuita. [F1]" in resposta.answer
     assert "Abre às 8h. [F2]" in resposta.answer
-    assert "O que fazer agora" in resposta.answer
+    assert "O que fazer agora" not in resposta.answer
+    assert "O que as fontes confirmam" not in resposta.answer
+    assert "confira se a informação" not in resposta.answer
     assert resposta.retrieved == chunks
     assert [trecho["ref"] for trecho in resposta.to_dict()["retrieved"]] == ["F2", "F1", "T3"]
     assert [evento["etapa"] for evento in eventos[-2:]] == ["validacao", "comunicacao"]
@@ -188,7 +190,7 @@ def test_cliente_compartilha_prazo_sem_mutar_timeout_original():
 
     cliente = Mock(model="teste", timeout_seconds=180)
     com_prazo = _ClienteComPrazo(cliente, 10)
-    with patch("pontoativo_rag.agentes.coordenador.perf_counter", side_effect=[3, 8, 11]):
+    with patch("pontoativo_rag.agentes.coordenador.perf_counter", side_effect=[3, 4, 8, 9, 11]):
         com_prazo.complete("s", "u")
         com_prazo.complete("s", "u")
         with pytest.raises(LLMUnavailable):
@@ -207,3 +209,25 @@ def test_analise_rejeita_campos_extras_e_referencias_duplicadas():
     for invalido in ({**item, "extra": True}, {**item, "trechos": ["T1", "T1"]}):
         with pytest.raises(AnaliseInvalida):
             validar_analise(json.dumps([invalido]), [trecho])
+
+
+def test_ambiguidade_nao_pesquisa_nem_chama_modelo():
+    from pontoativo_rag.agentes.coordenador import FluxoDocumental
+    pesquisa, cliente = Mock(), Mock()
+    resposta, tempo = FluxoDocumental(pesquisa, cliente).responder('É acessível?')
+    assert resposta.mode == 'esclarecimento'
+    assert 'Qual local' in resposta.answer
+    assert tempo == 0
+    pesquisa.pesquisar.assert_not_called()
+    cliente.complete.assert_not_called()
+
+
+def test_cliente_descarta_resposta_que_chega_apos_prazo():
+    from pontoativo_rag.agentes.coordenador import _ClienteComPrazo
+    from pontoativo_rag.geracao import LLMUnavailable
+    import pytest
+    cliente = Mock(model="teste")
+    with patch("pontoativo_rag.agentes.coordenador.perf_counter", side_effect=[3, 11]):
+        with pytest.raises(LLMUnavailable, match="esgotado"):
+            _ClienteComPrazo(cliente, 10).complete("s", "u")
+    assert cliente.complete.call_count == 1

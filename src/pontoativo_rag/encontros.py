@@ -209,6 +209,21 @@ class Meetings:
                 db.execute("INSERT INTO event_requests VALUES(?,?,?,?)", (usuario_id, request_id, event_id, payload))
             return self._view(db, self._event(db, event_id), usuario_id)
 
+    def encontros_do_perfil(self, user_id):
+        with self.db.transaction() as db:
+            rows = db.execute(
+                """SELECT events.* FROM events
+                   WHERE organizer=? OR EXISTS (
+                       SELECT 1 FROM members WHERE event_id=events.id AND user_id=?
+                   )
+                   ORDER BY start DESC""",
+                (user_id, user_id),
+            ).fetchall()
+            return [
+                {**self._view(db, row), "organizado_pelo_usuario": row["organizer"] == user_id}
+                for row in rows
+            ]
+
     def listar_encontros(self, filtros, usuario_id=None):
         with self.db.transaction() as db:
             if filtros.get("meus"):

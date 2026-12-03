@@ -10,9 +10,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=mobile-4" />
+  <link rel="stylesheet" href="styles.css?v=mobile-5" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -47,11 +48,10 @@
         <a href="#inicio" data-nav-tela="inicio">Início</a>
         <a href="#mapa" data-nav-tela="mapa">Mapa</a>
         <a href="#encontros" data-nav-tela="encontros">Encontros</a>
-        <a href="#amigos" data-nav-tela="amigos">Amigos</a>
         <a href="#duvidas" data-nav-tela="duvidas">Dúvidas</a>
         <a href="#participe" class="btn btn-small btn-light">Ajude a verificar</a>
       </nav>
-      <button type="button" class="account-login" id="header-login" hidden aria-label="Entrar ou criar conta">
+      <button type="button" class="account-login" id="header-login" aria-label="Entrar ou criar conta">
         <span class="account-avatar account-avatar-empty" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
         </span>
@@ -71,6 +71,8 @@
           </div>
           <hr />
           <button type="button" id="meeting-prefs">Minhas preferências</button>
+          <button type="button" id="account-users" hidden>Consultar usuários</button>
+          <button type="button" id="account-contributions" hidden>Contribuições</button>
           <button type="button" id="account-agenda">Minha agenda</button>
           <button type="button" id="account-friends">Amigos <span class="account-badge" id="account-friends-badge" hidden></span></button>
           <hr />
@@ -185,7 +187,7 @@
             <li>Os outros só veem seu apelido, nunca seu usuário ou senha.</li>
             <li>Marcar um encontro não reserva o espaço: confira as condições do local antes de ir.</li>
             <li>Os horários são de Brasília.</li>
-            <li>Quem marca pode deixar o encontro misto, só para mulheres ou só para homens. Para os exclusivos, informe o gênero em Minhas preferências: ele não aparece para ninguém.</li>
+            <li>Quem marca pode deixar o encontro misto, só para mulheres ou só para homens. Para os exclusivos, informe o gênero em Minhas preferências. A visibilidade no perfil é opcional.</li>
           </ul>
           <a href="#encontros" class="btn btn-primary cf-meet-cta">Ver os encontros</a>
         </div>
@@ -220,8 +222,8 @@
 
         <form class="map-filterbar" id="filters" aria-label="Filtros do mapa">
           <label class="fb-item fb-search">
-            <span class="fb-label">Buscar</span>
-            <input type="search" id="f-q" placeholder="Nome, endereço ou modalidade" />
+            <span class="fb-label">Buscar no mapa</span>
+            <input type="search" id="f-q" placeholder="Nome, endereço ou modalidade" autocomplete="off" />
           </label>
           <label class="fb-item">
             <span class="fb-label">Região</span>
@@ -271,6 +273,7 @@
         <div class="map-layout">
           <div class="map-col">
             <div id="map" role="region" aria-label="Mapa interativo dos espaços esportivos do DF"></div>
+            <p id="map-basemap-status" class="map-meet-status" role="status" hidden></p>
           </div>
           <aside class="map-meet" aria-labelledby="map-meet-title">
             <h3 id="map-meet-title">Encontros de hoje e amanhã</h3>
@@ -320,8 +323,6 @@
         </div>
         <div class="meetings-account" id="meeting-account">
           <span id="meeting-account-label">Entre para organizar ou participar.</span>
-          <button type="button" id="meeting-login">Entrar / criar conta</button>
-          <button type="button" data-admin-login hidden>Entrar como admin</button>
         </div>
         <p id="meeting-pref-note" class="pref-note" hidden></p>
         <div class="meetings-tabs" role="group" aria-label="Lista de encontros">
@@ -358,7 +359,7 @@
         <label>Buscar local<input type="search" id="meeting-place-query" placeholder="Nome do espaço ou região" autocomplete="off" /></label>
         <label>Local do encontro<select name="local_id" id="meeting-place" required><option value="">Selecione um local</option></select></label>
         <label>Esporte<select name="esporte" id="meeting-sport" required><option value="">Selecione o esporte</option></select></label>
-        <label>Data e hora de Brasília<input type="datetime-local" name="inicio" required /></label>
+        <div class="meeting-form-row"><label>Data<input type="date" name="data_inicio" required /></label><label>Hora de Brasília<input type="time" name="hora_inicio" required /></label></div>
         <p id="meeting-hours-preview" class="meetings-status" role="status" hidden></p>
         <div class="meeting-form-row">
           <label>Nível<select name="nivel" required><option value="todos">Todos os níveis</option><option value="iniciante">Iniciante</option><option value="intermediario">Intermediário</option><option value="avancado">Avançado</option></select></label>
@@ -375,29 +376,54 @@
     </dialog>
 
     <dialog id="meeting-auth-dialog" class="meeting-dialog" aria-labelledby="meeting-auth-title">
-      <form id="meeting-auth-form">
+      <form id="meeting-auth-form" autocomplete="off">
         <div class="meeting-dialog-heading"><h2 id="meeting-auth-title">Entrar</h2><button type="button" data-close-dialog aria-label="Fechar acesso à conta">✕</button></div>
         <label>Usuário<input name="login" autocomplete="username" pattern="[A-Za-z0-9_.-]{3,50}" minlength="3" maxlength="50" required /><small>De 3 a 50 letras, números, pontos ou traços.</small></label>
-        <label>Senha<input name="senha" type="password" autocomplete="current-password" maxlength="128" required /></label>
+        <label>Senha<input name="senha" type="password" autocomplete="current-password" maxlength="128" aria-describedby="meeting-password-hint" required /><small id="meeting-password-hint" hidden>De 8 a 12 caracteres.</small></label>
         <div id="meeting-registration" hidden>
-          <label>Apelido público<input name="apelido" minlength="2" maxlength="50" autocomplete="nickname" /></label>
-          <label>Sua faixa etária<select name="idade"><option value="">Selecione</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-59</option><option>60+</option></select></label>
-          <p>Ao criar a conta, você declara ter 18 anos ou mais. Seu apelido aparece nos encontros que organizar.</p>
+          <label>Apelido público<input name="apelido" minlength="2" maxlength="50" autocomplete="nickname" /><small>Seu apelido aparece nos encontros que você organizar.</small></label>
+          <label>Sua faixa etária<select name="idade"><option value="">Selecione</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-59</option><option>60+</option></select><small>Ao criar a conta, você declara ter 18 anos ou mais.</small></label>
+          <label>Gênero<select name="genero" data-pref-gender required disabled><option value="">Selecione</option><option value="nao_informar">Prefiro não informar</option><option value="mulher">Mulher</option><option value="homem">Homem</option><option value="outro">Outro</option></select></label>
+          <label class="pref-gender-visibility"><input type="checkbox" data-pref-gender-visible disabled /> Mostrar gênero no meu perfil de amigos</label>
           <fieldset class="pref-fields" data-pref-fields>
-            <legend>Suas preferências (opcional)</legend>
-            <p class="pref-help">Servem só para abrir os encontros e o mapa já filtrados. Você pode mudar ou apagar depois.</p>
-            <div class="pref-sports" data-pref-sports role="group" aria-label="Esportes favoritos (até 5)"></div>
+            <legend>Preferências</legend>
+            <p class="pref-help">A região e os esportes favoritos são opcionais e ajudam a filtrar o mapa e os encontros.</p>
             <label>Região preferida<select name="regiao" data-pref-region><option value="">Nenhuma</option></select></label>
-            <label>Gênero (opcional)<select name="genero" data-pref-gender><option value="">Não informar</option><option value="mulher">Mulher</option><option value="homem">Homem</option><option value="outro">Outro</option></select></label>
-            <p class="pref-help">Não aparece para ninguém. Só serve para ver e entrar em encontros só para mulheres ou só para homens.</p>
+            <div class="pref-sports" data-pref-sports role="group" aria-label="Esportes favoritos (até 5)"></div>
           </fieldset>
         </div>
         <p id="meeting-auth-status" class="meetings-status" role="status"></p>
+        <p id="meeting-auth-local" hidden>Para entrar ou criar conta, abra o PontoAtivo pelo servidor. <a href="http://127.0.0.1:8766/">Abrir servidor local</a></p>
         <button type="submit" class="btn btn-primary" id="meeting-auth-submit">Entrar</button>
         <button type="button" id="meeting-auth-toggle">Criar uma conta</button>
-        <button type="button" data-admin-login hidden>Entrar como admin</button>
       </form>
     </dialog>
+
+    <section id="usuarios" data-tela="usuarios" class="section meetings-section" aria-labelledby="admin-users-title" hidden>
+      <div class="container">
+        <h2 id="admin-users-title" tabindex="-1">Consultar usuários</h2>
+        <p id="admin-users-status" role="status"></p>
+        <ul id="admin-users-list" class="meetings-list"></ul>
+      </div>
+    </section>
+
+    <section id="perfil-usuario" data-tela="perfil-usuario" class="section meetings-section" aria-labelledby="admin-profile-title" hidden>
+      <div class="container">
+        <a href="#usuarios">← Voltar para usuários</a>
+        <h2 id="admin-profile-title" tabindex="-1">Perfil do usuário</h2>
+        <p id="admin-profile-status" role="status"></p>
+        <div id="admin-user-profile"></div>
+      </div>
+    </section>
+
+    <section id="contribuicoes" data-tela="contribuicoes" class="section meetings-section" aria-labelledby="admin-contributions-title" hidden>
+      <div class="container">
+        <h2 id="admin-contributions-title" tabindex="-1">Contribuições</h2>
+        <p id="admin-contributions-status" role="status"></p>
+        <ul id="admin-contributions-list" class="meetings-list"></ul>
+        <button type="button" id="admin-contributions-more" class="btn btn-outline" hidden>Carregar mais</button>
+      </div>
+    </section>
 
     <dialog id="pref-dialog" class="meeting-dialog" aria-labelledby="pref-title">
       <form id="pref-form">
@@ -407,8 +433,8 @@
           <p class="pref-help">Os encontros e o mapa abrem com esses filtros. Nada some: você pode limpar os filtros a qualquer momento.</p>
           <div class="pref-sports" data-pref-sports role="group" aria-label="Esportes favoritos (até 5)"></div>
           <label>Região preferida<select name="regiao" data-pref-region><option value="">Nenhuma</option></select></label>
-          <label>Gênero (opcional)<select name="genero" data-pref-gender><option value="">Não informar</option><option value="mulher">Mulher</option><option value="homem">Homem</option><option value="outro">Outro</option></select></label>
-          <p class="pref-help">Não aparece para ninguém. Só serve para ver e entrar em encontros só para mulheres ou só para homens.</p>
+          <label>Gênero<select name="genero" data-pref-gender><option value="">Não informar</option><option value="nao_informar">Prefiro não informar</option><option value="mulher">Mulher</option><option value="homem">Homem</option><option value="outro">Outro</option></select></label>
+          <label class="pref-gender-visibility"><input type="checkbox" data-pref-gender-visible /> Mostrar gênero no meu perfil de amigos</label>
         </fieldset>
         <p id="pref-status" class="meetings-status" role="status"></p>
         <button type="submit" class="btn btn-primary">Salvar</button>
@@ -604,14 +630,10 @@
     </section>
 
     <!-- FAQ -->
-    <section id="amigos" data-tela="amigos" class="section friends-section" aria-labelledby="friends-title">
+    <dialog id="amigos" class="meeting-dialog friends-drawer" aria-labelledby="friends-title">
       <div class="container narrow">
-        <h2 id="friends-title" tabindex="-1">Amigos</h2>
+        <div class="meeting-dialog-heading"><h2 id="friends-title">Amigos</h2><button type="button" data-close-dialog aria-label="Fechar amigos">×</button></div>
         <p class="section-sub">Depois de praticar num encontro, adicione as pessoas como amigas, dê de 1 a 5 estrelas para quem praticou com você e bloqueie quem você não quer encontrar de novo. As notas são anônimas: ninguém vê quem deu cada uma.</p>
-        <div id="friends-login" class="friends-login" hidden>
-          <p>Entre na sua conta para ver as pessoas com quem você praticou.</p>
-          <button type="button" class="btn btn-primary" id="friends-login-btn">Entrar</button>
-        </div>
         <div id="friends-content" hidden>
           <div class="friends-rep" id="friends-rep"></div>
           <p id="friends-status" class="meetings-status" role="status" aria-live="polite"></p>
@@ -632,7 +654,7 @@
           </details>
         </div>
       </div>
-    </section>
+    </dialog>
 
     <dialog id="friend-profile" class="meeting-dialog friend-profile" aria-labelledby="friend-profile-title">
       <div class="meeting-dialog-heading"><h2 id="friend-profile-title">Perfil</h2><button type="button" data-close-dialog aria-label="Fechar perfil">✕</button></div>
@@ -652,8 +674,8 @@
 
         <div class="ask ask-duvidas" id="pergunte-duvidas" role="search" aria-labelledby="duv-title">
           <h3 id="duv-title">Pesquisar dúvidas</h3>
-          <p class="ask-sub">Para perguntas mais complexas: matrícula, regras, isenções, programas, direitos e paradesporto. Ex.: <button type="button" class="duv-ex">como faço matrícula nos Centros Olímpicos?</button> <button type="button" class="duv-ex">quem é isento da taxa da Escola de Esportes?</button> <button type="button" class="duv-ex">como começar no esporte paralímpico?</button></p>
-          <p class="ask-hint">Viu um cartaz de atividade esportiva? <strong>Anexe a foto</strong> e pergunte sobre ele. Você também pode arrastar ou colar a imagem aqui.</p>
+          <p class="ask-sub">Pesquise matrícula, regras e programas esportivos do DF.</p>
+          <p class="ask-hint">Anexe uma imagem para perguntar sobre um cartaz.</p>
           <p class="ask-hint" id="duv-privacy">Evite incluir dados pessoais nas perguntas.</p>
           <form id="duv-form" class="ask-form">
             <label for="duv-q" class="sr-only">Sua dúvida</label>
@@ -680,7 +702,7 @@
           </ol>
           <div id="duv-extraction" class="ask-answer ask-extraction" hidden></div>
           <div id="duv-answer" class="ask-answer" hidden></div>
-          <p class="ask-privacy"><small>As respostas vêm só de documentos oficiais e citam a fonte de cada frase. A pesquisa pode levar até 2 minutos. Informações sobre vagas, prazos e horários valem para a data do documento: confirme com a instituição responsável. A imagem de um cartaz é lida pelo modelo do servidor do PontoAtivo, sem metadados, e não é guardada; a leitura automática pode errar e não confirma se o evento é real ou atual.</small></p>
+          <p class="ask-privacy"><small>Confira vagas, prazos e horários na fonte citada. A leitura automática do cartaz pode errar.</small></p>
         </div>
 
         <div class="faq">
@@ -689,7 +711,38 @@
           <details><summary>Por que nenhum local aparece como “acessível”?</summary><p>Porque nenhuma base oficial que encontramos informa rampas, banheiros acessíveis ou piso tátil desses espaços. Só marcaremos um critério como verificado quando houver visita ou fonte documentada, com data.</p></details>
           <details><summary>Como pessoas com deficiência podem praticar esporte de graça?</summary><p>Os 12 Centros Olímpicos e Paralímpicos da Secretaria de Esporte oferecem vagas para pessoas com deficiência, com matrícula por edital. Telefone geral: (61) 2017-3021. O CETEFE, na Asa Sul, também oferece modalidades adaptadas.</p></details>
           <details><summary>Preciso compartilhar minha localização?</summary><p>Não. A localização só é usada se você clicar no botão, e não é enviada para nenhum servidor. Você também pode filtrar por região administrativa.</p></details>
-          <details><summary>Encontrei um erro. Como corrijo?</summary><p>Use o formulário abaixo. Relatos de moradores e gestores serão conferidos antes de alterar a base.</p></details>
+          <details><summary>Marcar um encontro reserva o espaço?</summary><p>O encontro combina quem vai participar. Confirme a disponibilidade e eventuais regras de reserva com o local.</p></details>
+          <details><summary>Encontrei um erro. Como corrijo?</summary><p>Informe o local e descreva o erro. A equipe vai conferir o relato antes de atualizar a base.</p>
+          <form class="cta-form" id="report-form" data-contribution-form action="/api/contribuicoes" method="POST">
+          <div class="cta-field">
+            <label for="report-perfil">Seu perfil</label>
+            <select id="report-perfil" name="perfil" required>
+              <option value="" disabled selected>Selecione seu perfil</option>
+              <option>Praticante</option>
+              <option>Pessoa com deficiência</option>
+              <option>Pessoa idosa / usuária de PEC</option>
+              <option>Gestor(a) de espaço ou administração regional</option>
+              <option>Morador(a) / visitante</option>
+              <option>Outro / prefiro não informar</option>
+            </select>
+          </div>
+          <div class="cta-field">
+            <label for="report-email">Seu e-mail</label>
+            <input id="report-email" name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" maxlength="254" required />
+          </div>
+          <div class="cta-field cta-wide">
+            <label for="report-local">Qual é o local?</label>
+            <input id="report-local" name="local" type="text" placeholder="Nome do espaço e bairro ou região" maxlength="200" required />
+          </div>
+          <div class="cta-field cta-wide">
+            <label for="report-mensagem">O que precisa ser corrigido?</label>
+            <textarea id="report-mensagem" name="message" rows="4" maxlength="3000" placeholder="Descreva o erro e informe a fonte ou o link, se houver." required></textarea>
+          </div>
+          <p class="cta-privacy cta-wide">Sua contribuição será enviada ao e-mail da equipe do PontoAtivo. Usaremos seu e-mail apenas para conversar sobre ela. Evite incluir dados de outras pessoas.</p>
+          <button class="btn btn-dark cta-wide" type="submit">Enviar contribuição</button>
+          <p class="cta-msg cta-wide" id="report-msg" data-contribution-status role="status" aria-live="polite" hidden></p>
+        </form>
+          </details>
         </div>
       </div>
     </section>
@@ -701,7 +754,7 @@
           <h3 id="modal-contribuir-title">Colaborar com o PontoAtivo</h3>
           <button type="button" class="btn-close-modal" id="btn-close-modal" aria-label="Fechar janela">×</button>
         </header>
-        <form id="form-contribuir" class="form-modal" novalidate>
+        <form id="form-contribuir" class="form-modal">
           <input type="hidden" id="c-place-id" />
           <p id="c-place-name" class="modal-place-name"></p>
           
@@ -755,12 +808,12 @@
 
           <div class="field">
             <label for="c-notes">Observações e detalhes</label>
-            <textarea id="c-notes" rows="3" placeholder="Conte detalhes sobre o espaço, conservação ou horários…"></textarea>
+            <textarea id="c-notes" maxlength="3000" rows="3" placeholder="Conte detalhes sobre o espaço, conservação ou horários…"></textarea>
           </div>
 
           <div class="field">
-            <label for="c-attachment">Foto ou anexo de comprovação (opcional)</label>
-            <input type="file" id="c-attachment" accept="image/*" />
+            <label for="c-attachment">Foto de comprovação (opcional, até 5 MiB)</label>
+            <input type="file" id="c-attachment" accept="image/jpeg,image/png,image/webp" />
             <small><strong>Atenção à privacidade:</strong> não fotografe rostos de pessoas, placas de veículos ou documentos pessoais.</small>
           </div>
 
@@ -772,23 +825,16 @@
           </div>
 
           <p class="modal-alert-note">
-            <strong>Moderação transparente:</strong> as contribuições comunitárias são armazenadas localmente no navegador (<code>localStorage</code>) e aguardam moderação. Nenhuma contribuição comunitária altera automaticamente a base pública como "verificada em campo".
+            <strong>Revisão pela equipe:</strong> a administração recebe sua contribuição e analisa as informações antes de atualizar o mapa.
           </p>
 
           <div class="modal-actions">
             <button type="button" class="btn btn-outline" id="btn-cancel-modal">Cancelar</button>
-            <button type="submit" class="btn btn-primary" id="btn-submit-modal">Salvar contribuição</button>
+            <button type="submit" class="btn btn-primary" id="btn-submit-modal">Enviar contribuição</button>
           </div>
           <p id="c-form-msg" class="form-feedback" aria-live="polite"></p>
         </form>
 
-        <section class="local-submissions-section" aria-label="Contribuições locais salvas">
-          <h4>Minhas contribuições salvas neste navegador</h4>
-          <div id="c-saved-list" class="saved-contributions-list"></div>
-          <div class="saved-actions">
-            <button type="button" class="btn btn-ghost" id="btn-export-contributions">Exportar contribuições (JSON)</button>
-          </div>
-        </section>
       </div>
     </div>
 
@@ -799,19 +845,39 @@
           <h2 id="cta-title">Ajude a verificar o mapa de Brasília</h2>
           <p>Conhece um PEC, uma quadra ou um centro esportivo? Conte como ele está hoje e o que tem de acessibilidade.</p>
         </div>
-        <form class="cta-form" id="cta-form" novalidate>
-          <label class="sr-only" for="cta-perfil">Seu perfil</label>
-          <select id="cta-perfil" required>
-            <option value="">Seu perfil…</option>
-            <option>Praticante</option>
-            <option>Pessoa com deficiência</option>
-            <option>Pessoa idosa / usuária de PEC</option>
-            <option>Gestor(a) de espaço ou administração regional</option>
-          </select>
-          <label class="sr-only" for="cta-email">E-mail</label>
-          <input id="cta-email" type="email" placeholder="seu@email.com" required />
-          <button class="btn btn-dark" type="submit">Quero ajudar</button>
-          <p class="cta-msg" id="cta-msg" aria-live="polite"></p>
+        <form class="cta-form" id="cta-form" data-contribution-form action="/api/contribuicoes" method="POST">
+          <div class="cta-form-heading">
+            <span class="cta-eyebrow">SUA EXPERIÊNCIA FAZ A DIFERENÇA</span>
+            <h3>Conte sobre um espaço</h3>
+            <p>Uma dica sua pode ajudar muita gente a se movimentar.</p>
+          </div>
+          <div class="cta-field">
+            <label for="cta-perfil">Seu perfil</label>
+            <select id="cta-perfil" name="perfil" required>
+              <option value="" disabled selected>Selecione seu perfil</option>
+              <option>Praticante</option>
+              <option>Pessoa com deficiência</option>
+              <option>Pessoa idosa / usuária de PEC</option>
+              <option>Gestor(a) de espaço ou administração regional</option>
+              <option>Morador(a) / visitante</option>
+              <option>Outro / prefiro não informar</option>
+            </select>
+          </div>
+          <div class="cta-field">
+            <label for="cta-email">Seu e-mail</label>
+            <input id="cta-email" name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" maxlength="254" required />
+          </div>
+          <div class="cta-field cta-wide">
+            <label for="cta-local">Qual é o local?</label>
+            <input id="cta-local" name="local" type="text" placeholder="Nome do espaço e bairro ou região" maxlength="200" required />
+          </div>
+          <div class="cta-field cta-wide">
+            <label for="cta-mensagem">O que você quer compartilhar?</label>
+            <textarea id="cta-mensagem" name="message" rows="4" maxlength="3000" placeholder="Conte como o espaço está, as condições de acesso ou algo que precisa ser atualizado no mapa." required></textarea>
+          </div>
+          <p class="cta-privacy cta-wide">Sua contribuição será enviada ao e-mail da equipe do PontoAtivo. Usaremos seu e-mail apenas para conversar sobre ela. Evite incluir dados de outras pessoas.</p>
+          <button class="btn btn-dark cta-wide" type="submit">Enviar contribuição</button>
+          <p class="cta-msg cta-wide" id="cta-msg" data-contribution-status role="status" aria-live="polite" hidden></p>
         </form>
       </div>
     </section>
@@ -827,7 +893,6 @@
         <a href="#inicio">Início</a>
         <a href="#mapa">Mapa</a>
         <a href="#encontros">Encontros</a>
-        <a href="#amigos">Amigos</a>
         <a href="#duvidas">Dúvidas</a>
         <a href="#como-funciona">Como funciona</a>
         <a href="#fontes">Fontes</a>
@@ -841,10 +906,15 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" defer></script>
-  <script src="telas.js?v=telas-4" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js" defer></script>
+  <script src="contribuicoes.js?v=pagina-contribuicoes" defer></script>
+  <script src="telas.js?v=consulta-usuarios" defer></script>
   <script src="data/locais.js" defer></script>
-  <script src="app.js?v=mobile-2" defer></script>
-  <script src="encontros.js?v=amigos-alertas-1" defer></script>
-  <script src="amigos.js?v=mobile-1" defer></script>
+  <script src="data/seguranca-ras.js" defer></script>
+  <script src="app.js?v=mobile-3" defer></script>
+  <script src="chat.js?v=refatoracao" defer></script>
+  <script src="encontros.js?v=consulta-usuarios" defer></script>
+  <script src="amigos.js?v=consulta-usuarios" defer></script>
 </body>
 </html>

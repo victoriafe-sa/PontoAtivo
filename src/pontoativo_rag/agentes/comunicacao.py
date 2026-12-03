@@ -99,8 +99,8 @@ def _proximos_passos(respostas: list[Resposta], fontes: list[FonteCitada]) -> li
             passos += [f"Para o que ficou sem resposta, consulte diretamente {orgao}: {url}"
                        for orgao, url in orgaos.items()]
         else:
-            passos.append("Os documentos consultados não tratam do que ficou sem resposta; "
-                          "procure o órgão responsável pelo local antes de ir.")
+            passos.append("Você pode usar o Mapa para encontrar espaços esportivos no DF "
+                          "ou consultar aqui informações sobre locais e programas públicos.")
     if "divergencia" in estados:
         passos.append("As fontes não concordam: confirme com o órgão responsável "
                       "qual informação está valendo.")
@@ -108,6 +108,17 @@ def _proximos_passos(respostas: list[Resposta], fontes: list[FonteCitada]) -> li
         passos.append("Antes de ir, abra o link da fonte e confira se a informação "
                       "continua valendo (veja a data de atualização).")
     return passos
+
+
+def formatar_resposta_usuario(comunicado: Comunicado) -> str:
+    """Apresenta conclusões aprovadas sem expor a estrutura do relatório interno."""
+    paragrafos = []
+    for resposta in comunicado["respostas"]:
+        refs = " ".join(f"[{ref}]" for ref in resposta["fontes"])
+        paragrafos.append(f"{resposta['texto']} {refs}".rstrip())
+    # A conclusão validada já deve conter a orientação pertinente à pergunta.
+    # Próximos passos genéricos pertencem apenas ao relatório de diagnóstico.
+    return "\n\n".join(paragrafos)
 
 
 def formatar_texto(comunicado: Comunicado) -> str:

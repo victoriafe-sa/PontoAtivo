@@ -108,7 +108,7 @@ class Amigos:
     def perfil(self, eu, outro):
         """Perfil curto de quem praticou com você ou é seu amigo."""
         with self.db.transaction() as db:
-            pessoa = db.execute("SELECT id, nickname, age FROM users WHERE id=?", (outro,)).fetchone()
+            pessoa = db.execute("SELECT nickname, age, gender, gender_visible FROM users WHERE id=?", (outro,)).fetchone()
             if pessoa is None or outro == eu or bloqueio_entre(db, eu, outro):
                 raise ApiError(404, "Pessoa não encontrada.")
             a, b = _par(eu, outro)
@@ -132,6 +132,8 @@ class Amigos:
                 estado = "pedido_enviado" if amizade["requester"] == eu else "pedido_recebido"
             return {
                 "id": outro, "apelido": pessoa["nickname"], "idade": pessoa["age"],
+                **({"genero": pessoa["gender"]}
+                   if pessoa["gender_visible"] and pessoa["gender"] not in ("", "nao_informar") else {}),
                 "esportes": json.loads(prefs["sports"]) if prefs else [],
                 "regiao": prefs["region"] if prefs else "",
                 "nota": reputacao(db, outro),

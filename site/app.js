@@ -288,6 +288,7 @@ function applyFilters(f) {
 // ---------- Mapa ----------
 const DF_BOUNDS = [[-16.08, -48.32], [-15.47, -47.28]];
 const START_VIEW = { center: [-15.80, -47.92], zoom: 11 };
+const SAFETY_PANE = "indicadores-seguranca";
 let map, cluster, userLayer, meetLayer, userPos = null;
 const markerById = new Map();
 const placeByMarkerId = new Map();
@@ -297,10 +298,41 @@ const meetupDate = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
 });
 
+function loadBasemap() {
+  const status = $("#map-basemap-status");
+  const showError = () => {
+    status.textContent = "O fundo do mapa está indisponível. Você ainda pode consultar os locais pelos pinos ou pela lista.";
+    status.hidden = false;
+  };
+  if (!L.maplibreGL || !window.maplibregl) {
+    showError();
+    return;
+  }
+  const basemap = L.maplibreGL({ style: "https://tiles.openfreemap.org/styles/liberty" });
+  const removeBasemap = basemap.onRemove;
+  // O adaptador 0.1.3 tenta remover o renderizador mesmo quando o WebGL falha na inicialização.
+  basemap.onRemove = function (leafletMap) {
+    if (this.getMaplibreMap()) removeBasemap.call(this, leafletMap);
+    else this.getContainer()?.remove();
+  };
+  try {
+    basemap.addTo(map);
+    const renderer = basemap.getMaplibreMap();
+    renderer.once("error", showError);
+    renderer.once("load", () => {
+      renderer.off("error", showError);
+      status.hidden = true;
+    });
+  } catch {
+    basemap.remove();
+    showError();
+  }
+}
+
 function initMap() {
   if (!window.L) { $("#map").innerHTML = '<p style="padding:1rem">Não foi possível carregar o mapa. Use a lista abaixo.</p>'; return; }
-  map = L.map("map", { scrollWheelZoom: false, maxBounds: DF_BOUNDS, maxBoundsViscosity: 0.8, minZoom: 9 }).setView(START_VIEW.center, START_VIEW.zoom);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; colaboradores do OpenStreetMap" }).addTo(map);
+  map = L.map("map", { scrollWheelZoom: false, maxBounds: DF_BOUNDS, maxBoundsViscosity: 0.8, minZoom: 9, maxZoom: 19 }).setView(START_VIEW.center, START_VIEW.zoom);
+  map.createPane(SAFETY_PANE).style.zIndex = "450";
   map.on("focus", () => map.scrollWheelZoom.enable());
   map.on("blur", () => map.scrollWheelZoom.disable());
   cluster = L.markerClusterGroup
@@ -325,15 +357,16 @@ function initMap() {
   map.addControl(new ClearControl());
   watchPopupFit();
   loadSafetyLayer();
+  loadBasemap();
 }
 
-async function loadSafetyLayer() {
+function loadSafetyLayer() {
   try {
-    const response = await fetch("data/seguranca-ras.geojson");
-    if (!response.ok) throw new Error("Camada indisponível");
-    const data = await response.json();
+    const data = window.PA_SEGURANCA_RAS;
+    if (!data) throw new Error("Camada indisponível");
     const color = p => p.taxa_100mil == null ? "#888888" : p.alerta ? "#b45309" : "#2563eb";
     const layer = L.geoJSON(data, {
+      pane: SAFETY_PANE,
       style: feature => ({color: color(feature.properties), weight: 1, fillOpacity: 0.23}),
       onEachFeature(feature, polygon) {
         const p = feature.properties;
@@ -348,7 +381,7 @@ async function loadSafetyLayer() {
       {arquivo: "importunacao-sexual-ras", titulo: "Importunação sexual", cor: "#be185d", tom: "Rosa",
         limites: [20, 60], contexto: "A distribuição por RA inclui todas as vítimas e ambientes."},
     ];
-    for (const indicador of indicadores) addReportedIncidentsLayer(data, controls, indicador).catch(() => {});
+    for (const indicador of indicadores) addReportedIncidentsLayer(data, controls, indicador);
     const legend = L.control({position: "bottomleft"});
     legend.onAdd = () => {
       const el = L.DomUtil.create("div", "safety-legend");
@@ -366,10 +399,9 @@ async function loadSafetyLayer() {
   }
 }
 
-async function addReportedIncidentsLayer(boundaries, controls, indicador) {
-  const response = await fetch(`data/${indicador.arquivo}.json`);
-  if (!response.ok) return;
-  const data = await response.json();
+function addReportedIncidentsLayer(boundaries, controls, indicador) {
+  const data = window.PA_INDICADORES_SSP?.[indicador.arquivo];
+  if (!data) return;
   const key = value => norm(value).replace(/[^a-z0-9]/g, "");
   const counts = new Map(Object.entries(data.regioes).map(([name, count]) => [key(name), count]));
   const aliases = {scia: "sciaestrutural", solnascenteepordosol: "solnascentepordosol"};
@@ -379,6 +411,7 @@ async function addReportedIncidentsLayer(boundaries, controls, indicador) {
   };
   const [baixo, alto] = indicador.limites;
   const layer = L.geoJSON(boundaries, {
+    pane: SAFETY_PANE,
     style: feature => {
       const count = countFor(feature);
       return {color: count == null ? "#777" : indicador.cor, weight: 1,
@@ -414,7 +447,7 @@ function icon(r) {
   const pin = (size, extra = "") => L.divIcon({
     className: "", iconSize: [size, size], iconAnchor: [size / 2, Math.round(size * 1.21)],
     popupAnchor: [0, -Math.round(size * 1.1)],
-    html: `<span class="mk-pin ${extra}" style="--pin:${t.color}"><span>${t.ico}</span></span>` +
+    html: `<span class="mk-pin ${extra}" style="--pin:${t.color}"><span aria-hidden="true">${t.ico}</span></span>` +
       (n ? `<span class="mk-badge">${n}</span>` : ""),
   });
   if (n) return pin(38, "mk-pin-meet");
@@ -430,12 +463,12 @@ function accTags(r) {
 }
 const routeUrl = (r, from) => `https://www.google.com/maps/dir/?api=1${from ? `&origin=${from[0]},${from[1]}` : ""}&destination=${r.lat},${r.lon}`;
 const wazeUrl = (r) => `https://waze.com/ul?ll=${r.lat},${r.lon}&navigate=yes`;
-const routeLinks = (r, from) => `<a class="go go-gmaps" href="${routeUrl(r, from)}" target="_blank" rel="noopener" aria-label="Abrir rota no Google Maps para ${esc(r.n)}">🗺️ Google Maps</a><a class="go go-waze" href="${wazeUrl(r)}" target="_blank" rel="noopener" aria-label="Abrir rota no Waze para ${esc(r.n)}">🚗 Waze</a>`;
+const routeLinks = (r, from) => `<a class="go go-gmaps" href="${routeUrl(r, from)}" target="_blank" rel="noopener" aria-label="Abrir rota no Google Maps para ${esc(r.n)}">Google Maps</a><a class="go go-waze" href="${wazeUrl(r)}" target="_blank" rel="noopener" aria-label="Abrir rota no Waze para ${esc(r.n)}">Waze</a>`;
 
 // A acessibilidade fica recolhida em "Ver acessibilidade", com o resumo do que é conhecido.
 function accMore(inner, known, total) {
   const resumo = known ? `${known} de ${total} informados` : "nada verificado ainda";
-  return `<details class="acc-more"><summary>♿ Ver acessibilidade <small>(${resumo})</small></summary>${inner}</details>`;
+  return `<details class="acc-more"><summary>Ver acessibilidade <small>(${resumo})</small></summary>${inner}</details>`;
 }
 
 function renderAccessibilityMatrix(r) {
@@ -476,30 +509,32 @@ fetch("data/paradas-proximas.json").then(r => r.ok ? r.json() : null).then(data 
 function paradaHtml(r) {
   const stop = paradasProximas?.locais?.[r.id];
   if (!stop) return '<p class="meta">Parada próxima não confirmada. <a href="https://dfnoponto.semob.df.gov.br/" target="_blank" rel="noopener">Consultar ônibus no DF no Ponto</a>.</p>';
-  return `<p class="meta">🚏 ${esc(stop.nome)}${stop.codigo ? ` · Parada ${esc(stop.codigo)}` : ""} · ${esc(stop.distancia_m)} m em linha reta. <a href="${esc(paradasProximas.fonte)}" target="_blank" rel="noopener">${esc(paradasProximas.fonte_nome || "Fonte dos dados")}</a> · Dados: ${esc(paradasProximas.data_fonte)}.</p>`;
+  return `<p class="meta">Transporte: ${esc(stop.nome)}${stop.codigo ? ` · Parada ${esc(stop.codigo)}` : ""} · ${esc(stop.distancia_m)} m em linha reta. <a href="${esc(paradasProximas.fonte)}" target="_blank" rel="noopener">${esc(paradasProximas.fonte_nome || "Fonte dos dados")}</a> · Dados: ${esc(paradasProximas.data_fonte)}.</p>`;
 }
 
-function details(r, compact) {
+function details(r) {
   const t = TYPES[r.t] || { label: r.t, color: "#172649", short: r.t };
   const orig = r.ownership || (r.t === "para" ? "social" : "public");
   const origInfo = OWNERSHIP_LABELS[orig] || { label: orig, cls: "ownership-public" };
   const meta = [r.ra, r.dist != null ? `${r.dist.toFixed(1)} km` : null, r.custo].filter(Boolean).map(esc).join(" · ");
   const cond = [
     r.cons ? `Conservação: ${esc(r.cons)}` : null,
-    r.luz === true ? "Iluminação pública ✓" : r.luz === false ? "Sem iluminação pública" : null,
+    r.luz === true ? "Com iluminação pública" : r.luz === false ? "Sem iluminação pública" : null,
   ].filter(Boolean).join(" · ");
   const revDate = r.reviewed_at ? ` · Revisado em: ${esc(r.reviewed_at)}` : "";
   const isRep = r.geo && r.geo.includes("representativo");
   return `
-    <p class="meta">${meta} <span class="ownership-badge ${origInfo.cls}">${origInfo.label}</span></p>
-    ${r.end ? `<p class="meta">📍 ${esc(r.end)}${isRep ? " <em>(ponto representativo da área)</em>" : r.aprox ? " <em>(posição aproximada)</em>" : ""}</p>` : ""}
-    ${r.mods ? `<p class="meta">Modalidades: ${esc(r.mods.join(", "))}${r.mods_inferidas ? ' <em title="Deduzidas pelo tipo de equipamento">(pelo tipo de equipamento)</em>' : ""}</p>` : ""}
+    <div class="pop-summary"><p class="meta">${meta}</p><span class="ownership-badge ${origInfo.cls}">${origInfo.label}</span></div>
+    <div class="pop-info">
+    ${r.end ? `<p class="meta"><strong>Endereço</strong> ${esc(r.end)}${isRep ? " <em>(ponto representativo da área)</em>" : r.aprox ? " <em>(posição aproximada)</em>" : ""}</p>` : ""}
+    ${r.mods ? `<p class="meta"><strong>Modalidades</strong> ${esc(r.mods.join(", "))}${r.mods_inferidas ? ' <em title="Deduzidas pelo tipo de equipamento">(pelo tipo de equipamento)</em>' : ""}</p>` : ""}
     ${cond ? `<p class="meta">${cond}</p>` : ""}
-    ${r.tel ? `<p class="meta">☎ ${esc(r.tel)}</p>` : ""}
-    ${r.obs && (!compact || r.t === "piscina") ? `<p class="meta obs">${esc(r.obs)}</p>` : ""}
-    <div data-parada-local="${esc(r.id)}">${paradaHtml(r)}</div>
+    ${r.tel ? `<p class="meta">Telefone: ${esc(r.tel)}</p>` : ""}
+    </div>
+    ${r.obs ? `<p class="meta obs">${esc(r.obs)}</p>` : ""}
+    <div class="pop-transit" data-parada-local="${esc(r.id)}">${paradaHtml(r)}</div>
     ${renderAccessibilityMatrix(r)}
-    <p class="src">Fonte: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · Dados de ${esc(r.data)}` : ""}${r.lat == null ? " · <strong>Localização exata pendente</strong>" : ""}${revDate}</p>`;
+    <p class="src"><strong>Fonte</strong> <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · Dados de ${esc(r.data)}` : ""}${r.lat == null ? " · <strong>Localização exata pendente</strong>" : ""}${revDate}</p>`;
 }
 
 function meetupsHtml(r) {
@@ -519,7 +554,7 @@ function meetupsHtml(r) {
   const more = events.length > shown.length ? `<p class="meta">+ ${events.length - shown.length} no mesmo local</p>` : "";
   const notice = meetupNotice && meetupNotice.until > Date.now() && events.some((e) => e.id === meetupNotice.eventId)
     ? meetupNotice.text : "";
-  return `<div class="pop-meet"><p class="pop-meet-title">📅 ${events.length === 1 ? "1 encontro marcado" : `${events.length} encontros marcados`}</p>
+  return `<div class="pop-meet"><p class="pop-meet-title">${events.length === 1 ? "1 encontro marcado" : `${events.length} encontros marcados`}</p>
     <ul>${items}</ul>${more}<p class="pop-meet-status" role="status" aria-live="polite">${esc(notice)}</p>
     <a href="#encontros">Ver todos os encontros</a></div>`;
 }
@@ -529,16 +564,16 @@ const podeMarcarEncontro = (r) => r.t !== "parquinho";
 
 function popupHtml(r) {
   return `<div class="pop"><div class="pop-head"><div><b>${esc(r.n)}</b><br><small style="color:${TYPES[r.t].color};font-weight:700">${TYPES[r.t].label}</small></div>
-      ${podeMarcarEncontro(r) ? `<button type="button" class="pop-meet-add" data-meeting-place="${esc(r.id)}" title="Marcar um encontro esportivo neste local"><span aria-hidden="true">📅</span> Marcar encontro</button>` : ""}</div>
+      ${podeMarcarEncontro(r) ? `<button type="button" class="pop-meet-add" data-meeting-place="${esc(r.id)}" title="Marcar um encontro esportivo neste local">Marcar encontro</button>` : ""}</div>
     ${meetupsHtml(r)}
-    ${details(r, true)}
+    ${details(r)}
     ${r.lat != null && rotasDisponiveis ? `<div class="pop-rotas" role="group" aria-label="Traçar rota até ${esc(r.n)}">
-      <button type="button" data-rota="${esc(r.id)}" data-perfil="cadeira_de_rodas">♿ Rota para cadeira de rodas</button>
-      <button type="button" data-rota="${esc(r.id)}" data-perfil="a_pe">🚶 Rota a pé</button>
+      <button type="button" data-rota="${esc(r.id)}" data-perfil="cadeira_de_rodas">Rota para cadeira de rodas</button>
+      <button type="button" data-rota="${esc(r.id)}" data-perfil="a_pe">Rota a pé</button>
     </div>` : ""}
     <div class="place-actions">
       ${r.lat != null ? routeLinks(r) : ""}
-      <button type="button" class="btn-contribute" data-contribute-id="${esc(r.id)}" data-contribute-name="${esc(r.n)}">✍️ Colaborar</button>
+      <button type="button" class="btn-contribute" data-contribute-id="${esc(r.id)}" data-contribute-name="${esc(r.n)}">Colaborar</button>
     </div></div>`;
 }
 
@@ -1047,965 +1082,6 @@ $("#btn-near").addEventListener("click", () => {
     },
     { timeout: 10000 });
 });
-
-// ---------- Pergunte ao PontoAtivo (texto ou voz) ----------
-// Interpreta a pergunta com regras simples e transparentes (mostra o que entendeu),
-// localiza o endereço citado e lista as opções mais próximas com rota no Google Maps ou Waze.
-const ASK_TYPES = [
-  { re: /\bpecs?\b|ponto de encontro|academia (ao ar livre|da terceira idade|publica|comunitaria)|\bati\b/, tipos: ["pec"], nome: "PEC" },
-  { re: /aparelhos?|ginastica|malhar|musculacao|exercicios?/, tipos: ["pec", "ginastica"], nome: "PEC e aparelhos de ginástica" },
-  { re: /areia|futevolei|beach|altinha/, tipos: ["areia"], nome: "quadra de areia" },
-  { re: /volei/, tipos: ["quadra", "areia"], nome: "vôlei" },
-  { re: /basquete|futsal|handebol|quadras?|poliesportiva/, tipos: ["quadra"], nome: "quadra" },
-  { re: /\bcampos?\b|campinho|gramado|society|sintetico|varzea/, tipos: ["campo"], nome: "campo de futebol" },
-  { re: /futebol|pelada|bola|\bfut\b/, tipos: ["campo", "quadra"], nome: "futebol" },
-  { re: /skate|patins|patinete|bmx|roller/, tipos: ["skate"], nome: "pista de skate" },
-  { re: /\btenis\b/, tipos: ["tenis"], nome: "tênis" },
-  { re: /parquinhos?|parques? infant(il|is)|playgrounds?|brinquedos?|escorregador|balanco|gangorra/, tipos: ["parquinho"], nome: "parquinho" },
-  { re: /parques?|caminhada|caminhar|correr|corrida|trilha|pedalar|bicicleta|ciclovia/, tipos: ["parque", "pec"], nome: "parque / caminhada" },
-  { re: /\bpracas?\b/, tipos: ["praca"], nome: "praça" },
-  { re: /natacao|piscina|nadar|hidroginastica/, tipos: ["piscina"], nome: "natação" },
-  { re: /centros? olimpicos?|\bcops?\b/, tipos: ["cop"], nome: "Centro Olímpico" },
-  { re: /estadio|ginasio|complexo/, tipos: ["estadio"], nome: "estádio / ginásio" },
-  { re: /paradesporto|paralimpic|cadeira de rodas|deficien|\bpcd\b|adaptad|goalball|bocha/, tipos: ["cop", "para"], nome: "esporte adaptado", pcd: true },
-];
-const ASK_RA_EXTRA = { "asa sul": "Plano Piloto", "asa norte": "Plano Piloto", "plano piloto": "Plano Piloto", "noroeste": "Plano Piloto",
-  "riacho fundo 2": "Riacho Fundo Ii", "sobradinho 2": "Sobradinho Ii", "estrutural": "SCIA/Estrutural", "por do sol": "Sol Nascente/Pôr do Sol",
-  "vila planalto": "Plano Piloto", "lago paranoa": "Lago Sul", "octogonal": "Sudoeste/octogonal" };
-const ADDR_RE = /\b((?:sqsw|sqnw|sqs|sqn|shis|shin|shcgn|cln|cls|crs|crn|eqnm|eqnn|eqno|eqnp|eqs|eqn|qnn|qnm|qno|qnp|qnr|qnq|qna|qnb|qnc|qnd|qne|qnf|qng|qnh|qnj|qnl|qsa|qsb|qsc|qsd|qse|qsf|qmsw|qms|qr|qs|qi|qe|ql|qd|qn|qc|aos|sgas|sgan|quadra)\s*\d+[a-z]?(?:\s*(?:conjunto|conj|cj|bloco|bl|lote|lt|casa)\s*[a-z0-9]+)*)/;
-
-// Aliases de RA: nome normalizado, partes separadas por "/" e extras (mais longos primeiro)
-const RA_ALIASES = (() => {
-  const out = [];
-  for (const ra of RAS) {
-    const n = norm(ra);
-    out.push([n, ra]);
-    if (n.includes("/")) n.split("/").forEach((p) => out.push([p.trim(), ra]));
-  }
-  for (const [a, ra] of Object.entries(ASK_RA_EXTRA)) out.push([a, ra]);
-  return out.sort((a, b) => b[0].length - a[0].length);
-})();
-
-function parseQuestion(raw) {
-  const q = " " + norm(raw).replace(/[?!.,;:]/g, " ").replace(/\s+/g, " ") + " ";
-  const res = { tipos: new Set(), nomes: [], pcd: false, ras: [], raNome: "", bairro: "", endereco: "", pertoDeMim: false, atividadeNaoCatalogada: "" };
-  const addrM = q.match(ADDR_RE);
-  for (const [alias, ra] of RA_ALIASES) {
-    const m = q.match(new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b(\\s+(norte|sul|leste|oeste|centro|expansao))?`));
-    if (m) {
-      res.raNome = ra;
-      res.ras = RAS.filter((r) => norm(r).split("/")[0] === norm(ra).split("/")[0]);
-      if (m[1] || ASK_RA_EXTRA[alias]) res.bairro = m[0].trim();
-      break;
-    }
-  }
-  res.pertoDeMim = /perto de mim|perto daqui|aqui perto|minha localizacao|onde estou|mais proximo de mim|proximo de mim/.test(q);
-  if (addrM) res.endereco = addrM[1].trim();
-  else {
-    const p = q.match(/(?:perto d[aoe]s?|proximo (?:a|ao|a|da|do|de)|no endereco|endereco|na rua|na avenida)\s+(.+?)\s*$/);
-    if (p && !res.pertoDeMim) {
-      let e = p[1].replace(/\b(no|na|em)\s+(o\s+)?(df|distrito federal|brasilia)\b/g, "").trim();
-      if (res.bairro) e = e.replace(res.bairro, "").trim();
-      if (e.length > 2 && !RA_ALIASES.some(([al]) => al === e)) res.endereco = e;
-    }
-  }
-  const qt = res.endereco ? q.replace(res.endereco, " ") : q; // "quadra 12" ou "parque da cidade" é endereço, não tipo
-  for (const t of ASK_TYPES) if (t.re.test(qt)) { t.tipos.forEach((x) => res.tipos.add(x)); res.nomes.push(t.nome); if (t.pcd) res.pcd = true; }
-  if (/areia/.test(qt) && !/poliesportiva|basquete|futsal/.test(qt)) res.tipos.delete("quadra");
-  if (/\bcampos?\b|campinho|gramado|society|sintetico|varzea/.test(qt) && !/quadra|futsal/.test(qt)) res.tipos.delete("quadra");
-  if (/\bpecs?\b|ponto de encontro/.test(qt) && !/aparelho|ginastica/.test(qt)) res.tipos.delete("ginastica");
-  // "parque infantil" é parquinho, não parque de caminhada
-  if (/parques? infant(il|is)/.test(qt) && !/caminhada|caminhar|correr|corrida|trilha|parques? (urbano|ecologico|da cidade)/.test(qt)) {
-    res.tipos.delete("parque"); res.tipos.delete("pec");
-    res.nomes = res.nomes.filter((n) => n !== "parque / caminhada");
-  }
-  const naoCatalogadas = [
-    [/\bringue\b|boxe|boxing|porrada|luta|briga/, "ringue ou espaço para lutas"],
-    [/artes marciais|jiu[\s-]?jitsu|jud[oô]|karate|karat[eê]|taekwondo|muay thai/, "artes marciais"],
-    [/\bacademia\b(?!\s+(?:ao ar livre|da terceira idade|publica|comunitaria))/, "academia"],
-    [/crossfit|yoga|pilates|danca|escalada|rugby|cricket|badminton|squash/, "essa modalidade"],
-  ];
-  for (const [re, nome] of naoCatalogadas) {
-    if (re.test(qt)) { res.atividadeNaoCatalogada = nome; break; }
-  }
-
-  return res;
-}
-
-const geoCache = new Map();
-async function geocode(text) {
-  if (geoCache.has(text)) return geoCache.get(text);
-  const url = "https://nominatim.openstreetmap.org/search?" + new URLSearchParams({
-    q: text + ", Distrito Federal, Brasil", format: "json", limit: "1", countrycodes: "br",
-    viewbox: "-48.29,-15.49,-47.30,-16.06", bounded: "1", "accept-language": "pt-BR" });
-  try {
-    const r = await fetch(url, { headers: { Accept: "application/json" } });
-    const d = await r.json();
-    const hit = d && d[0] ? { pos: [+d[0].lat, +d[0].lon], label: d[0].display_name.split(",").slice(0, 3).join(",") } : null;
-    geoCache.set(text, hit);
-    return hit;
-  } catch { return null; }
-}
-// Plano B sem internet: usa os próprios endereços da base (ex.: "QNP 28")
-function localAddress(addr, ras) {
-  const a = norm(addr);
-  const hits = LOCAIS.filter((r) => r.lat != null && norm(r.end).includes(a) && (!ras.length || ras.includes(r.ra)));
-  if (!hits.length) return null;
-  return { pos: [hits.reduce((s, r) => s + r.lat, 0) / hits.length, hits.reduce((s, r) => s + r.lon, 0) / hits.length], label: addr.toUpperCase() };
-}
-function getMyPosition() {
-  return new Promise((ok) => {
-    if (!navigator.geolocation) return ok(null);
-    navigator.geolocation.getCurrentPosition((p) => ok([p.coords.latitude, p.coords.longitude]), () => ok(null), { timeout: 10000 });
-  });
-}
-
-let refLayer = null, lastAnswerText = "", askSetPos = false;
-function plural(n, s, p) { return `${fmt(n)} ${n === 1 ? s : p}`; }
-
-let askPending = false;
-let askSeq = 0;
-
-// As duas barras de perguntas usam as mesmas funções; "target" escolhe a caixa.
-function showChatMessage(message, target = "#ask-answer") {
-  const box = $(target);
-  const paragraph = document.createElement("p");
-  paragraph.textContent = message;
-  box.replaceChildren(paragraph);
-  box.hidden = false;
-  if (target === "#ask-answer") lastAnswerText = message;
-}
-
-// O servidor cita os trechos como [F1]…[F5], na ordem em que foram buscados. Na tela
-// viram números sobrescritos 1, 2, 3 na ordem da lista de fontes abaixo da resposta.
-const CITATION = /\s*((?:\[F\d+\])+)/g;
-
-function citationNumbers(fontes) {
-  return new Map(fontes.map((source, i) => [source.referencia, i + 1]));
-}
-
-function renderCitedText(text, numbers) {
-  const fragment = document.createDocumentFragment();
-  let last = 0;
-  for (const match of text.matchAll(CITATION)) {
-    fragment.append(text.slice(last, match.index));
-    const refs = [...new Set([...match[1].matchAll(/F\d+/g)].map((m) => m[0]))];
-    const nums = refs.map((ref) => numbers.get(ref)).filter(Boolean);
-    if (nums.length) {
-      const sup = document.createElement("sup");
-      sup.className = "cite";
-      sup.textContent = nums.join(",");
-      sup.title = "Fonte " + nums.join(" e ") + " na lista abaixo";
-      fragment.append(sup);
-    }
-    last = match.index + match[0].length;
-  }
-  fragment.append(text.slice(last));
-  return fragment;
-}
-
-function showDocumentAnswer(result, target = "#ask-answer") {
-  const box = $(target);
-  const numbers = citationNumbers(result.fontes);
-  const paragraph = document.createElement("p");
-  paragraph.append(renderCitedText(result.resposta, numbers));
-  box.replaceChildren(paragraph);
-  box.hidden = false;
-  // Leitura em voz alta sem os marcadores.
-  if (target === "#ask-answer") lastAnswerText = result.resposta.replace(CITATION, "");
-  if (!result.fontes.length) return;
-  const heading = document.createElement("p");
-  heading.className = "cite-heading";
-  heading.textContent = "Fontes";
-  const list = document.createElement("ol");
-  list.className = "cite-list";
-  for (const source of result.fontes) {
-    const item = document.createElement("li");
-    const label = `${source.titulo}${source.paginas ? ` · p. ${source.paginas}` : ""}`;
-    if (/^https?:\/\//i.test(source.url)) {
-      const link = document.createElement("a");
-      link.href = source.url;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = label;
-      item.append(link);
-    } else {
-      item.textContent = label;
-    }
-    if (source.trecho) {
-      const excerpt = document.createElement("p");
-      excerpt.textContent = source.trecho;
-      item.append(excerpt);
-    }
-    list.append(item);
-  }
-  box.append(heading, list);
-}
-
-// A barra do mapa indica a pesquisa de dúvidas quando a pergunta é complexa.
-function suggestDuvidas(question) {
-  showChatMessage("Essa é uma dúvida mais complexa, sobre regras, matrícula ou programas. " +
-    "A pesquisa de dúvidas responde com base nos documentos oficiais.");
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "btn btn-outline ask-go-duvidas";
-  button.textContent = "Pesquisar nas dúvidas";
-  button.addEventListener("click", () => {
-    $("#duv-q").value = question;
-    window.PontoAtivoTelas.ir("pergunte-duvidas");
-    askDuvida(question);
-  });
-  $("#ask-answer").append(button);
-}
-
-let duvPending = false;
-let duvController = null;
-
-function syncDuvClear() {
-  $("#duv-clear").hidden = !(duvPending || duvImage || !$("#duv-answer").hidden ||
-    !$("#duv-extraction").hidden || $("#duv-q").value.trim());
-}
-
-function clearDuvida() {
-  if (duvController) duvController.abort(); // para de esperar a resposta
-  $("#duv-q").value = "";
-  $("#duv-status").textContent = "";
-  $("#duv-answer").replaceChildren();
-  $("#duv-answer").hidden = true;
-  resetCartazProgress();
-  clearDuvImage();
-  syncDuvClear();
-  $("#duv-q").focus({ preventScroll: true });
-}
-
-// ---- Cartaz: imagem enviada junto da pergunta (agente de imagem -> Análise -> Validação) ----
-const IMAGE_TYPES = { "image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WebP" };
-const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
-const DUV_PLACEHOLDER = $("#duv-q").placeholder;
-let duvImage = null; // { file, url }
-
-function fmtBytes(n) {
-  return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
-}
-
-function setDuvImage(file) {
-  const status = $("#duv-status");
-  if (duvPending) { status.textContent = "Espere a pesquisa atual terminar ou clique em Limpar."; return; }
-  if (!file) return;
-  if (!IMAGE_TYPES[file.type]) { status.textContent = "Use uma imagem PNG, JPEG ou WebP."; return; }
-  if (!file.size) { status.textContent = "O arquivo está vazio. Escolha outra imagem."; return; }
-  if (file.size > IMAGE_MAX_BYTES) {
-    status.textContent = `A imagem tem ${fmtBytes(file.size)}. Envie uma de até 5 MB.`;
-    return;
-  }
-  clearDuvImage();
-  duvImage = { file, url: URL.createObjectURL(file) };
-  const img = $("#duv-preview-img");
-  img.src = duvImage.url;
-  img.alt = `Prévia do cartaz anexado: ${file.name}`;
-  img.onload = () => {
-    $("#duv-preview-meta").textContent = `${IMAGE_TYPES[file.type]} · ${fmtBytes(file.size)} · ${img.naturalWidth}×${img.naturalHeight} px`;
-  };
-  img.onerror = () => {
-    clearDuvImage();
-    status.textContent = "Não consegui abrir essa imagem. Ela pode estar corrompida; escolha outra.";
-  };
-  $("#duv-preview-name").textContent = file.name || "Imagem colada";
-  $("#duv-preview-meta").textContent = `${IMAGE_TYPES[file.type]} · ${fmtBytes(file.size)}`;
-  $("#duv-preview").hidden = false;
-  $("#duv-q").placeholder = "Ex.: quais atividades acontecem pela manhã e onde?";
-  $("#duv-submit").textContent = "Perguntar";
-  status.textContent = "Imagem anexada. Agora escreva sua pergunta sobre o cartaz.";
-  syncDuvClear();
-}
-
-function clearDuvImage() {
-  if (duvImage) URL.revokeObjectURL(duvImage.url);
-  duvImage = null;
-  $("#duv-img").value = "";
-  $("#duv-preview").hidden = true;
-  $("#duv-preview-img").removeAttribute("src");
-  $("#duv-q").placeholder = DUV_PLACEHOLDER;
-  $("#duv-submit").textContent = "Pesquisar";
-  syncDuvClear();
-}
-
-function readAsBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
-// Etapas: cada uma fica "atual", "feita" ou "falhou".
-function setCartazStep(step, state) {
-  const steps = $("#duv-steps");
-  steps.hidden = false;
-  const item = $(`[data-step="${step}"]`, steps);
-  item.className = state;
-  if (state === "atual") item.setAttribute("aria-current", "step");
-  else item.removeAttribute("aria-current");
-}
-
-function resetCartazProgress() {
-  const steps = $("#duv-steps");
-  steps.hidden = true;
-  $$("li", steps).forEach((li) => { li.className = ""; li.removeAttribute("aria-current"); });
-  $("#duv-extraction").replaceChildren();
-  $("#duv-extraction").hidden = true;
-}
-
-function showCartazError(message) {
-  const box = $("#duv-answer");
-  const paragraph = document.createElement("p");
-  paragraph.className = "ask-error";
-  paragraph.setAttribute("role", "alert");
-  paragraph.textContent = message;
-  box.replaceChildren(paragraph);
-  box.hidden = false;
-}
-
-const LEGIBILIDADE = { legivel: "Leitura completa", parcial: "Leitura parcial", ilegivel: "Não foi possível ler" };
-const CAMPO_NOME = { atividades: "Atividades", horarios: "Horários", local: "Local", datas: "Datas", contato: "Contato" };
-
-function showExtraction(extracao) {
-  const box = $("#duv-extraction");
-  const head = document.createElement("div");
-  head.className = "ask-head";
-  const title = document.createElement("h4");
-  title.textContent = "O que li no cartaz";
-  const badge = document.createElement("span");
-  badge.className = `leg-badge leg-${extracao.legibilidade}`;
-  badge.textContent = LEGIBILIDADE[extracao.legibilidade] || extracao.legibilidade;
-  head.append(title, badge);
-  box.replaceChildren(head);
-  const campos = Object.entries(extracao.campos || {}).filter(([, v]) => v.length);
-  if (campos.length) {
-    const dl = document.createElement("dl");
-    dl.className = "cartaz-campos";
-    for (const [key, values] of campos) {
-      const dt = document.createElement("dt");
-      dt.textContent = CAMPO_NOME[key] || key;
-      const dd = document.createElement("dd");
-      dd.textContent = values.join(" · ");
-      dl.append(dt, dd);
-    }
-    box.append(dl);
-  }
-  if (extracao.texto) {
-    const details = document.createElement("details");
-    const summary = document.createElement("summary");
-    summary.textContent = "Transcrição completa";
-    const pre = document.createElement("p");
-    pre.className = "cartaz-texto";
-    pre.textContent = extracao.texto;
-    details.append(summary, pre);
-    box.append(details);
-  }
-  box.hidden = false;
-}
-
-const ESTADO = {
-  sustentada: ["Confirmado no cartaz", "est-ok"],
-  lacuna: ["O cartaz não informa", "est-lacuna"],
-  divergencia: ["Informações divergentes", "est-div"],
-  precisa_esclarecimento: ["Precisa de esclarecimento", "est-div"],
-};
-
-function showCartazAnswer(result) {
-  const box = $("#duv-answer");
-  box.replaceChildren();
-  if (result.modo === "multimodal" && result.itens.length) {
-    const list = document.createElement("ul");
-    list.className = "cartaz-itens";
-    for (const item of result.itens) {
-      const li = document.createElement("li");
-      const [label, cls] = ESTADO[item.estado] || ESTADO.lacuna;
-      const badge = document.createElement("span");
-      badge.className = `est-badge ${cls}`;
-      badge.textContent = label;
-      const text = document.createElement("p");
-      text.textContent = item.conclusao.replace(/\s*\[I\d+\]/g, "");
-      li.append(badge, text);
-      for (const passagem of item.evidencias) {
-        const quote = document.createElement("blockquote");
-        quote.textContent = passagem;
-        quote.title = "Trecho copiado do cartaz";
-        li.append(quote);
-      }
-      list.append(li);
-    }
-    box.append(list);
-  } else {
-    const paragraph = document.createElement("p");
-    if (result.modo === "falha_validacao") paragraph.className = "ask-error";
-    paragraph.textContent = result.resposta;
-    box.append(paragraph);
-  }
-  if (result.avisos?.length) {
-    const notice = document.createElement("div");
-    notice.className = "cartaz-avisos";
-    const heading = document.createElement("p");
-    heading.className = "cite-heading";
-    heading.textContent = "Atenção";
-    const list = document.createElement("ul");
-    for (const aviso of result.avisos) {
-      const li = document.createElement("li");
-      li.textContent = aviso;
-      list.append(li);
-    }
-    notice.append(heading, list);
-    box.append(notice);
-  }
-  box.hidden = false;
-}
-
-async function askCartaz(question) {
-  const status = $("#duv-status");
-  duvPending = true;
-  duvController = new AbortController();
-  const { signal } = duvController;
-  $("#duv-answer").hidden = true;
-  $("#duv-answer").setAttribute("aria-busy", "true");
-  resetCartazProgress();
-  $("#duv-attach").disabled = true;
-  $("#duv-img-remove").disabled = true;
-  syncDuvClear();
-  let stage = "envio";
-  let label = "Enviando a imagem";
-  const started = Date.now();
-  const tick = () => {
-    status.textContent = `${label}… ${Math.round((Date.now() - started) / 1000)} s (pode levar até 3 minutos)`;
-  };
-  setCartazStep("envio", "atual");
-  tick();
-  const timer = setInterval(tick, 1000);
-  let finished = false;
-  const handle = (event) => {
-    if (event.etapa === "lendo") {
-      setCartazStep("envio", "feita");
-      setCartazStep(stage = "extracao", "atual");
-      label = "Lendo o cartaz";
-      tick();
-    } else if (event.etapa === "extracao") {
-      setCartazStep("extracao", "feita");
-      showExtraction(event.extracao);
-    } else if (event.etapa === "analisando") {
-      setCartazStep(stage = "resposta", "atual");
-      label = "Analisando e conferindo a resposta";
-      tick();
-    } else if (event.etapa === "resposta") {
-      finished = true;
-      setCartazStep("resposta", event.modo === "multimodal" ? "feita" : "falhou");
-      showCartazAnswer(event);
-    } else if (event.etapa === "erro") {
-      finished = true;
-      setCartazStep(stage, "falhou");
-      showCartazError(event.erro);
-    }
-  };
-  try {
-    const imagem = await readAsBase64(duvImage.file);
-    const response = await fetch("/api/perguntar-imagem", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pergunta: question, imagem }),
-      signal,
-    });
-    const type = response.headers.get("content-type") || "";
-    if (type.includes("application/json")) {
-      // Erro antes da leitura: arquivo, pergunta ou tamanho inválidos.
-      const result = await response.json();
-      finished = true;
-      setCartazStep("envio", "falhou");
-      showCartazError(result.erro || "Não foi possível enviar a imagem.");
-    } else if (!response.ok || !type.includes("application/x-ndjson") || !response.body) {
-      throw new Error("Servidor de consulta indisponível");
-    } else {
-      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-      let buffer = "";
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += value;
-        let nl;
-        while ((nl = buffer.indexOf("\n")) >= 0) {
-          const line = buffer.slice(0, nl).trim();
-          buffer = buffer.slice(nl + 1);
-          if (line) handle(JSON.parse(line));
-        }
-      }
-      if (buffer.trim()) handle(JSON.parse(buffer));
-      if (!finished) throw new Error("Resposta incompleta");
-    }
-  } catch {
-    if (!signal.aborted) {
-      setCartazStep(stage, "falhou");
-      showCartazError("A leitura do cartaz foi interrompida ou está indisponível agora. Tente de novo em instantes.");
-    }
-  } finally {
-    clearInterval(timer);
-    duvPending = false;
-    duvController = null;
-    $("#duv-answer").removeAttribute("aria-busy");
-    $("#duv-attach").disabled = false;
-    $("#duv-img-remove").disabled = false;
-    if (!signal.aborted) status.textContent = "";
-    syncDuvClear();
-  }
-}
-
-async function askDuvida(raw) {
-  if (duvPending) return;
-  const status = $("#duv-status"), target = "#duv-answer";
-  const question = raw.trim();
-  if (!question) { status.textContent = duvImage ? "Escreva sua pergunta sobre o cartaz." : "Digite sua dúvida."; return; }
-  if (duvImage) return askCartaz(question);
-  resetCartazProgress();
-  duvPending = true;
-  duvController = new AbortController();
-  const { signal } = duvController;
-  $(target).hidden = true;
-  syncDuvClear();
-  const started = Date.now();
-  const tick = () => {
-    const seconds = Math.round((Date.now() - started) / 1000);
-    status.textContent = `Pesquisando nos documentos oficiais… ${seconds} s (pode levar até 2 minutos)`;
-  };
-  tick();
-  const timer = setInterval(tick, 1000);
-  try {
-    const response = await fetch("/api/perguntar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pergunta: question, foco: "duvidas" }),
-      signal,
-    });
-    if (!response.headers.get("content-type")?.includes("application/json")) {
-      throw new Error("Servidor de consulta indisponível");
-    }
-    const result = await response.json();
-    if (!response.ok) {
-      showChatMessage(result.erro, target);
-    } else if (result.rota === "fora_escopo") {
-      showChatMessage(result.termo
-        ? `Sua dúvida tem um termo impróprio ("${result.termo}"), então não fiz a pesquisa. Reformule sem esse termo.`
-        : "Essa dúvida está fora do escopo do PontoAtivo, que trata de esporte, lazer e acessibilidade no DF.", target);
-    } else {
-      showDocumentAnswer(result, target);
-    }
-  } catch {
-    if (!signal.aborted) showChatMessage("A pesquisa de dúvidas está indisponível agora. Tente de novo em instantes.", target);
-  } finally {
-    clearInterval(timer);
-    duvPending = false;
-    duvController = null;
-    if (!signal.aborted) status.textContent = "";
-    syncDuvClear();
-  }
-}
-
-async function ask(raw) {
-  if (askPending) return;
-  const status = $("#ask-status");
-  const question = raw.trim();
-  if (!question) { status.textContent = "Digite ou fale sua pergunta."; return; }
-  askPending = true;
-  const seq = ++askSeq;
-  $("#ask-answer").hidden = true;
-  status.textContent = "Interpretando sua pergunta…";
-  const outsideScope = "Esse pedido está fora do escopo do PontoAtivo. Posso ajudar a encontrar espaços e atividades esportivas, de lazer ou de acessibilidade.";
-  try {
-    const response = await fetch("/api/perguntar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pergunta: question, foco: "locais" }),
-    });
-    if (!response.headers.get("content-type")?.includes("application/json")) {
-      throw new Error("Servidor de consulta indisponível");
-    }
-    const result = await response.json();
-    if (seq !== askSeq) return; // a busca foi limpa enquanto esperava
-    if (!response.ok) {
-      showChatMessage(result.erro);
-    } else if (result.rota === "fora_escopo" && result.motivo === "termo_improprio") {
-      showChatMessage(`Sua pergunta tem um termo impróprio ("${result.termo}"), então não fiz a busca. ` +
-        "O PontoAtivo ajuda só com espaços e atividades de esporte, lazer e acessibilidade. Reformule sem esse termo.");
-    } else if (result.rota === "fora_escopo") {
-      showChatMessage(outsideScope);
-    } else if (result.rota === "esclarecer") {
-      showChatMessage("Qual atividade, espaço ou informação você procura? Se quiser encontrar um local, informe também a região.");
-    } else if (result.rota === "duvidas") {
-      suggestDuvidas(question);
-    } else if (result.rota === "documentos") {
-      showDocumentAnswer(result);
-    } else if (result.rota === "mapa") {
-      status.textContent = "Buscando no mapa…";
-      await searchMap(result.busca);
-    }
-  } catch {
-    if (seq === askSeq) showChatMessage("A consulta está indisponível agora. Você pode procurar espaços usando os filtros do mapa.");
-  } finally {
-    if (seq === askSeq) {
-      askPending = false;
-      status.textContent = "";
-    }
-    syncClearSearch();
-  }
-}
-
-const PISOS = [
-  { re: /\b(sinteticos?|sinteticas?|society|grama sintetica)\b/, chave: "sintetico", nome: "sintético" },
-  { re: /\b(terra batida|de terra|varzea)\b/, chave: "terra batida", nome: "terra batida" },
-];
-
-function pisoDaPergunta(query) {
-  return PISOS.find((p) => p.re.test(query)) || null;
-}
-
-async function searchMap(raw) {
-  const status = $("#ask-status"), box = $("#ask-answer");
-  const p = parseQuestion(raw);
-  if (p.atividadeNaoCatalogada && !p.tipos.size) {
-    const regiao = p.raNome ? ` na região ${esc(p.raNome)}` : "";
-    const dica = `Não encontrei ${esc(p.atividadeNaoCatalogada)} cadastrado${regiao} na base atual. A base do PontoAtivo não possui registros específicos dessa modalidade; por isso não vou substituir a resposta por parques ou quadras de outro tipo.`;
-    box.innerHTML = `<div class="ask-understood">Entendi: atividade: <b>${esc(p.atividadeNaoCatalogada)}</b>${p.raNome ? ` · região: <b>${esc(p.raNome)}</b>` : ""}</div><p>${dica}</p>`;
-    box.hidden = false;
-    status.textContent = "";
-    lastAnswerText = dica;
-    return;
-  }
-
-  const query = norm(raw);
-  const gratis = /\b(gratis|gratuit[oa]s?|sem custo)\b/.test(query);
-  const luz = /\b(iluminad[oa]s?|com iluminacao)\b/.test(query);
-  const bom = /\b(em bom estado|bem conservad[oa]s?)\b/.test(query);
-  // Piso do campo: só o cadastro de mobiliário da IDE-DF informa ("Campo sintético",
-  // "Campo de terra batida"); os demais campos não entram nesse filtro.
-  const piso = pisoDaPergunta(query);
-
-  // Ponto de referência: endereço > bairro > minha localização
-  let ref = null, refFrom = "";
-  if (p.endereco) {
-    ref = await geocode([p.endereco, p.bairro || p.raNome].filter(Boolean).join(", "));
-    if (!ref) ref = localAddress(p.endereco, p.ras);
-    if (ref) refFrom = "endereco";
-  }
-  if (!ref && p.bairro) { ref = await geocode(p.bairro); if (ref) refFrom = "bairro"; }
-  if (!ref && p.pertoDeMim) {
-    status.textContent = "Pedindo sua localização ao navegador…";
-    const me = await getMyPosition();
-    if (me) { ref = { pos: me, label: "sua localização" }; refFrom = "me"; }
-  }
-
-  if (!ref && askSetPos) { userPos = null; askSetPos = false; } // não herda o endereço da pergunta anterior
-  const tipos = p.tipos.size ? p.tipos : new Set(ORDER);
-  let list = LOCAIS.filter((r) => r.lat != null && tipos.has(r.t) &&
-    (!p.pcd || r.acc?.adaptado || r.evidence?.accessibility_attributes?.adapted_equipment?.value) &&
-    (!gratis || r.gratis) && (!luz || r.luz === true) && (!bom || norm(r.cons) === "bom") &&
-    (!piso || norm(r.n).includes(piso.chave)));
-  let raio = null;
-  let totalNoDf = 0;
-  let locaisNoDf = [];
-  if (ref) {
-    list = list.map((r) => ({ ...r, dist: km(ref.pos, [r.lat, r.lon]) })).sort((a, b) => a.dist - b.dist);
-    raio = list.length && list[0].dist > 5 ? null : 5;
-    const perto = raio ? list.filter((r) => r.dist <= raio) : list;
-    list = (perto.length >= 3 ? perto : list).slice(0, 8);
-  } else if (p.ras.length) {
-    list = sortList(list.filter((r) => p.ras.includes(r.ra))).slice(0, 8);
-  } else if (list.length <= 15) {
-    list = sortList(list); // poucos locais no DF todo (ex.: Centros Olímpicos, paradesporto): mostra todos
-  } else if (p.tipos.size && !p.endereco && !p.pertoDeMim) {
-    locaisNoDf = sortList(list);
-    totalNoDf = locaisNoDf.length;
-    list = locaisNoDf.slice(0, 8);
-  } else {
-    list = [];
-  }
-
-  // O que foi entendido (transparência)
-  const entendi = [
-    p.tipos.size ? `<span>Tipo: <b>${esc(ORDER.filter((t) => p.tipos.has(t)).map((t) => TYPES[t].short).join(", "))}</b></span>` : `<span>Tipo: <b>todos</b></span>`,
-    piso ? `<span>Piso: <b>${esc(piso.nome)}</b></span>` : "",
-    p.raNome ? `<span>Região: <b>${esc(p.raNome)}</b>${p.bairro && norm(p.bairro) !== norm(p.raNome) ? ` (${esc(p.bairro)})` : ""}</span>` : "",
-    p.endereco ? `<span>Endereço: <b>${esc(p.endereco.toUpperCase())}</b>${refFrom === "endereco" ? "" : " <em>(não localizado)</em>"}</span>` : "",
-    refFrom === "me" ? "<span>Referência: <b>sua localização</b></span>" : "",
-  ].filter(Boolean).join("");
-
-  if (!list.length) {
-    const dica = !p.raNome && !ref
-      ? "Diga a região ou o endereço (ex.: “PEC na Ceilândia, QNN 12”) ou peça “perto de mim”."
-      : "Não achei esse tipo de local com esses critérios. Tente outro tipo ou uma região vizinha.";
-    box.innerHTML = `<div class="ask-understood">Entendi: ${entendi}</div><p>${dica}</p>`;
-    box.hidden = false; status.textContent = ""; lastAnswerText = dica;
-    // Sem resultado, o filtro de piso da pergunta anterior não fica preso ao mapa.
-    if (PISOS.some((x) => x.nome === $("#f-q").value)) { $("#f-q").value = ""; update(); }
-    return;
-  }
-
-  const oque = p.tipos.size ? ORDER.filter((t) => p.tipos.has(t)).map((t) => TYPES[t].short).join(", ") : "locais";
-  const onde = ref ? (refFrom === "me" ? "perto de você" : `perto de ${ref.label}`) : p.raNome ? `em ${p.raNome}` : "no DF";
-  const titulo = `${plural(totalNoDf || list.length, "opção", "opções")} de ${oque} ${onde}` + (ref ? (raio ? `, até ${raio} km, da mais próxima para a mais distante` : ", da mais próxima para a mais distante") : "");
-  const from = ref && refFrom !== "me" ? ref.pos : null; // "minha localização": o app de rota usa o GPS na hora
-  box.innerHTML = `
-    <div class="ask-understood">Entendi: ${entendi}</div>
-    <div class="ask-head"><h4>${esc(titulo)}</h4><button type="button" class="ask-speak" id="ask-speak">Ouvir resposta</button></div>
-    ${totalNoDf ? `<p>Mostrando ${list.length} opções. Veja as demais no mapa ou indique uma região para refinar.</p>` : ""}
-    <ol class="ask-list">${list.map((r) => `
-      <li>
-        <div class="ask-item-top"><b>${esc(r.n)}</b><span class="type-badge" style="background:${TYPES[r.t].color}">${TYPES[r.t].short}</span></div>
-        <p class="meta">${[r.dist != null ? `${r.dist.toFixed(1).replace(".", ",")} km` : null, r.ra, r.end].filter(Boolean).map(esc).join(" · ")}${r.aprox ? " <em>(posição aproximada)</em>" : ""}</p>
-        <div class="place-actions">${podeMarcarEncontro(r) ? `<button type="button" data-meeting-place="${esc(r.id)}">Marcar encontro</button>` : ""}<button type="button" data-ask-focus="${esc(r.id)}">Ver no mapa</button>${routeLinks(r, from)}</div>
-      </li>`).join("")}
-    </ol>
-    <p class="src">Distância em linha reta. Dados do levantamento oficial (IDE-DF/SEL-DF): confirme no local antes de ir.</p>`;
-  box.hidden = false;
-  status.textContent = "";
-  lastAnswerText = `${titulo}. ` + list.slice(0, 5).map((r, i) => `${i + 1}: ${r.n.replace("PEC – Ponto de Encontro Comunitário –", "PEC")}${r.dist != null ? `, a ${r.dist.toFixed(1).replace(".", ",")} quilômetros` : ""}.`).join(" ");
-
-  // Sincroniza mapa e filtros com a resposta
-  $$("#f-tipos input").forEach((i) => (i.checked = tipos.has(i.value)));
-  $("#f-ra").value = ref ? "" : (p.ras[0] || "");
-  $("#f-q").value = piso ? piso.nome : ""; // o mapa mostra os mesmos campos da lista
-  $("#f-pcd").checked = p.pcd;
-  $("#f-gratis").checked = gratis;
-  $("#f-luz").checked = luz;
-  $("#f-bom").checked = bom;
-  if (ref) { userPos = ref.pos; askSetPos = true; }
-  update();
-  if (map) {
-    if (refLayer) { refLayer.remove(); refLayer = null; }
-    if (ref) refLayer = L.marker(ref.pos, { title: "Referência", icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13], html: '<span class="mk-ref">★</span>' }) })
-      .bindPopup(`Referência: ${esc(ref.label)}`).addTo(map);
-    const pts = (totalNoDf ? locaisNoDf : list).map((r) => [r.lat, r.lon]).concat(ref ? [ref.pos] : []);
-    map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
-  }
-}
-
-$("#ask-form").addEventListener("submit", (e) => { e.preventDefault(); ask($("#ask-q").value); });
-$("#duv-form").addEventListener("submit", (e) => { e.preventDefault(); askDuvida($("#duv-q").value); });
-$("#duv-q").addEventListener("input", syncDuvClear);
-$("#duv-clear").addEventListener("click", clearDuvida);
-$("#duv-attach").addEventListener("click", () => $("#duv-img").click());
-$("#duv-img").addEventListener("change", (e) => setDuvImage(e.target.files[0]));
-$("#duv-img-remove").addEventListener("click", () => {
-  clearDuvImage();
-  $("#duv-status").textContent = "Imagem removida.";
-  $("#duv-attach").focus();
-});
-// Arrastar o arquivo para a caixa ou colar (Ctrl+V) uma imagem copiada.
-(function setupDropAndPaste() {
-  const zone = $("#pergunte-duvidas");
-  const hasFile = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
-  zone.addEventListener("dragover", (e) => { if (hasFile(e)) { e.preventDefault(); zone.classList.add("drop-on"); } });
-  zone.addEventListener("dragleave", (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove("drop-on"); });
-  zone.addEventListener("drop", (e) => {
-    if (!hasFile(e)) return;
-    e.preventDefault();
-    zone.classList.remove("drop-on");
-    setDuvImage(e.dataTransfer.files[0]);
-  });
-  $("#duv-q").addEventListener("paste", (e) => {
-    const item = [...(e.clipboardData?.items || [])].find((i) => i.kind === "file" && i.type.startsWith("image/"));
-    if (!item) return;
-    e.preventDefault();
-    setDuvImage(item.getAsFile());
-  });
-})();
-$$(".duv-ex").forEach((b) => b.addEventListener("click", () => { $("#duv-q").value = b.textContent; askDuvida(b.textContent); }));
-$("#ask-q").addEventListener("input", syncClearSearch);
-$$(".ask-ex").forEach((b) => b.addEventListener("click", () => { $("#ask-q").value = b.textContent; ask(b.textContent); }));
-$("#ask-answer").addEventListener("click", (e) => {
-  const id = e.target.dataset && e.target.dataset.askFocus;
-  if (id) return focusPlace(id);
-  if (e.target.id === "ask-speak") {
-    if (!("speechSynthesis" in window)) { e.target.textContent = "Leitura em voz indisponível"; return; }
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(lastAnswerText);
-    u.lang = "pt-BR";
-    speechSynthesis.speak(u);
-  }
-});
-
-// Ditado por voz (Web Speech API). Sem suporte: orienta a digitar.
-(function setupMic() {
-  const btn = $("#ask-mic"), input = $("#ask-q"), status = $("#ask-status");
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    btn.addEventListener("click", () => { status.textContent = "Seu navegador não tem ditado por voz. Use Chrome, Edge ou Safari, ou digite a pergunta."; });
-    return;
-  }
-  const rec = new SR();
-  rec.lang = "pt-BR"; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
-  let listening = false, finalText = "";
-  const setOn = (on) => { listening = on; btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on); btn.setAttribute("aria-label", on ? "Parar de gravar" : "Falar a pergunta (gravar áudio)"); };
-  btn.addEventListener("click", () => {
-    if (listening) { rec.stop(); return; }
-    finalText = ""; input.value = "";
-    try { rec.start(); } catch { /* já iniciado */ }
-  });
-  rec.onstart = () => { setOn(true); status.textContent = "Ouvindo… fale sua pergunta. Toque no microfone de novo para parar."; };
-  rec.onresult = (ev) => {
-    let interim = "";
-    for (let i = ev.resultIndex; i < ev.results.length; i++) {
-      const tr = ev.results[i][0].transcript;
-      if (ev.results[i].isFinal) finalText += tr; else interim += tr;
-    }
-    input.value = (finalText + interim).trim();
-  };
-  rec.onerror = (ev) => {
-    setOn(false);
-    status.textContent = ev.error === "not-allowed" || ev.error === "service-not-allowed"
-      ? "Permissão do microfone negada. Libere o microfone no navegador ou digite a pergunta."
-      : ev.error === "no-speech" ? "Não ouvi nada. Tente de novo, mais perto do microfone." : "Não consegui usar o ditado agora. Digite a pergunta.";
-  };
-  rec.onend = () => {
-    const was = listening; setOn(false);
-    if (was && input.value.trim()) { status.textContent = `Você disse: “${input.value.trim()}”`; ask(input.value); }
-    else if (was && !status.textContent.startsWith("Não")) status.textContent = "";
-  };
-})();
-
-// ---------- CTA ----------
-$("#cta-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const email = $("#cta-email"), perfil = $("#cta-perfil"), msg = $("#cta-msg");
-  if (!perfil.value) { msg.textContent = "Escolha seu perfil."; perfil.focus(); return; }
-  if (!email.checkValidity() || !email.value) { msg.textContent = "Informe um e-mail válido."; email.focus(); return; }
-  msg.textContent = "Obrigado! (Protótipo: nenhum dado foi enviado.)";
-  e.target.reset();
-});
-
-// ---------- Moderação e Contribuição Comunitária (Etapa 7) ----------
-const SUBMISSIONS_KEY = "pontoativo.contribuicoes.v1";
-
-function getLocalSubmissions() {
-  try {
-    return JSON.parse(localStorage.getItem(SUBMISSIONS_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalSubmission(sub) {
-  const current = getLocalSubmissions();
-  current.unshift(sub);
-  localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(current));
-  renderSavedContributions();
-}
-
-function renderSavedContributions() {
-  const listEl = $("#c-saved-list");
-  if (!listEl) return;
-  const subs = getLocalSubmissions();
-  if (!subs.length) {
-    listEl.innerHTML = '<p class="meta">Nenhuma contribuição salva localmente ainda.</p>';
-    return;
-  }
-  listEl.innerHTML = subs.map((s, idx) => `
-    <div class="saved-item">
-      <div>
-        <strong>${esc(s.place_name || s.place_id)}</strong> · <small>${new Date(s.submitted_at).toLocaleString("pt-BR")}</small>
-        <div><small>${s.kind === "accessibility" ? "Acessibilidade física" : "Informar mudança"}</small></div>
-      </div>
-      <span class="saved-badge">${s.status === "pending_review" ? "Pendente de revisão" : s.status}</span>
-    </div>
-  `).join("");
-}
-
-function openContributionModal(placeId, placeName) {
-  const modal = $("#modal-contribuir");
-  if (!modal) return;
-  $("#c-place-id").value = placeId || "";
-  $("#c-place-name").textContent = placeName ? `Local: ${placeName}` : "";
-  $("#form-contribuir").reset();
-  $("#c-form-msg").textContent = "";
-  modal.hidden = false;
-  renderSavedContributions();
-  $("#c-notes").focus();
-}
-
-function closeContributionModal() {
-  const modal = $("#modal-contribuir");
-  if (modal) modal.hidden = true;
-}
-
-if ($("#btn-close-modal")) $("#btn-close-modal").addEventListener("click", closeContributionModal);
-if ($("#btn-cancel-modal")) $("#btn-cancel-modal").addEventListener("click", closeContributionModal);
-
-document.addEventListener("click", (e) => {
-  const btn = e.target.closest && e.target.closest("[data-contribute-id]");
-  if (btn) {
-    openContributionModal(btn.dataset.contributeId, btn.dataset.contributeName);
-  }
-});
-
-const formContrib = $("#form-contribuir");
-if (formContrib) {
-  formContrib.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const consent = $("#c-consent").checked;
-    const msg = $("#c-form-msg");
-    if (!consent) {
-      msg.textContent = "É obrigatório consentir com o envio das informações para moderação.";
-      msg.style.color = "#b91c1c";
-      return;
-    }
-    const placeId = $("#c-place-id").value;
-    const placeName = $("#c-place-name").textContent.replace("Local: ", "");
-    const kind = $("#c-kind").value;
-    const notes = $("#c-notes").value.trim();
-
-    const answers = {
-      step_free_route: $('input[name="ans_rota"]:checked')?.value || "unknown",
-      entry_barrier_free: $('input[name="ans_entrada"]:checked')?.value || "unknown",
-      circulation: $('input[name="ans_circulacao"]:checked')?.value || "unknown",
-      accessible_toilet: $('input[name="ans_banheiro"]:checked')?.value || "unknown",
-      accessible_parking: $('input[name="ans_vaga"]:checked')?.value || "unknown",
-      tactile_paving: $('input[name="ans_tatil"]:checked')?.value || "unknown",
-    };
-
-    const submission = {
-      id: "sub-" + Date.now(),
-      place_id: placeId,
-      place_name: placeName,
-      kind: kind,
-      answers: answers,
-      notes: notes,
-      consent: true,
-      status: "pending_review",
-      level: "colaborativo",
-      submitted_at: new Date().toISOString(),
-    };
-
-    saveLocalSubmission(submission);
-    msg.textContent = "Contribuição gravada localmente com sucesso! Aguarda revisão do moderador.";
-    msg.style.color = "#166534";
-    setTimeout(() => {
-      closeContributionModal();
-    }, 1500);
-  });
-}
-
-if ($("#btn-export-contributions")) {
-  $("#btn-export-contributions").addEventListener("click", () => {
-    const subs = getLocalSubmissions();
-    if (!subs.length) {
-      alert("Nenhuma contribuição salva para exportar.");
-      return;
-    }
-    const blob = new Blob([JSON.stringify(subs, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pontoativo-contribuicoes-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  });
-}
 
 // ---------- Revelar ao rolar e botão topo ----------
 const io = new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } }), { threshold: 0.12 });
