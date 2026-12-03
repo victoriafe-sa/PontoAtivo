@@ -67,7 +67,7 @@ def carregar_contextos():
 def medir(caso, pergunta, trechos, config):
     cliente = criar_cliente(config, num_predict=max(1600, config.ollama_num_predict))
     eventos, chamadas = [], []
-    post = httpx.post
+    post = httpx.Client.post
 
     def registrar_post(*args, **kwargs):
         inicio = perf_counter()
@@ -84,8 +84,11 @@ def medir(caso, pergunta, trechos, config):
         validacao=AgenteValidacao(cliente), registrar=eventos.append,
     )
     inicio = perf_counter()
-    with patch.object(httpx, "post", registrar_post):
-        resposta, _ = fluxo.responder(pergunta)
+    try:
+        with patch.object(httpx.Client, "post", registrar_post):
+            resposta, _ = fluxo.responder(pergunta)
+    finally:
+        cliente.close()
     pareceres = [e["parecer"] for e in eventos if "parecer" in e]
     return {
         "caso": caso, "pergunta": pergunta, "provedor": config.llm_provider,

@@ -472,7 +472,7 @@ def test_ollama_envia_limites_keep_alive_e_permite_sobrescrever_opcoes(monkeypat
             200, json={"message": {"content": " ok "}}, request=httpx.Request("POST", url)
         )
 
-    monkeypatch.setattr(httpx, "post", fake_post)
+    monkeypatch.setattr(httpx.Client, "post", staticmethod(fake_post))
     client = OllamaClient(
         "http://ollama:11434/", "modelo", 30, num_ctx=4096, num_predict=300, keep_alive="5m"
     )

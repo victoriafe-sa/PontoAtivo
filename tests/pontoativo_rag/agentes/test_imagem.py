@@ -103,7 +103,7 @@ def test_texto_nao_publica_evidencia_inventada():
 def test_ollama_transporta_imagem_sem_alterar_texto(monkeypatch):
     post = Mock(return_value=httpx.Response(200, json={"message": {"content": "ok"}},
                                            request=httpx.Request("POST", "http://localhost")))
-    monkeypatch.setattr(httpx, "post", post)
+    monkeypatch.setattr(httpx.Client, "post", staticmethod(post))
     cliente = OllamaClient("http://localhost", "visual", 10)
     cliente.complete("sistema", "pergunta", images=["base64"])
     assert post.call_args.kwargs["json"]["messages"][1]["images"] == ["base64"]
@@ -163,3 +163,26 @@ def test_avisos_do_sistema_nao_sao_evidencias_do_cartaz():
     assert "ressalvas" not in entrada["documentos"][0]["fonte"]
     assert entrada["documentos"][0]["texto"] == "Futsal às 9h"
     assert "transcrição automática" in resultado["avisos"][0]
+
+
+def test_releitura_discorda_do_horario_e_nao_publica():
+    visual = agente()
+    visual.cliente.complete.side_effect = [json.dumps(extracao('Futsal às 9h')),
+                                          json.dumps(extracao('Futsal às 8h'))]
+    texto = Mock(model='texto')
+    resultado = responder_imagem('Qual horário?', png(), agente=visual, cliente_texto=texto)
+    assert resultado['modo'] == 'abstencao'
+    assert resultado['verificacao_visual']['campos_divergentes'] == ['numeros']
+    texto.complete.assert_not_called()
+
+
+def test_multimodal_compartilha_timeout_entre_visao_e_texto():
+    from pontoativo_rag.geracao import LLMUnavailable
+    visual = agente()
+    visual.cliente.complete.side_effect = LLMUnavailable('prazo')
+    texto = Mock(model='texto')
+    with pytest.raises(LLMUnavailable):
+        responder_imagem('Qual horário?', png(), agente=visual, cliente_texto=texto,
+                         orcamento_segundos=1)
+    assert visual.cliente.complete.call_args.kwargs['timeout_seconds'] <= 1
+    texto.complete.assert_not_called()

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from time import perf_counter
 
 from ..configuracao import Settings
+from ..execucao import limitar_consulta
 from ..geracao import GroundedAnswer, LLMClient, LLMUnavailable
 from ..recursos import criar_cliente, criar_recuperador
 from .analise import AnaliseInvalida, analisar_duvidas, verificar_pergunta
@@ -26,7 +27,7 @@ class FluxoDocumental:
         self, pesquisa: AgentePesquisa, cliente: LLMClient | None, *,
         orcamento_segundos: float = 180, validacao: AgenteValidacao | None = None,
         provenance: dict | None = None,
-        max_correcoes: int = 1, registrar: Callable[[dict], None] | None = None,
+        max_correcoes: int = 1, max_chamadas: int = 8, max_caracteres: int = 24000, registrar: Callable[[dict], None] | None = None,
     ):
         if orcamento_segundos <= 0:
             raise ValueError("O orçamento de execução deve ser positivo.")
@@ -39,6 +40,8 @@ class FluxoDocumental:
         self.validacao = validacao
         self.comunicacao = AgenteComunicacao()
         self.max_correcoes = max_correcoes
+        self.max_chamadas = max_chamadas
+        self.max_caracteres = max_caracteres
         self.registrar = registrar
         self.provenance = provenance or {}
 
@@ -46,11 +49,16 @@ class FluxoDocumental:
         if self.registrar is not None:
             self.registrar(evento)
 
+    @limitar_consulta
     def responder(
         self, pergunta: str, *, top_k: int | None = None,
         filters: dict[str, str] | None = None,
     ) -> tuple[GroundedAnswer, float]:
         verificar_pergunta(pergunta)
+        esclarecimento = self.interpretacao.pedir_esclarecimento(pergunta)
+        if esclarecimento:
+            return GroundedAnswer(pergunta, "esclarecimento", esclarecimento, [],
+                                  provenance=self.provenance), 0.0
         inicio = perf_counter()
         prazo = inicio + self.orcamento_segundos
         acao = self.interpretacao.preparar_pesquisa(pergunta)
@@ -205,12 +213,16 @@ def criar_fluxo_documental(
     cliente = criar_cliente(
         settings, num_predict=max(1600, settings.ollama_num_predict),
     ) if use_llm else None
+    revisor = (criar_cliente(settings, num_predict=max(1600, settings.ollama_num_predict),
+                             model=settings.llm_validation_model)
+               if validar and cliente is not None and settings.llm_validation_model else cliente)
     from ..versionamento import rastreabilidade
     return FluxoDocumental(
         criar_agente(settings, buscador=recuperador), cliente,
         provenance=rastreabilidade(settings),
         orcamento_segundos=settings.ollama_timeout_seconds,
-        validacao=AgenteValidacao(cliente) if validar and cliente is not None else None,
+        max_chamadas=settings.llm_max_chamadas, max_caracteres=settings.llm_max_caracteres,
+        validacao=AgenteValidacao(revisor) if validar and revisor is not None else None,
     )
 
 
@@ -230,4 +242,11 @@ class _ClienteComPrazo:
         restante = self.prazo - perf_counter()
         if restante <= 0:
             raise LLMUnavailable("Orçamento de execução esgotado")
-        return self.cliente.complete(system, user, timeout_seconds=restante, **kwargs)
+        from ..execucao import _atual, ClienteControlado
+        orcamento = _atual.get()
+        if orcamento is not None and not isinstance(self.cliente, ClienteControlado):
+            orcamento.reservar(system, user)
+        resposta = self.cliente.complete(system, user, timeout_seconds=restante, **kwargs)
+        if perf_counter() >= self.prazo:
+            raise LLMUnavailable("Orçamento de execução esgotado")
+        return resposta

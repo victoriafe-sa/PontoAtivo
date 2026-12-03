@@ -1,0 +1,2 @@
+{"caso": "clara", "modelo": "qwen3:8b", "simultaneas_config": 1, "tempo_s": 180.0, "http": [], "modo": "recuperacao_sem_geracao", "resposta": "Não consegui responder agora. Tente novamente em instantes."}
+{"caso": "sem_informacao", "modelo": "qwen3:8b", "simultaneas_config": 1, "tempo_s": 180.0, "http": [200, 200], "modo": "recuperacao_sem_geracao", "resposta": "Não consegui responder agora. Tente novamente em instantes."}

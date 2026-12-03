@@ -111,3 +111,9 @@ continua disponível a comparação sequencial original, incluindo o Mapa.
 | groq | ambigua | 19.41 | Não | 2 | 0 |
 
 Os dois provedores ficaram em 0/3 aprovações. No Gemma, cada consulta recebeu uma primeira resposta HTTP 200 e depois esgotou o prazo. No Groq, os casos claro e ambíguo terminaram com HTTP 429, e o caso sem informação terminou com reprovação do validador. Esta rodada não demonstrou atendimento satisfatório de três usuários simultâneos em nenhuma das configurações.
+
+## Decisão após o teste do Gemini — 03/12/2026
+
+A aba Dúvidas passou a usar Gemini 3.5 Flash-Lite para análise e validação de perguntas textuais. Dois lotes de três usuários receberam 3/6 respostas finais sem repetição e outros dois lotes receberam 5/6 com uma repetição por HTTP 503. Uma das duas repetições recuperou a consulta (7,09 s adicionais); a outra voltou a receber 503 (5,24 s). A configuração permite três chamadas simultâneas por processo e mostra trechos recuperados para consulta se a geração falhar.
+
+Registros com repetição: [lote 1](issue-51-gemini-retry-503-lote-1.jsonl) e [lote 2](issue-51-gemini-retry-503-lote-2.jsonl).

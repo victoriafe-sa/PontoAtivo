@@ -16,8 +16,8 @@ def test_groq_selecionado_sem_alterar_padrao_local(monkeypatch, tmp_path):
     config = Settings.from_env(tmp_path)
     client = criar_cliente(config)
     assert client.model == 'openai/gpt-oss-120b'
-    assert client.base_url == 'https://api.groq.com/openai/v1'
-    assert isinstance(criar_cliente(replace(config, llm_provider='ollama')), OllamaClient)
+    assert client.cliente.base_url == 'https://api.groq.com/openai/v1'
+    assert isinstance(criar_cliente(replace(config, llm_provider='ollama')).cliente, OllamaClient)
 
 
 @pytest.mark.parametrize('provider', ['groq', 'openai'])
@@ -27,7 +27,7 @@ def test_api_preserva_schema_timeout_e_nao_envia_opcoes_ollama(monkeypatch, prov
         calls.append((url, kwargs))
         return httpx.Response(200, request=httpx.Request('POST', url), json={
             'choices': [{'finish_reason': 'stop', 'message': {'content': ' {"ok":true} '}}]})
-    monkeypatch.setattr(httpx, 'post', post)
+    monkeypatch.setattr(httpx.Client, "post", staticmethod(post))
     client = OpenAIClient('https://api.example.test/v1', 'modelo', 'segredo', provider=provider)
     schema = {'type': 'object', 'properties': {'ok': {'type': 'boolean'}}}
     assert client.complete('regras', 'pergunta', schema=schema, timeout_seconds=5, options={'num_predict': 100}) == '{"ok":true}'
@@ -43,7 +43,7 @@ def test_api_preserva_schema_timeout_e_nao_envia_opcoes_ollama(monkeypatch, prov
 def test_erros_nao_expoem_segredos(monkeypatch, status):
     def post(url, **kwargs):
         return httpx.Response(status, request=httpx.Request('POST', url), text='segredo pergunta privada')
-    monkeypatch.setattr(httpx, 'post', post)
+    monkeypatch.setattr(httpx.Client, "post", staticmethod(post))
     with pytest.raises(LLMUnavailable) as error:
         OpenAIClient('https://api.example.test', 'modelo', 'segredo').complete('a', 'b')
     assert 'segredo' not in str(error.value)
@@ -51,7 +51,7 @@ def test_erros_nao_expoem_segredos(monkeypatch, status):
 
 
 def test_sem_chave_nao_chama_api(monkeypatch):
-    monkeypatch.setattr(httpx, 'post', lambda *a, **k: pytest.fail('não deve enviar'))
+    monkeypatch.setattr(httpx.Client, "post", staticmethod(lambda *a, **k: pytest.fail('não deve enviar')))
     with pytest.raises(LLMUnavailable):
         OpenAIClient('https://api.example.test', 'modelo', '').complete('a', 'b')
 
@@ -60,7 +60,7 @@ def test_recusa_resposta_truncada(monkeypatch):
     def post(url, **kwargs):
         return httpx.Response(200, request=httpx.Request('POST', url), json={
             'choices': [{'finish_reason': 'length', 'message': {'content': 'incompleta'}}]})
-    monkeypatch.setattr(httpx, 'post', post)
+    monkeypatch.setattr(httpx.Client, "post", staticmethod(post))
     with pytest.raises(LLMUnavailable):
         OpenAIClient('https://api.example.test', 'modelo', 'segredo').complete('a', 'b')
 
@@ -100,7 +100,7 @@ def test_lista_estruturada_preserva_contrato_dos_agentes(monkeypatch):
         return httpx.Response(200, request=httpx.Request('POST', url), json={
             'choices': [{'finish_reason': 'stop', 'message': {'content': '{"itens":["futebol"]}'}}]})
 
-    monkeypatch.setattr(httpx, 'post', post)
+    monkeypatch.setattr(httpx.Client, "post", staticmethod(post))
     client = OpenAIClient('https://api.example.test', 'modelo', 'segredo', provider='groq')
     assert client.complete('regras', 'pergunta', schema=schema) == '["futebol"]'
 
@@ -114,6 +114,39 @@ def test_api_repete_uma_vez_quando_retry_after_cabe_no_prazo(monkeypatch):
         return httpx.Response(status, request=httpx.Request('POST', url),
                               headers={'Retry-After': '0'}, json=payload)
 
-    monkeypatch.setattr(httpx, 'post', post)
+    monkeypatch.setattr(httpx.Client, "post", staticmethod(post))
     client = OpenAIClient('https://api.example.test', 'modelo', 'segredo', provider='groq')
     assert client.complete('regras', 'pergunta', timeout_seconds=5) == 'Tudo certo.'
+
+
+@pytest.mark.parametrize("statuses", [(503, 200), (503, 503), (429,)])
+def test_gemini_repete_apenas_um_503(monkeypatch, statuses):
+    import httpx
+    from types import SimpleNamespace
+    from pontoativo_rag.clientes_llm import GeminiClient, LLMUnavailable
+    from pontoativo_rag.execucao import consulta
+
+    config = SimpleNamespace(llm_api_model="gemini-3.5-flash-lite", llm_api_timeout=10,
+                             llm_api_max_tokens=128)
+    chamadas = []
+    def enviar(request):
+        chamadas.append(request)
+        return httpx.Response(statuses[len(chamadas) - 1], json={"candidates": [
+            {"finishReason": "STOP", "content": {"parts": [{"text": "resposta"}]}}
+        ]})
+
+    cliente = GeminiClient("teste", config)
+    cliente.http.close()
+    cliente.http = httpx.Client(transport=httpx.MockTransport(enviar), headers={"x-goog-api-key": "teste"})
+    monkeypatch.setattr("pontoativo_rag.clientes_llm.time.sleep", lambda _: None)
+    try:
+        with consulta() as orcamento:
+            if statuses[-1] == 200:
+                assert cliente.complete("sistema", "pergunta") == "resposta"
+            else:
+                with pytest.raises(LLMUnavailable):
+                    cliente.complete("sistema", "pergunta")
+            assert orcamento.chamadas == len(statuses) - 1
+        assert len(chamadas) == len(statuses)
+    finally:
+        cliente.close()
