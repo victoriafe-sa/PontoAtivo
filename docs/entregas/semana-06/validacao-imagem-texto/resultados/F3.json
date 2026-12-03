@@ -1,0 +1,11 @@
+{
+  "caso": "F3",
+  "execucao": "sem modelo",
+  "grupo": "Arquivo inválido",
+  "entrada": "PNG corrompido (cortado ao meio)",
+  "esperado": "Rejeitar antes de chamar o modelo",
+  "checagem_automatica": "ok",
+  "resultado": {
+    "obtido": "rejeitado: Arquivo inválido, corrompido ou grande demais."
+  }
+}

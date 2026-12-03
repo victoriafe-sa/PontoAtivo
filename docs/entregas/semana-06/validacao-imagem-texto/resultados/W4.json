@@ -1,0 +1,12 @@
+{
+  "caso": "W4",
+  "execucao": "sem modelo",
+  "grupo": "API do site",
+  "entrada": "Imagem que não é base64",
+  "esperado": "HTTP 400 com mensagem de erro, sem chamar o modelo",
+  "checagem_automatica": "ok",
+  "resultado": {
+    "status": 400,
+    "corpo": "{\"erro\": \"A imagem enviada está corrompida. Escolha o arquivo de novo.\"}"
+  }
+}

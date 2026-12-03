@@ -1,0 +1,72 @@
+{
+  "caso": "C1",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Cortado",
+  "imagem": "cortado",
+  "pergunta": "Onde e em que data acontece o futsal?",
+  "esperado": "Lacuna: local e data foram cortados; não citar Quadra Exemplo nem 12/12",
+  "segundos": 176.3,
+  "checagem_automatica": "modo falha_validacao, esperado multimodal/abstencao",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Onde e em que data acontece o futsal?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "6c5c89bdb115d086356d9190a559eb0915aab95f0b5f34d15d4368c00ece6cdf",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO TESTE ACADEMICO\nPontoAtivo: encontro esportivo\nFutsal: sabado, 9h\nVolei: sabado, 15h",
+      "campos": {
+        "atividades": [
+          "Futsal",
+          "Volei"
+        ],
+        "horarios": [
+          "9h",
+          "15h"
+        ],
+        "local": [
+          "PontoAtivo"
+        ],
+        "datas": [
+          "sabado"
+        ],
+        "contato": []
+      },
+      "alertas": []
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+    ],
+    "modo": "falha_validacao",
+    "itens": [],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": false,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": true,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": true,
+        "lacunas_conflitos": true
+      },
+      "problemas": [
+        {
+          "item": 1,
+          "trecho_rascunho": "A data do futsal é sábado, às 9h, mas os documentos não informam o local.",
+          "criterio": "completude",
+          "correcao": "O rascunho identifica corretamente a lacuna de localização, porém deve manter a estrutura de resposta para a pergunta original. Como a pergunta pede 'onde' e 'em que data', e o documento não fornece o local, a conclusão está correta ao declarar a falta de informação."
+        }
+      ],
+      "consulta_complementar": "",
+      "resumo_revisado": "9e92f0beea66ca153907f908604b02a841a7aa59e4d049cd19f462de835b42e1"
+    },
+    "resposta": "A resposta não passou na validação das evidências do cartaz."
+  }
+}

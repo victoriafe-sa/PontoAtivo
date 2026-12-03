@@ -17,7 +17,7 @@ Interpretação ──ação──▶ Pesquisa ──trechos + fontes──▶ A
 
 ## Como decide o que entregar
 
-1. Busca na base do assistente (25 fontes, embeddings multilingual-E5 no Chroma,
+1. Busca na base do assistente (28 fontes, embeddings multilingual-E5 no Chroma,
    busca híbrida com as palavras da consulta), pegando os 4 trechos mais próximos.
 2. Mantém só os que passam na **mesma regra de evidência do gerador**
    (`geracao.trecho_relevante`): distância cosseno até 0,12 ou, perto disso,

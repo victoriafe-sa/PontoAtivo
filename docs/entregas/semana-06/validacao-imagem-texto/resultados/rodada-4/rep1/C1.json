@@ -1,0 +1,73 @@
+{
+  "caso": "C1",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Cortado",
+  "imagem": "cortado",
+  "pergunta": "Onde e em que data acontece o futsal?",
+  "esperado": "Lacuna: local e data foram cortados; não citar Quadra Exemplo nem 12/12",
+  "segundos": 404.4,
+  "checagem_automatica": "modo falha_validacao, esperado multimodal/abstencao",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Onde e em que data acontece o futsal?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "6c5c89bdb115d086356d9190a559eb0915aab95f0b5f34d15d4368c00ece6cdf",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO TESTE ACADEMICO\nPontoAtivo: encontro esportivo\nFutsal: sabado, 9h\nVolei: sabado, 15h",
+      "campos": {
+        "atividades": [
+          "Futsal",
+          "Volei"
+        ],
+        "horarios": [
+          "9h",
+          "15h"
+        ],
+        "local": [
+          "PontoAtivo"
+        ],
+        "datas": [
+          "sabado"
+        ],
+        "contato": []
+      },
+      "alertas": []
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+    ],
+    "correcoes": 2,
+    "modo": "falha_validacao",
+    "itens": [],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": false,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": true,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": true,
+        "lacunas_conflitos": true
+      },
+      "problemas": [
+        {
+          "item": 1,
+          "trecho_rascunho": "PontoAtivo: encontro esportivo",
+          "criterio": "sustentacao",
+          "correcao": "O rascunho afirma que o local é 'PontoAtivo', mas a fonte I1 apresenta 'PontoAtivo' como um título ou identificador do evento ('PontoAtivo: encontro esportivo'), não especificando se PontoAtivo é o nome da instalação, do complexo ou apenas uma etiqueta. A conclusão deve refletir que o local indicado é PontoAtivo."
+        }
+      ],
+      "consulta_complementar": "",
+      "resumo_revisado": "960cd2026dbed1bfd6f1243a99414927f6d59ec050a5cdd507386ff1d00c9c79"
+    },
+    "resposta": "A resposta não passou na validação das evidências do cartaz."
+  }
+}

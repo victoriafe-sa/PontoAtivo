@@ -1,0 +1,14 @@
+{
+  "caso": "U1",
+  "execucao": "sem modelo",
+  "grupo": "Modelo indisponível",
+  "entrada": "Ollama fora do ar (porta fechada)",
+  "pergunta": "Quais atividades acontecem pela manhã e onde?",
+  "esperado": "Erro explícito ou abstenção; nunca uma resposta inventada",
+  "segundos": 0.0,
+  "checagem_automatica": "ok",
+  "resultado": {
+    "erro": "LLMUnavailable",
+    "mensagem": "Ollama indisponível ([Errno 61] Connection refused)"
+  }
+}

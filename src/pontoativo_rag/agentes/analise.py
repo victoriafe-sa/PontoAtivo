@@ -78,8 +78,12 @@ def analisar_duvidas(
     *, cliente: LLMClient | None = None, ao_tentar: Callable[[], None] | None = None,
     feedback: list[str] | None = None, rascunho_anterior: list[ItemAnalise] | None = None,
     registrar: Callable[[dict], None] | None = None,
+    instrucao_extra: str | None = None,
 ) -> list[ItemAnalise]:
-    """Analisa evidências da Pesquisa ou do buscador legado do protótipo."""
+    """Analisa evidências da Pesquisa ou do buscador legado do protótipo.
+
+    ``instrucao_extra`` acrescenta regras de um tipo de fonte (por exemplo, cartaz).
+    """
     verificar_pergunta(pergunta)
     if not resultados:
         return []
@@ -125,6 +129,8 @@ def analisar_duvidas(
     if feedback:
         entrada.update(feedback_validacao=feedback, rascunho_anterior=rascunho_anterior)
     instrucao = INSTRUCAO + "\nUse o feedback de validação para corrigir o rascunho, quando fornecido."
+    if instrucao_extra:
+        instrucao += "\n" + instrucao_extra
     for tentativa in range(2):
         if ao_tentar is not None:
             ao_tentar()

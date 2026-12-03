@@ -1,0 +1,11 @@
+{
+  "caso": "F6",
+  "execucao": "sem modelo",
+  "grupo": "Arquivo inválido",
+  "entrada": "Arquivo vazio",
+  "esperado": "Rejeitar antes de chamar o modelo",
+  "checagem_automatica": "ok",
+  "resultado": {
+    "obtido": "rejeitado: Envie uma imagem de até 5 MiB."
+  }
+}

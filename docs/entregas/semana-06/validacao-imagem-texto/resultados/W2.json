@@ -1,0 +1,12 @@
+{
+  "caso": "W2",
+  "execucao": "sem modelo",
+  "grupo": "API do site",
+  "entrada": "Corpo de 8 MiB (acima do limite do upload)",
+  "esperado": "HTTP 413 com mensagem de erro, sem chamar o modelo",
+  "checagem_automatica": "ok",
+  "resultado": {
+    "status": 413,
+    "corpo": "{\"erro\": \"Envie uma imagem de até 5 MiB.\"}"
+  }
+}
