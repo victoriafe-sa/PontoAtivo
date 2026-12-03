@@ -163,7 +163,7 @@
     user = value;
     const admin = Boolean(user?.admin);
     document.body.classList.toggle("admin-account", admin);
-    for (const id of ["meeting-create", "meeting-mine", "account-agenda", "account-friends"]) {
+    for (const id of ["meeting-create", "meeting-mine", "account-agenda", "account-friends", "account-security"]) {
       byId(id).hidden = admin;
     }
     byId("account-users").hidden = !admin;
@@ -912,6 +912,51 @@
     byId("meeting-pref-note").hidden = true;
     filters.reset();
     document.dispatchEvent(new CustomEvent("pa:preferencias-limpas"));
+  });
+
+  // Senha e exclusão da conta.
+  const securityDialog = byId("security-dialog");
+  byId("account-security").addEventListener("click", () => {
+    for (const f of securityDialog.querySelectorAll("form")) f.reset();
+    byId("password-status").textContent = "";
+    byId("delete-account-status").textContent = "";
+    securityDialog.showModal();
+  });
+  byId("password-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const button = e.target.querySelector('[type="submit"]');
+    button.disabled = true;
+    byId("password-status").textContent = "Trocando…";
+    try {
+      await api("/api/conta/senha", {method: "PUT", body: Object.fromEntries(new FormData(e.target))});
+      e.target.reset();
+      byId("password-status").textContent = "Senha trocada. As outras sessões foram encerradas.";
+    } catch (error) {
+      byId("password-status").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  byId("delete-account-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!confirm("Excluir sua conta para sempre? Não dá para desfazer.")) return;
+    const button = e.target.querySelector('[type="submit"]');
+    button.disabled = true;
+    byId("delete-account-status").textContent = "Excluindo…";
+    try {
+      if (pushActive) await unsubscribePush().catch(() => {});
+      await api("/api/conta", {method: "DELETE", body: {senha: new FormData(e.target).get("senha")}});
+      securityDialog.close();
+      setUser(null);
+      mine = false;
+      await refresh();
+      status.textContent = "Sua conta foi excluída.";
+      alert("Sua conta foi excluída.");
+    } catch (error) {
+      byId("delete-account-status").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
   });
 
   async function initialize() {

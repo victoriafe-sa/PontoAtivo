@@ -1,0 +1,108 @@
+# Publicar o PontoAtivo na Azure (conta de estudante)
+
+Guia para subir o servidor (`pontoativo_rag.web`) no **Azure App Service para Linux**,
+usando o crédito do Azure for Students. O site, o mapa, as contas, os encontros e a
+aba Dúvidas funcionam na nuvem. A leitura de cartazes continua só no computador com
+Ollama (veja [Limitações](#limitações)).
+
+## 1. Escolha do plano
+
+| Plano | Memória | Serve para o PontoAtivo? |
+|---|---|---|
+| F1 (gratuito) | 1 GB, 60 min de CPU por dia | Não: o PyTorch e o modelo de embeddings (E5) não cabem |
+| B1 | 1,75 GB | Talvez: o E5 base ocupa perto de 1,1 GB; teste e acompanhe a memória |
+| B2 | 3,5 GB | Sim, com folga |
+
+O custo sai do crédito da conta de estudante. Confira o valor atual na
+[calculadora de preços](https://azure.microsoft.com/pricing/calculator/) e **pare o
+aplicativo** (botão *Parar*) quando não estiver usando, para economizar crédito.
+
+Use **uma única instância** (sem *scale out*): o banco é SQLite e os limites de
+pedidos por IP ficam na memória do processo.
+
+## 2. Criar o App Service
+
+No portal da Azure: *Criar um recurso* → *Aplicativo Web*.
+
+- Publicar: **Código** · Pilha de runtime: **Python 3.11** · Sistema: **Linux**
+- Região: **Brazil South** (mais perto dos usuários)
+- Plano: B1 ou B2 (tabela acima)
+
+Depois de criado, em *Configurações* → *Configuração*:
+
+- **Comando de inicialização:** `bash scripts/azure-iniciar.sh`
+- **Somente HTTPS:** ativado
+
+## 3. Variáveis de ambiente (Configurações do aplicativo)
+
+As chaves ficam **só aqui**, nunca no Git. Troque `SEU-APP` pelo nome do aplicativo.
+
+| Nome | Valor | Para quê |
+|---|---|---|
+| `PONTOATIVO_PUBLIC_ORIGIN` | `https://SEU-APP.azurewebsites.net` | Aceita as ações do site e ativa o cookie `Secure` |
+| `PONTOATIVO_PROXY_CONFIAVEL` | `1` | Lê o IP real da pessoa no `X-Forwarded-For` da Azure (limites e login) |
+| `PONTOATIVO_ENCONTROS_DB` | `/home/data/encontros.sqlite3` | Banco fora do código; `/home` sobrevive a reinícios |
+| `HF_HOME` | `/home/cache/huggingface` | Guarda o modelo de embeddings entre reinícios |
+| `PONTOATIVO_LLM_PROVIDER` | `groq` | Sem Ollama na nuvem: barra do mapa e documentos usam a API |
+| `PONTOATIVO_LLM_API_KEY` | chave do Groq (plano gratuito) | |
+| `GEMINI_API_KEY` | chave do Gemini | Aba Dúvidas |
+| `PONTOATIVO_ORS_API_KEY` | chave do openrouteservice | Rotas a pé e de cadeira de rodas (opcional) |
+| `PONTOATIVO_ADMIN_PASSWORD` | senha de 8 a 64 caracteres | Conta admin (opcional) |
+| `PIP_EXTRA_INDEX_URL` | `https://download.pytorch.org/whl/cpu` | Instala o PyTorch só para CPU (bem menor) |
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true` | A Azure instala o `requirements.txt` na publicação |
+| `WEBSITES_CONTAINER_START_TIME_LIMIT` | `1800` | A primeira subida gera o índice do RAG e demora |
+
+Não defina `PONTOATIVO_HOST` nem `PORT`: o script de inicialização já ouve em
+`0.0.0.0` na porta que a Azure informa.
+
+## 4. Publicar o código
+
+O jeito mais simples é ligar o App Service ao GitHub em *Centro de Implantação* →
+*GitHub* → repositório `victoriafe-sa/PontoAtivo`, branch `main`. Cada push na `main`
+publica de novo. Quem conecta precisa ter acesso de administrador ao repositório.
+
+Na primeira inicialização, o script `scripts/azure-iniciar.sh`:
+
+1. gera o índice do RAG (`python -m pontoativo_rag.ingestao`), que não vai para o Git;
+2. inicia o servidor em `0.0.0.0:$PORT`.
+
+Acompanhe em *Monitoramento* → *Fluxo de log*. O site estará em
+`https://SEU-APP.azurewebsites.net`.
+
+## 5. Conferir depois de publicar
+
+- O mapa abre e o console do navegador não mostra erros de *Content-Security-Policy*.
+- Em *Ferramentas de desenvolvedor* → *Rede*, `locais.js` chega com `content-encoding: gzip`
+  (cerca de 0,2 MB em vez de 6,3 MB).
+- Criar conta, entrar, trocar senha e excluir conta funcionam.
+- A resposta de `/api/me` traz `strict-transport-security` (só aparece com a origem HTTPS).
+
+## Segurança que já vem no servidor
+
+- **Compressão gzip** dos arquivos do site: o primeiro acesso cai de ~9,5 MB para ~0,9 MB.
+- **Cabeçalhos:** `Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy`,
+  `Permissions-Policy` e, com HTTPS, `Strict-Transport-Security`.
+- **Limites por IP** (código em `src/pontoativo_rag/limites.py`), com resposta 429 e `Retry-After`:
+
+  | Rota | Limite por IP | Observação |
+  |---|---|---|
+  | Perguntas (mapa e Dúvidas) | 40 por minuto | |
+  | Leitura de cartaz | 20 a cada 10 min | |
+  | Rotas (openrouteservice) | 60 a cada 10 min | e 1.800 por dia no servidor todo (cota gratuita: 2.000) |
+  | Clima | 120 por minuto | já tem cache |
+  | Criação de conta | 20 por hora | |
+
+  Os números são folgados porque uma sala de aula inteira no mesmo Wi-Fi aparece com um
+  único IP. Ajuste em `limites_padrao()` se precisar.
+- **Contas:** senha de 8 a 64 caracteres; trocar a senha encerra as outras sessões;
+  a pessoa pode excluir a própria conta e tudo o que é dela (LGPD, art. 18).
+
+## Limitações
+
+- **Leitura de cartazes:** usa um modelo de visão no Ollama, que não roda no App Service.
+  Na nuvem, o envio de cartaz termina com uma mensagem de erro. Para mostrar essa
+  função na apresentação, rode o servidor no computador com Ollama.
+- **Backup:** o SQLite fica em `/home/data`. Baixe uma cópia de vez em quando pelo
+  *Kudu* (`https://SEU-APP.scm.azurewebsites.net` → *Debug console*).
+- **Notificações de clima (Web Push):** opcionais; exigem o extra `push` e uma chave
+  VAPID fora de `site/` (veja `docs/rag/como-rodar.md`).

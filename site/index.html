@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=mobile-5" />
+  <link rel="stylesheet" href="styles.css?v=seguranca-1" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -75,6 +75,7 @@
           <button type="button" id="account-contributions" hidden>Contribuições</button>
           <button type="button" id="account-agenda">Minha agenda</button>
           <button type="button" id="account-friends">Amigos <span class="account-badge" id="account-friends-badge" hidden></span></button>
+          <button type="button" id="account-security">Senha e exclusão da conta</button>
           <hr />
           <button type="button" id="meeting-logout">Sair da conta</button>
         </div>
@@ -379,7 +380,7 @@
       <form id="meeting-auth-form" autocomplete="off">
         <div class="meeting-dialog-heading"><h2 id="meeting-auth-title">Entrar</h2><button type="button" data-close-dialog aria-label="Fechar acesso à conta">✕</button></div>
         <label>Usuário<input name="login" autocomplete="username" pattern="[A-Za-z0-9_.-]{3,50}" minlength="3" maxlength="50" required /><small>De 3 a 50 letras, números, pontos ou traços.</small></label>
-        <label>Senha<input name="senha" type="password" autocomplete="current-password" maxlength="128" aria-describedby="meeting-password-hint" required /><small id="meeting-password-hint" hidden>De 8 a 12 caracteres.</small></label>
+        <label>Senha<input name="senha" type="password" autocomplete="current-password" maxlength="128" aria-describedby="meeting-password-hint" required /><small id="meeting-password-hint" hidden>De 8 a 64 caracteres. Uma frase fácil de lembrar é uma boa senha.</small></label>
         <div id="meeting-registration" hidden>
           <label>Apelido público<input name="apelido" minlength="2" maxlength="50" autocomplete="nickname" /><small>Seu apelido aparece nos encontros que você organizar.</small></label>
           <label>Sua faixa etária<select name="idade"><option value="">Selecione</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-59</option><option>60+</option></select><small>Ao criar a conta, você declara ter 18 anos ou mais.</small></label>
@@ -439,6 +440,26 @@
         <p id="pref-status" class="meetings-status" role="status"></p>
         <button type="submit" class="btn btn-primary">Salvar</button>
         <button type="button" id="pref-clear">Apagar preferências</button>
+      </form>
+    </dialog>
+
+    <dialog id="security-dialog" class="meeting-dialog" aria-labelledby="security-title">
+      <div class="meeting-dialog-heading"><h2 id="security-title">Senha e exclusão da conta</h2><button type="button" data-close-dialog aria-label="Fechar senha e exclusão da conta">✕</button></div>
+      <form id="password-form">
+        <h3>Trocar a senha</h3>
+        <label>Senha atual<input name="senha_atual" type="password" autocomplete="current-password" maxlength="128" required /></label>
+        <label>Senha nova<input name="senha_nova" type="password" autocomplete="new-password" minlength="8" maxlength="64" required /><small>De 8 a 64 caracteres. Ao trocar, as outras sessões abertas são encerradas.</small></label>
+        <p id="password-status" class="meetings-status" role="status"></p>
+        <button type="submit" class="btn btn-primary">Trocar senha</button>
+      </form>
+      <hr />
+      <form id="delete-account-form">
+        <h3>Excluir minha conta</h3>
+        <p class="pref-help">Apaga para sempre sua conta, suas preferências, amizades, notas, bloqueios e os encontros que você organiza. Não dá para desfazer.</p>
+        <label>Digite sua senha para confirmar<input name="senha" type="password" autocomplete="current-password" maxlength="128" required /></label>
+        <label class="pref-gender-visibility"><input type="checkbox" name="confirmo" required /> Entendo que a exclusão é definitiva.</label>
+        <p id="delete-account-status" class="meetings-status" role="status"></p>
+        <button type="submit" class="btn btn-danger">Excluir minha conta</button>
       </form>
     </dialog>
 
@@ -914,7 +935,7 @@
   <script src="data/seguranca-ras.js" defer></script>
   <script src="app.js?v=mobile-3" defer></script>
   <script src="chat.js?v=refatoracao" defer></script>
-  <script src="encontros.js?v=consulta-usuarios" defer></script>
+  <script src="encontros.js?v=seguranca-1" defer></script>
   <script src="amigos.js?v=consulta-usuarios" defer></script>
 </body>
 </html>

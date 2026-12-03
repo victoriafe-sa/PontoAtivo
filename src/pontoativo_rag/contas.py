@@ -25,7 +25,8 @@ SPORTS = (
 MAX_SPORTS = 5
 ADMIN_LOGIN = "admin"
 PASSWORD_MIN = 8
-PASSWORD_MAX = 12
+# Até 64: cabe uma frase-senha, que é mais fácil de lembrar e mais difícil de adivinhar.
+PASSWORD_MAX = 64
 
 
 def password_hash(password, salt=None):
@@ -230,6 +231,70 @@ class Accounts:
                 return None
             preferences = _read_preferences(db, row["id"]) if row["login"] != ADMIN_LOGIN else None
             return public_user(row, preferences)
+
+    def _check_password(self, db, user_id, password, address, purpose):
+        """Confere a senha atual com o mesmo limite de 5 erros em 15 minutos do login."""
+        key = hashlib.sha256(f"{address}|{purpose}|{user_id}".encode()).hexdigest()
+        now = time.time()
+        db.execute("DELETE FROM login_attempts WHERE expires < ?", (now,))
+        attempt = db.execute("SELECT count FROM login_attempts WHERE key=?", (key,)).fetchone()
+        if attempt and attempt["count"] >= 5:
+            raise ApiError(429, "Muitas tentativas. Aguarde 15 minutos para tentar novamente.")
+        row = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+        stored = row["password"] if row else self.dummy_password
+        ok = (isinstance(password, str) and len(password) <= 128
+              and hmac.compare_digest(password_hash(password, stored.split(":")[0]), stored))
+        if not (row and ok):
+            db.execute("""INSERT INTO login_attempts VALUES(?,1,?)
+                          ON CONFLICT(key) DO UPDATE SET count=count+1""", (key, now + 900))
+            return None
+        db.execute("DELETE FROM login_attempts WHERE key=?", (key,))
+        return row
+
+    def change_password(self, user_id, current, new, address):
+        """Troca a senha, encerra as outras sessões e devolve uma sessão nova."""
+        if not isinstance(new, str) or not PASSWORD_MIN <= len(new) <= PASSWORD_MAX:
+            raise ApiError(400, f"Escolha uma senha nova de {PASSWORD_MIN} a {PASSWORD_MAX} caracteres.")
+        if new == current:
+            raise ApiError(400, "A senha nova deve ser diferente da atual.")
+        with self.db.transaction() as db:
+            row = self._check_password(db, user_id, current, address, "senha")
+            if row is not None:
+                db.execute("UPDATE users SET password=? WHERE id=?", (password_hash(new), user_id))
+                db.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+                return _open_session(db, user_id, time.time())
+        raise ApiError(403, "A senha atual está incorreta.")
+
+    def delete_account(self, user_id, password, address):
+        """Apaga a conta e tudo o que é da pessoa (LGPD, art. 18, VI).
+
+        Encontros que ela organizava são apagados junto; nas amizades, notas e
+        bloqueios, as linhas com ela somem, e as médias dos outros se recalculam."""
+        with self.db.transaction() as db:
+            if self._check_password(db, user_id, password, address, "exclusao") is None:
+                ok = False
+            else:
+                ok = True
+                own = [r["id"] for r in db.execute("SELECT id FROM events WHERE organizer=?", (user_id,))]
+                for event_id in own:
+                    db.execute("DELETE FROM avisos_clima WHERE event_id=?", (event_id,))
+                    db.execute("DELETE FROM previsoes_encontros WHERE event_id=?", (event_id,))
+                    db.execute("DELETE FROM event_requests WHERE event_id=?", (event_id,))
+                    db.execute("DELETE FROM members WHERE event_id=?", (event_id,))
+                    db.execute("DELETE FROM events WHERE id=?", (event_id,))
+                db.execute("DELETE FROM avisos_clima WHERE user_id=?", (user_id,))
+                db.execute("DELETE FROM members WHERE user_id=?", (user_id,))
+                db.execute("DELETE FROM event_requests WHERE user_id=?", (user_id,))
+                db.execute("DELETE FROM preferences WHERE user_id=?", (user_id,))
+                db.execute("DELETE FROM friendships WHERE user_a=? OR user_b=? OR requester=?",
+                           (user_id, user_id, user_id))
+                db.execute("DELETE FROM notas WHERE rater=? OR rated=?", (user_id, user_id))
+                db.execute("DELETE FROM blocks WHERE blocker=? OR blocked=?", (user_id, user_id))
+                db.execute("DELETE FROM inscricoes_push WHERE user_id=?", (user_id,))
+                db.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+                db.execute("DELETE FROM users WHERE id=? AND login<>?", (user_id, ADMIN_LOGIN))
+        if not ok:
+            raise ApiError(403, "A senha está incorreta.")
 
     def logout(self, token):
         with self.db.transaction() as db:
