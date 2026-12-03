@@ -9,8 +9,8 @@
 - Chegaram **3 respostas oficiais** (Secretaria de Esporte e Brasília Ambiental) a pedidos feitos pela Lei de Acesso à Informação (LAI), de novembro de 2026.
 - Elas viraram **3 fontes novas do assistente das Dúvidas** (DOC-026, DOC-027 e DOC-028). A base passou de **25 para 28 documentos**.
 - Agora o assistente responde, citando a fonte oficial, sobre o **Parque da Cidade** (equipamentos e horário das quadras), os **6 estádios** da Secretaria (inclusive o Defelê, que não existia no sistema) e o **funcionamento atualizado dos Centros Olímpicos**.
-- **Conferimos os locais do mapa** contra os documentos: os 12 Centros Olímpicos estão certos. Há **3 locais que não estão no mapa** e **3 com diferenças** a revisar (detalhes na [seção 5](#5-os-locais-do-mapa-estao-certos)).
-- **Nada foi mudado no mapa** nesta atualização. As correções sugeridas estão na [seção 8](#8-o-que-falta-fazer).
+- **Conferimos os locais do mapa** contra os documentos: os 12 Centros Olímpicos estão certos. Havia **3 locais fora do mapa** e **3 com diferenças** (detalhes na [seção 5](#5-os-locais-do-mapa-estão-certos)).
+- **O mapa foi corrigido** ([seção 6](#6-correção-do-mapa)): entraram o **Estádio JK** e o **Pavilhão de Exposições** (com pino) e o **Estádio Defelê** (com endereço, ainda sem pino); Rorizão, Augustinho Lima e Ginásio de Samambaia passaram a usar o endereço oficial. O mapa foi de 3.912 para **3.915 locais**.
 
 ---
 
@@ -142,11 +142,51 @@ dos despachos (por exemplo, o "Parque Urbano do Abadião" e o "Parque Urbano Joa
 Domingos Roriz"); eles foram ignorados na conferência.
 
 Arquivos: [lista de locais conferidos](locais_conferidos.json) ·
-[resultado completo](resultado_conferencia.json) · [script](conferir_locais.js)
+[resultado antes da correção](resultado_conferencia.json) · [script](conferir_locais.js)
 
 ---
 
-## 6. As transcrições estão fiéis?
+## 6. Correção do mapa
+
+Feita pela curadoria, sem editar o mapa à mão: as mudanças estão em
+[`curadoria/data/curadoria/espacos_sel_lai.json`](../../../../curadoria/data/curadoria/espacos_sel_lai.json),
+aplicadas por um passo novo do gerador (`apply_sel_lai` em `curadoria/ferramentas/gerar_base.py`), com a
+fonte nova `sel_df_lai_2026` em `fontes.json`. O mapa foi publicado com `gerar_base.py --publish`, que valida
+cada registro, e a lista da agenda de encontros foi exportada de novo.
+
+| Local | O que mudou | Pino |
+|---|---|---|
+| **Estádio Juscelino Kubitschek (JK)** · Paranoá | **Novo no mapa**, endereço oficial "Quadra 01, Área Especial, Estádio JK" | ✅ OpenStreetMap, pelo nome exato (estádio cadastrado no Paranoá) |
+| **Pavilhão de Exposições do Parque da Cidade** · Plano Piloto | **Novo no mapa**, endereço oficial "Parque da Cidade" | ✅ OpenStreetMap ("Expobrasília – Pavilhão de Exposições do Parque da Cidade", SRPS) |
+| **Estádio Ciro Machado do Espírito Santo (Defelê)** · Plano Piloto | **Novo na base**, endereço oficial "Vila Planalto, Acampamento DFL, Trecho 10, Rua Nova" | ⏳ Sem pino: não foi encontrado no OpenStreetMap (por nome nem por endereço). Fica como "localização pendente" |
+| Estádio Joaquim Domingos Roriz (Rorizão) | Endereço: "Avenida Central, ADE Sul" → **"Centro Urbano, QR 301, Samambaia Sul"** | ✅ Mantido |
+| Estádio Augustinho Lima | Endereço: "Quadra 14, Vila Dnocs" → **"Setor Esportivo"** | ✅ Mantido |
+| Ginásio de Esportes de Samambaia | Endereço: (vazio) → **"Quadra 301"** | ⏳ Continua sem pino: não foi encontrado no OpenStreetMap |
+
+**Por que alguns locais ficaram sem pino:** pela regra da curadoria, um pino só é publicado quando a origem
+da coordenada é conhecida. Chutar um ponto na Vila Planalto ou em Samambaia poderia levar alguém ao lugar
+errado. Os dois locais aparecem na lista e na busca, com o endereço oficial.
+
+**Por que os endereços do Rorizão e do Augustinho Lima eram diferentes:** o mapa usava o endereço que o
+OpenStreetMap devolveu junto com o pino. O pino continua o mesmo (o estádio foi achado pelo nome exato);
+só o texto do endereço passou a ser o oficial.
+
+**Conferência depois da correção** ([resultado](resultado_conferencia_depois.json)):
+
+| | Antes | Depois |
+|---|---:|---:|
+| Locais do despacho (21) com endereço igual ao oficial ou compatível | 15 | **21** |
+| Locais fora do mapa | 3 | **0** |
+| Locais sem pino | 1 | **2** (Defelê e Ginásio de Samambaia) |
+| Pinos na região administrativa certa | 17 de 17 | **19 de 19** |
+
+O mapa também foi conferido no navegador: a base carrega com 3.915 locais, sem erros no console, e a busca
+"Estádio JK" mostra o pino no Paranoá. O arquivo `locais.js` passou a ser carregado com versão
+(`data/locais.js?v=lai-1`), para os navegadores não ficarem com a base antiga em cache.
+
+---
+
+## 7. As transcrições estão fiéis?
 
 | Fonte | Como conferimos | Resultado |
 |---|---|---|
@@ -156,21 +196,23 @@ Arquivos: [lista de locais conferidos](locais_conferidos.json) ·
 
 ---
 
-## 7. Testes automáticos
+## 8. Testes automáticos
 
-`python -m pytest -q` → 498 testes aprovados (3 pulados por recursos opcionais).
-A ingestão carregou as 28 fontes sem erro.
+- `python -m pytest -q` → 498 testes aprovados (3 pulados por recursos opcionais).
+- Curadoria: `python3 -B -m unittest discover -s ferramentas/tests` → 67 testes aprovados, incluindo 3 novos para esta correção (`test_espacos_sel_lai.py`).
+- Os testes `teste-curadoria.mjs` e `teste-campos.mjs` precisam de um Chrome controlado na porta 9334 e não foram executados.
+- A ingestão carregou as 28 fontes sem erro.
 
 ---
 
-## 8. O que falta fazer
+## 9. O que falta fazer
 
 | # | O que fazer | Por quê | Esforço |
 |---|---|---|---|
 | 1 | **Rodar `python -m pontoativo_rag.ingestao` depois do merge** | O índice de busca não vai para o GitHub; sem isso, o assistente não vê as fontes novas | 20 s |
-| 2 | **Pôr no mapa o Estádio Defelê, o Estádio JK e o Pavilhão de Exposições**, com a localização conferida no OpenStreetMap | São espaços oficiais da Secretaria que faltam no mapa | Médio |
-| 3 | **Dar coordenadas ao Ginásio de Esportes de Samambaia** (Quadra 301) | Hoje ele não aparece como pino | Baixo |
-| 4 | **Conferir o endereço do Rorizão e do Augustinho Lima** com o portal da Secretaria (esporte.df.gov.br/espacos-esportivos) | Mapa e despacho dizem endereços diferentes | Baixo |
+| 2 | ✅ Feito: Estádio JK e Pavilhão de Exposições no mapa; Defelê na base | — | — |
+| 3 | **Achar a localização do Estádio Defelê e do Ginásio de Samambaia** (visita, foto ou contato com a SEL-DF) e dar pino aos dois | Não estão no OpenStreetMap; hoje aparecem sem pino | Baixo |
+| 4 | ✅ Feito: Rorizão, Augustinho Lima e Ginásio de Samambaia com o endereço oficial | — | — |
 | 5 | **Usar os links do IBRAM como fonte nova**: a página de horários dos parques e a tabela de Unidades de Conservação de agosto de 2026 | O despacho só aponta para eles; com os documentos, o assistente responderia o horário de cada parque | Médio |
 | 6 | **Pedir à SUBCOP a versão completa das tabelas** (sem o corte na margem) | Completar os trechos marcados como cortados | Baixo (novo pedido LAI) |
 | 7 | **Revisar a fonte antiga de horário dos COPs (DOC-012, 2022)** | Agora existe uma resposta oficial de 2026 | Baixo |
