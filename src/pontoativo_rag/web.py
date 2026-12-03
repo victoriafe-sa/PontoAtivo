@@ -170,7 +170,7 @@ class Chat:
         with self.lock:
             if self.pipeline is None:
                 self.pipeline = criar_fluxo_documental(self.settings)
-            answer, _ = self.pipeline.responder(question)
+        answer, _ = self.pipeline.responder(question)
         # Recuperação sem geração é diagnóstico, não uma resposta para a pessoa.
         # Apenas fontes efetivamente citadas em uma resposta entram na interface.
         sources = answer.cited if answer.mode == "rag" else []

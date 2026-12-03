@@ -2,6 +2,8 @@
 
 import argparse
 import json
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
@@ -102,13 +104,43 @@ def medir(caso, pergunta, trechos, config):
     }
 
 
+def preparar_usuario(barreira):
+    global largada
+    largada = barreira
+
+
+def medir_usuario(usuario, caso, trechos, cfg):
+    # Cada processo mantém seu próprio cliente, fluxo e registro HTTP.
+    largada.wait(timeout=90)
+    return {"usuario": usuario, **medir(caso, CASOS[caso], trechos, cfg)}
+
+
+def rodada_simultanea(casos, usuarios, contextos, cfg, salvar):
+    contexto = get_context("spawn")
+    barreira = contexto.Barrier(usuarios)
+    with ProcessPoolExecutor(usuarios, mp_context=contexto, initializer=preparar_usuario,
+                             initargs=(barreira,)) as pool:
+        for lote, inicio in enumerate(range(0, len(casos), usuarios), 1):
+            tarefas = []
+            for usuario in range(usuarios):
+                caso = casos[(inicio + usuario) % len(casos)]
+                tarefas.append(pool.submit(medir_usuario, usuario + 1, caso,
+                                           contextos[CASOS[caso]], cfg))
+            for tarefa in tarefas:
+                salvar({"usuarios_simultaneos": usuarios, "lote": lote, **tarefa.result()})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provedor", choices=("ollama", "groq", "ambos"), default="ambos")
     parser.add_argument("--caso", choices=CASOS, action="append")
     parser.add_argument("--modelo-gemma")
     parser.add_argument("--saida", type=Path, required=True)
+    parser.add_argument("--usuarios", type=int, default=1,
+                        help="Consultas documentais simultâneas por provedor")
     args = parser.parse_args()
+    if args.usuarios < 1:
+        parser.error("--usuarios deve ser positivo")
 
     config = Settings.from_env()
     provedores = ("ollama", "groq") if args.provedor == "ambos" else (args.provedor,)
@@ -131,6 +163,12 @@ def main():
             print(linha, flush=True)
             saida.write(linha + "\n")
             saida.flush()
+
+        if args.usuarios > 1:
+            for provedor in provedores:
+                cfg = config_local if provedor == "ollama" else config_groq
+                rodada_simultanea(list(args.caso or CASOS), args.usuarios, contextos, cfg, salvar)
+            return
 
         if "ollama" in provedores:
             from pontoativo_rag.web import Chat

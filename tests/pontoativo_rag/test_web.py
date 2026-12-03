@@ -2,6 +2,7 @@ import json
 import threading
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -48,6 +49,26 @@ def _chunk(index: int, text: str = "Trecho do documento.") -> RetrievedChunk:
 @pytest.fixture
 def chat(tmp_path: Path) -> web.Chat:
     return web.Chat(Settings.from_env(root=tmp_path))
+
+
+def test_duvidas_atende_usuarios_simultaneos(chat, monkeypatch):
+    encontro = threading.Barrier(3)
+    criacoes = []
+
+    def responder(pergunta):
+        encontro.wait(timeout=5)
+        return SimpleNamespace(mode="rag", answer=pergunta, cited=[], provenance={}), 0
+
+    def criar(settings):
+        criacoes.append(settings)
+        return SimpleNamespace(responder=responder)
+
+    monkeypatch.setattr(coordenador, "criar_fluxo_documental", criar)
+    perguntas = ["É acessível?", "Como começo a correr?", "Quem pode participar?"]
+    with ThreadPoolExecutor(3) as pool:
+        respostas = list(pool.map(lambda p: chat.answer(p, foco="duvidas"), perguntas))
+    assert [r["resposta"] for r in respostas] == perguntas
+    assert criacoes == [chat.settings]
 
 
 def _use_rag(monkeypatch, answer: GroundedAnswer) -> list:

@@ -79,3 +79,35 @@ e fez duas respostas ultrapassarem 60 s.
 
 Os provedores continuam selecionáveis pela configuração existente.
 A decisão vale para os modelos, a máquina e os três casos avaliados.
+
+## Rodada simultânea de 3 de dezembro de 2026
+
+Para repetir na raiz do projeto, escolha um arquivo de saída novo:
+
+```sh
+python experimentos/comparacao-modelos/comparar.py --usuarios 3 --modelo-gemma gemma4:12b --saida experimentos/comparacao-modelos/nova-rodada-simultanea.jsonl
+```
+
+Cada provedor recebe um lote com as mesmas três perguntas. Uma barreira libera
+os três usuários juntos. Cada processo executa o fluxo documental com os trechos
+fixos da rodada anterior e registra suas próprias tentativas HTTP, incluindo as
+correções e a validação. Os processos medem a latência desde a entrada no fluxo.
+A preparação do índice e o transporte entre navegador e aplicação ficam fora
+dessa medição. O provedor pode enfileirar as chamadas internamente.
+
+Com outros valores de `--usuarios`, o script percorre os casos selecionados em
+lotes e volta ao primeiro caso para completar o último lote. Sem essa opção,
+continua disponível a comparação sequencial original, incluindo o Mapa.
+
+[Resultados individuais e tentativas HTTP](issue-51-concorrencia-2026-12-03.jsonl)
+
+| Provedor | Caso | Tempo (s) | Aprovada | HTTP 429 | Timeouts |
+|---|---|---:|---|---:|---:|
+| ollama | clara | 180.01 | Não | 0 | 1 |
+| ollama | sem_informacao | 180.02 | Não | 0 | 1 |
+| ollama | ambigua | 180.01 | Não | 0 | 1 |
+| groq | clara | 1.54 | Não | 1 | 0 |
+| groq | sem_informacao | 39.52 | Não | 2 | 0 |
+| groq | ambigua | 19.41 | Não | 2 | 0 |
+
+Os dois provedores ficaram em 0/3 aprovações. No Gemma, cada consulta recebeu uma primeira resposta HTTP 200 e depois esgotou o prazo. No Groq, os casos claro e ambíguo terminaram com HTTP 429, e o caso sem informação terminou com reprovação do validador. Esta rodada não demonstrou atendimento satisfatório de três usuários simultâneos em nenhuma das configurações.
