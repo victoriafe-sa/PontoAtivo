@@ -188,3 +188,58 @@ class OpenAIClient(TransporteHTTP):
             raise LLMUnavailable("API de linguagem indisponível; confira a configuração e a cota.") from None
 
 
+
+
+class GeminiClient(TransporteHTTP):
+    model = "gemini-3.5-flash-lite"
+    base_url = "https://generativelanguage.googleapis.com/v1beta"
+
+    def __init__(self, chave, config, *, retry_503=True, registrar_retry=None):
+        self.retry_503 = retry_503
+        self.model = config.llm_api_model
+        self.registrar_retry = registrar_retry
+        import httpx
+        self.http = httpx.Client(headers={"x-goog-api-key": chave})
+        self.timeout_seconds = config.llm_api_timeout
+        self.max_tokens = config.llm_api_max_tokens
+
+    def complete(self, system, user, *, schema=None, timeout_seconds=None):
+        import httpx
+        if not self.http.headers.get("x-goog-api-key"):
+            raise LLMUnavailable("Configure GEMINI_API_KEY no servidor.")
+        geracao = {"temperature": 0, "maxOutputTokens": self.max_tokens}
+        if schema:
+            geracao.update(responseMimeType="application/json", responseJsonSchema=schema)
+        try:
+            url = f"{self.base_url}/models/{self.model}:generateContent"
+            payload = {"systemInstruction": {"parts": [{"text": system}]},
+                       "contents": [{"role": "user", "parts": [{"text": user}]}],
+                       "generationConfig": geracao}
+            limite = timeout_seconds or self.timeout_seconds
+            prazo = time.monotonic() + limite
+            resposta = self.http.post(url, json=payload, timeout=limite)
+            if resposta.status_code == 503 and self.retry_503 and prazo - time.monotonic() > 1:
+                from .execucao import _atual
+                orcamento = _atual.get()
+                if orcamento is not None:
+                    orcamento.reservar(system, user)
+                inicio_retry = time.monotonic()
+                time.sleep(1)
+                restante = prazo - time.monotonic()
+                if restante <= 0:
+                    raise LLMUnavailable("Prazo esgotado antes da repetição.")
+                status = None
+                try:
+                    resposta = self.http.post(url, json=payload, timeout=restante)
+                    status = resposta.status_code
+                finally:
+                    if self.registrar_retry:
+                        self.registrar_retry({"http": status, "tempo_s": round(time.monotonic() - inicio_retry, 2)})
+            resposta.raise_for_status()
+            candidato = resposta.json()["candidates"][0]
+            if candidato["finishReason"] != "STOP":
+                raise LLMUnavailable("Gemini não concluiu a resposta.")
+            return "".join(p.get("text", "") for p in candidato["content"]["parts"]
+                           if not p.get("thought"))
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+            raise LLMUnavailable("Falha ao obter resposta do Gemini.") from exc

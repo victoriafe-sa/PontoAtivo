@@ -1,5 +1,6 @@
 """Montagem dos recursos compartilhados pelas consultas documentais."""
 
+from .clientes_llm import GeminiClient
 from .configuracao import Settings
 from .execucao import ClienteControlado
 from .geracao import LLMClient, OllamaClient, OpenAIClient
@@ -26,7 +27,9 @@ def criar_recuperador(settings: Settings, *, reranker: str = "hibrido") -> Retri
 
 
 def criar_cliente(settings: Settings, *, num_predict: int | None = None, model: str | None = None) -> LLMClient:
-    if settings.llm_provider in {"openai", "groq"}:
+    if settings.llm_provider == "gemini":
+        cliente = GeminiClient(settings.gemini_api_key, settings)
+    elif settings.llm_provider in {"openai", "groq"}:
         cliente = OpenAIClient(settings.llm_api_url, model or settings.llm_api_model, settings.llm_api_key,
                             settings.llm_api_timeout, settings.llm_api_max_tokens, settings.llm_provider)
     else:

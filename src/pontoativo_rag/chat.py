@@ -2,6 +2,7 @@
 import json
 import re
 import unicodedata
+from dataclasses import replace
 from threading import Lock
 from .agentes.imagem import MAX_BYTES
 from .agentes.interpretacao import AgenteInterpretacao
@@ -103,16 +104,18 @@ class Chat:
         )
         self.model = controlar_cliente(self.model, settings)
         self.pipeline = None
+        self.pipeline_mapa = None
         self.lock = Lock()
         self.poster_agents = None
         self.poster_lock = Lock()
 
     def close(self):
         clientes = [self.model]
-        if self.pipeline is not None:
-            clientes.append(self.pipeline.cliente)
-            if self.pipeline.validacao is not None:
-                clientes.append(self.pipeline.validacao.cliente)
+        for pipeline in (self.pipeline, self.pipeline_mapa):
+            if pipeline is not None:
+                clientes.append(pipeline.cliente)
+                if pipeline.validacao is not None:
+                    clientes.append(pipeline.validacao.cliente)
         if self.poster_agents is not None:
             clientes.extend([self.poster_agents[0].cliente, self.poster_agents[1]])
         vistos = set()
@@ -173,15 +176,27 @@ class Chat:
         from .agentes.coordenador import criar_fluxo_documental
 
         with self.lock:
-            if self.pipeline is None:
-                self.pipeline = criar_fluxo_documental(self.settings)
-        answer, _ = self.pipeline.responder(question)
-        # Recuperação sem geração é diagnóstico, não uma resposta para a pessoa.
-        # Apenas fontes efetivamente citadas em uma resposta entram na interface.
+            if route == "duvidas":
+                if self.pipeline is None:
+                    settings = replace(self.settings, llm_provider="gemini",
+                                       llm_api_model="gemini-3.5-flash-lite", llm_validation_model="",
+                                       llm_simultaneas=self.settings.duvidas_simultaneas)
+                    self.pipeline = criar_fluxo_documental(settings)
+                pipeline = self.pipeline
+            else:
+                if self.pipeline_mapa is None:
+                    self.pipeline_mapa = criar_fluxo_documental(self.settings)
+                pipeline = self.pipeline_mapa
+        answer, _ = pipeline.responder(question)
         sources = answer.cited if answer.mode == "rag" else []
+        consulta = route == "duvidas" and answer.mode == "recuperacao_sem_geracao"
+        if consulta:
+            sources = answer.retrieved
         text = answer.answer
         if answer.mode == "recuperacao_sem_geracao":
             text = "Não consegui responder agora. Tente novamente em instantes."
+            if sources:
+                text = "Não consegui concluir a resposta. Você pode consultar os trechos abaixo."
         elif answer.mode == "abstencao":
             text = "Não encontrei informações suficientes nas fontes disponíveis para responder à sua pergunta."
         return {
@@ -195,7 +210,7 @@ class Chat:
                     "titulo": chunk.title,
                     "url": chunk.location,
                     "paginas": chunk.pages,
-                    "trecho": "",
+                    "trecho": chunk.text[:600] if consulta else "",
                 }
                 for chunk in sources
             ],

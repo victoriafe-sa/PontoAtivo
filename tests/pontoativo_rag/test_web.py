@@ -68,7 +68,9 @@ def test_duvidas_atende_usuarios_simultaneos(chat, monkeypatch):
     with ThreadPoolExecutor(3) as pool:
         respostas = list(pool.map(lambda p: chat.answer(p, foco="duvidas"), perguntas))
     assert [r["resposta"] for r in respostas] == perguntas
-    assert criacoes == [chat.settings]
+    assert len(criacoes) == 1
+    assert criacoes[0].llm_provider == "gemini"
+    assert criacoes[0].llm_api_model == "gemini-3.5-flash-lite"
 
 
 def _use_rag(monkeypatch, answer: GroundedAnswer) -> list:
@@ -246,8 +248,12 @@ def test_falha_de_geracao_nao_expoe_diagnostico_ou_trechos(chat, monkeypatch, fo
 
     result = chat.answer("q", foco=foco)
 
-    assert result["fontes"] == []
-    assert result["resposta"] == "Não consegui responder agora. Tente novamente em instantes."
+    if foco == "duvidas":
+        assert [f["trecho"] for f in result["fontes"]] == [c.text[:600] for c in retrieved]
+        assert "consultar" in result["resposta"]
+    else:
+        assert result["fontes"] == []
+        assert result["resposta"] == "Não consegui responder agora. Tente novamente em instantes."
     assert result["modo"] == "recuperacao_sem_geracao"
 
 

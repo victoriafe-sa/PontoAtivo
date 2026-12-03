@@ -170,7 +170,7 @@ function showDocumentAnswer(result, target = "#ask-answer") {
   if (!result.fontes.length) return;
   const heading = document.createElement("p");
   heading.className = "cite-heading";
-  heading.textContent = "Fontes";
+  heading.textContent = result.modo === "recuperacao_sem_geracao" ? "Fontes para consulta" : "Fontes";
   const list = document.createElement("ol");
   list.className = "cite-list";
   for (const source of result.fontes) {

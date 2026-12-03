@@ -87,6 +87,8 @@ class Settings:
     ollama_map_model: str = ""
     # Modelo com visão que lê os cartazes enviados no site; vazio = o mesmo das respostas.
     ollama_image_model: str = ""
+    gemini_api_key: str = field(default="", repr=False)
+    duvidas_simultaneas: int = 3
     llm_provider: str = "ollama"
     llm_api_url: str = "https://api.openai.com/v1"
     llm_api_key: str = field(default="", repr=False)
@@ -126,6 +128,8 @@ class Settings:
             llm_fila=_env_int("PONTOATIVO_LLM_FILA", 4, minimum=0),
             llm_max_chamadas=_env_int("PONTOATIVO_LLM_MAX_CHAMADAS", 8),
             llm_max_caracteres=_env_int("PONTOATIVO_LLM_MAX_CARACTERES", 24000),
+            gemini_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY", ""),
+            duvidas_simultaneas=_env_int("PONTOATIVO_DUVIDAS_SIMULTANEAS", 3),
             llm_provider=provider,
             llm_api_url=(os.getenv("PONTOATIVO_LLM_API_URL") or ("https://api.groq.com/openai/v1" if provider == "groq" else "https://api.openai.com/v1")).rstrip("/"),
             llm_api_key=os.getenv("PONTOATIVO_LLM_API_KEY", ""),

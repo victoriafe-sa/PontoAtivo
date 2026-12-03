@@ -7,8 +7,9 @@ Big Idea "Qualidade de Vida"**.
 - **Mapa:** 3.898 locais (PECs, quadras, campos, parques, 798 parquinhos, Centros Olímpicos e
   espaços comunitários), com filtros e informações de acessibilidade.
 - **Assistente:** busca em 25 documentos oficiais com embeddings
-  multilingual-E5 no Chroma e responde com o Gemma 4 pelo Ollama, citando as
-  fontes e dizendo "não sei" quando elas não bastam.
+  multilingual-E5 no Chroma e usa um fluxo de interpretação, pesquisa, análise
+  e validação para responder com fontes. A aba Dúvidas usa o Gemini 3.5 Flash-Lite para analisar e validar respostas textuais. Perguntas ambíguas podem receber pedido de esclarecimento
+  antes da busca; evidência insuficiente resulta em abstenção.
 - **Encontros:** contas, preferências e agenda para marcar atividades e
   encontrar parceiros.
 
@@ -20,7 +21,7 @@ tempo real.
 | Pasta | O que tem |
 |---|---|
 | [`src/pontoativo_rag/`](src/pontoativo_rag/) | **Sistema principal:** RAG, servidor web, chat, contas e encontros |
-| [`site/`](site/) | O mapa web (HTML, JavaScript, estilos e a base `data/locais.js`) |
+| [`site/`](site/) | Mapa em `app.js`, interface do assistente em `chat.js`, HTML, estilos e base `data/locais.js` |
 | [`curadoria/`](curadoria/) | Ferramentas e dados que montam e validam a base de locais do mapa |
 | [`dados/rag/`](dados/rag/) | Fontes do assistente, [catálogo](dados/rag/catalogo.csv) e perguntas de avaliação |
 | [`dados/mapa/seduh/`](dados/mapa/seduh/) | Cadastro geográfico da SEDUH usado no mapa |
@@ -35,9 +36,32 @@ tempo real.
 
 ## Instalação
 
-A verificação original foi feita com **Python 3.13 no Windows**. Para executar no **macOS (Terminal com zsh ou bash)**, use as instruções abaixo. As dependências estão em [requirements.txt](requirements.txt): PyTorch, sentence-transformers e Chroma.
+O projeto aceita **Python 3.11 a 3.13**. A versão indicada em
+[.python-version](.python-version) e usada pela CI é **3.11**.
 
-### macOS
+| Arquivo | Função |
+|---|---|
+| [`.python-version`](.python-version) | Versão do interpretador usada como referência no desenvolvimento |
+| [`pyproject.toml`](pyproject.toml) | Metadados, dependências permitidas, comandos e configurações das ferramentas |
+| [`uv.lock`](uv.lock) | Versões resolvidas das dependências para instalação reproduzível com uv |
+| [`requirements.txt`](requirements.txt) | Entrada alternativa para pip, que instala o projeto com o extra `dev` |
+
+Mantenha os quatro arquivos. O `uv.lock` complementa o `pyproject.toml`;
+a instalação com pip não lê o lock.
+
+### Instalação com uv
+
+Com `uv` já instalado, execute na raiz do repositório:
+
+```bash
+uv sync --frozen --extra dev --python 3.11
+```
+
+O comando prepara `.venv` usando a resolução de `uv.lock`. Python 3.13 também
+é aceito: nesse caso, substitua `--python 3.11` por `--python 3.13`.
+Os comandos de execução abaixo usam diretamente o Python de `.venv`.
+
+### Alternativa com pip — macOS
 
 Na raiz do repositório:
 
@@ -57,7 +81,7 @@ O `requirements.txt` já inclui `torch`, portanto não é necessário instalá-l
 
 Não é necessário ativar o ambiente virtual: todos os comandos de execução abaixo chamam diretamente o Python de `.venv`. Execute cada etapa somente se a anterior terminar sem erros. Se aparecer `No matching distribution found`, confira qual dependência falhou e sua compatibilidade com a versão do Python e a arquitetura do Mac antes de recriar o ambiente.
 
-### Windows (PowerShell)
+### Alternativa com pip — Windows (PowerShell)
 
 ```powershell
 py -3.11 -m venv .venv
@@ -66,21 +90,29 @@ py -3.11 -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements.txt
 ```
 
-Os exemplos seguintes são para **macOS**. No Windows, substitua `.venv/bin/python` por `.venv/Scripts/python.exe`; as variáveis do modo offline têm comandos próprios, indicados naquela seção.
+Os exemplos seguintes são para **macOS**. No Windows, substitua `.venv/bin/python` por `.venv/Scripts/python.exe`.
 
-No modo local padrão, não são necessárias chaves de API. A opção de dúvidas via Groq (plano gratuito com cotas) ou OpenAI (pago) exige uma chave no servidor; veja [configuração e limites](docs/integracoes-novas-funcionalidades.md). A instalação das bibliotecas e o primeiro uso do E5 exigem internet. O modelo ocupa aproximadamente **1,1 GB**, é baixado automaticamente e reutilizado do cache nas próximas execuções.
+Para usar as respostas textuais da aba Dúvidas, configure `GEMINI_API_KEY` no `.env` do servidor. O padrão permite três chamadas simultâneas por processo (`PONTOATIVO_DUVIDAS_SIMULTANEAS`); veja [configuração e limites](docs/integracoes-novas-funcionalidades.md). A instalação das bibliotecas e o primeiro uso do E5 exigem internet. O modelo ocupa aproximadamente **1,1 GB**, é baixado automaticamente e reutilizado do cache nas próximas execuções.
 
 ## Abrir o mapa com o assistente
 
-Com o [Ollama](https://ollama.com) aberto e o modelo baixado (`ollama pull gemma4:12b`):
+Na primeira configuração, copie `.env.example` para `.env`. Se já tiver um
+`.env`, preserve suas configurações e acrescente apenas as opções necessárias.
+
+O exemplo atual seleciona `PONTOATIVO_OLLAMA_MODEL=gemma4:26b`; o padrão interno,
+quando essa variável não é definida, é `gemma4:12b`. Com o [Ollama](https://ollama.com)
+aberto, baixe o modelo que você selecionou no `.env`. Para usar o exemplo atual:
 
 ```bash
-cp .env.example .env
+ollama pull gemma4:26b
 .venv/bin/python -m pontoativo_rag.ingestao
 .venv/bin/python -m pontoativo_rag.web
 ```
 
-Depois abra http://127.0.0.1:8766/. A primeira ingestão baixa o modelo E5 e
+Para usar `gemma4:12b`, ajuste `PONTOATIVO_OLLAMA_MODEL` no `.env` e execute
+`ollama pull gemma4:12b` antes de iniciar o servidor.
+
+Depois abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/). A primeira ingestão baixa o modelo E5 e
 monta o índice em `dados/rag/vetorial/`. Detalhes, avaliação e opções em
 [docs/rag/como-rodar.md](docs/rag/como-rodar.md).
 
@@ -110,13 +142,29 @@ e usam o marcador `integration`; as rotas exigem `PONTOATIVO_ORS_API_KEY`.
 
 ```bash
 .venv/bin/python -m pytest -q -m "not integration"
-cd curadoria && ../.venv/bin/python -B -m unittest discover -s ferramentas/tests
+.venv/bin/python -m ruff check src tests
+.venv/bin/python -m mypy
+```
+
+Com Node.js 20, confira também o assistente:
+
+```bash
+node tests/javascript/chat.mjs
+```
+
+Para a suíte da curadoria, a partir da raiz:
+
+```bash
+cd curadoria
+../.venv/bin/python -B -m unittest discover -s ferramentas/tests
 ```
 
 A suíte padrão inclui os [testes dos agentes](tests/pontoativo_rag/agentes/),
 os [testes automatizados do protótipo](tests/prototipo/) e os
 [testes dos registros de experimentos](tests/experimentos/). A CI também
-executa a suíte da curadoria e confere o JavaScript do mapa.
+executa a suíte da curadoria, Ruff, mypy e verificações de JavaScript. A checagem
+de tipos é gradual e cobre os módulos indicados no `pyproject.toml`. A CI ainda
+instala dependências com pip e PyTorch CPU; não usa `uv.lock`.
 
 O [portão de qualidade](experimentos/avaliacao-rag/) usa o gerador anterior
 como referência histórica. Os testes do coordenador usam um modelo simulado.
@@ -135,9 +183,30 @@ Para ver localmente: `python3 -m http.server -d docs` e acesse http://localhost:
 
 ## Refatoração e limites de execução
 
-Veja [organização, configurações e avaliação de concorrência](docs/refatoracao-codigo.md).
-A branch de refatoração inclui `uv.lock` para instalação reproduzível com
-`uv sync --frozen --extra dev --python 3.13`.
+O chat, os adaptadores de LLM e o controle de execução estão separados em
+`chat.py`, `clientes_llm.py` e `execucao.py`. As chamadas têm limite de
+concorrência por endpoint, espera limitada e orçamento compartilhado entre etapas.
+Esses limites são por processo e não garantem cancelamento da inferência no provedor.
+
+Configure no `.env`:
+
+- `PONTOATIVO_LLM_SIMULTANEAS` e `PONTOATIVO_LLM_FILA`: concorrência e espera.
+- `PONTOATIVO_LLM_MAX_CHAMADAS` e `PONTOATIVO_LLM_MAX_CARACTERES`: limites de
+  chamadas e tamanho da entrada; caracteres não equivalem a tokens.
+- `PONTOATIVO_LLM_MODELO_VALIDACAO`: modelo revisor opcional no mesmo provedor.
+- `PONTOATIVO_BUSCA_LEXICAL=1`: ativa a busca BM25 independente como opção
+  experimental. O padrão continua desativado.
+
+Com o servidor iniciado, a avaliação abaixo mede a concorrência pela API e
+pode consumir a cota do provedor configurado:
+
+```bash
+.venv/bin/python scripts/avaliar_concorrencia.py --usuarios 3 --rodadas 3
+```
+
+Detalhes, limitações e critérios de avaliação estão em
+[refatoração do código](docs/refatoracao-codigo.md). Testes automatizados não
+substituem medições de qualidade e latência com modelos reais.
 
 ## Como contribuir
 
@@ -161,7 +230,10 @@ pesquisa. Mantenha esses materiais fora do repositório.
 ## Leitura de cartazes (texto + imagem)
 
 O fluxo experimental recebe uma imagem e uma pergunta, extrai as informações
-visíveis e usa os agentes de Análise e Validação para responder com evidências.
+visíveis, relê a imagem e usa os agentes de Análise e Validação para responder
+com evidências. Divergências em campos críticos ou números impedem a resposta
+factual. A releitura custa uma chamada visual adicional; a concordância entre
+duas leituras do mesmo modelo não garante que a transcrição esteja correta.
 Veja [execução, contratos e limitações](docs/entregas/semana-06/multimodalidade-imagem-texto/README.md).
 No site, anexe o cartaz na aba **Dúvidas** (botão de imagem, arrastar ou colar),
 escreva a pergunta e acompanhe as etapas: envio, leitura do cartaz e resposta conferida.
