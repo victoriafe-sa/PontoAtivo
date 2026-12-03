@@ -995,6 +995,10 @@ body[data-tela-atual="mapa"] #map { height: max(460px, calc(100vh - 8rem)); bord
 .friend-btn:hover { border-color: var(--navy); }
 .friend-btn-main { background: var(--navy); border-color: var(--navy); color: #fff; }
 .friend-btn-danger { color: #a1271f; border-color: #e3b4b0; }
+.btn-danger { background: #a1271f; color: #fff; border-color: #a1271f; }
+.btn-danger:hover { background: #7f1d17; }
+#security-dialog h3 { margin: .25rem 0 .5rem; font-size: 1.05rem; }
+#security-dialog hr { margin: 1.25rem 0; }
 .friend-btn-danger:hover { background: #fde2e1; border-color: #a1271f; }
 .friend-rate-up[aria-pressed="true"] { background: #dcf5e3; border-color: var(--green); color: var(--green-d); }
 .friend-rate-down[aria-pressed="true"] { background: #fde2e1; border-color: #c2412d; color: #a1271f; }

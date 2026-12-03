@@ -243,6 +243,8 @@ O modelo de visão vem de `PONTOATIVO_OLLAMA_MODEL_IMAGEM` (vazio usa `PONTOATIV
 
 ## Novas funcionalidades
 
+Para publicar na nuvem, siga o [guia de implantação na Azure](docs/implantacao-azure.md) (conta de estudante, App Service).
+
 Veja [integrações, opções gratuitas de IA e pendências de dados](docs/integracoes-novas-funcionalidades.md) para a camada de indicadores por RA, piscinas, alertas de clima, importação de paradas, túnel HTTPS e rastreabilidade dos modelos.
 
 ## Formulário de contribuição
