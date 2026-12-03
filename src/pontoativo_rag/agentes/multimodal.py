@@ -91,15 +91,16 @@ def ajustar_parecer_cartaz(parecer: dict, texto_cartaz: str) -> dict:
 def responder_imagem(pergunta: str, conteudo: bytes, *, agente: AgenteImagem,
                      cliente_texto: LLMClient, ao_extrair=None,
                      orcamento_segundos: float = 180, max_chamadas: int = 8,
-                     max_caracteres: int = 24000) -> dict:
+                     max_caracteres: int = 24000,
+                     max_correcoes: int = MAX_CORRECOES) -> dict:
     # O mesmo prazo cobre visão, análise e todas as revisões.
     with consulta(segundos=orcamento_segundos, max_chamadas=max_chamadas,
                   max_caracteres=max_caracteres) as orcamento:
         visual = AgenteImagem(ClienteOrcamento(agente.cliente, orcamento))
         texto = ClienteOrcamento(cliente_texto, orcamento)
         return _responder_imagem(pergunta, conteudo, agente=visual,
-                                 cliente_texto=texto, ao_extrair=ao_extrair)
-
+                                 cliente_texto=texto, ao_extrair=ao_extrair,
+                                 max_correcoes=max_correcoes)
 
 def _responder_imagem(pergunta: str, conteudo: bytes, *,
                      agente: AgenteImagem, cliente_texto: LLMClient,
