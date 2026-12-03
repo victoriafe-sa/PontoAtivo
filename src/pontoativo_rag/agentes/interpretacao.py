@@ -27,6 +27,16 @@ _REGRAS: tuple[tuple[Intencao, re.Pattern[str]], ...] = (
 
 
 class AgenteInterpretacao:
+    def pedir_esclarecimento(self, pergunta: str) -> str | None:
+        """Só intercepta perguntas completas sem objeto; não adivinha contexto."""
+        texto = "".join(c for c in unicodedata.normalize("NFKD", pergunta.casefold())
+                        if not unicodedata.combining(c))
+        texto = texto.strip().rstrip("?!. ")
+        if texto in {"e acessivel", "tem acessibilidade", "e gratuito", "e gratis",
+                     "qual o horario", "qual e o horario", "onde fica"}:
+            return "Qual local ou serviço você quer consultar?"
+        return None
+
     def interpretar(self, pergunta: str) -> Interpretacao:
         if not isinstance(pergunta, str) or not pergunta.strip():
             raise ValueError("Informe uma pergunta para interpretar.")

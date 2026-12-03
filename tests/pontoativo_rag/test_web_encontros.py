@@ -1,3 +1,5 @@
+import base64
+import io
 from functools import partial
 from http.server import ThreadingHTTPServer
 from threading import Thread
@@ -5,9 +7,12 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
+from PIL import Image
 
 from pontoativo_rag.persistencia import Database
 from pontoativo_rag.contas import Accounts
+from pontoativo_rag.amigos import Amigos
+from pontoativo_rag.contribuicoes import RESPOSTAS_MAPA
 from pontoativo_rag.encontros import Meetings
 from pontoativo_rag.web import Handler
 
@@ -20,7 +25,8 @@ def api(tmp_path):
     class Chat:
         def answer(self, question, foco="locais"):
             return {"rota": "mapa", "busca": question}
-    factory = partial(Handler, chat=Chat(), accounts=accounts, meetings=meetings, directory=str(tmp_path / "public"))
+    factory = partial(Handler, chat=Chat(), accounts=accounts, meetings=meetings,
+                      friends=Amigos(db), directory=str(tmp_path / "public"))
     server = ThreadingHTTPServer(("127.0.0.1", 0), factory)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -33,11 +39,87 @@ def api(tmp_path):
 
 
 def signup(client, login):
-    result = client.post("/api/conta", json={"login": login, "senha": "senha-segura-123", "apelido": login, "idade": "25-34"})
+    result = client.post("/api/conta", json={"login": login, "senha": "senha-12345", "apelido": login, "idade": "25-34", "genero": "nao_informar"})
     assert result.status_code == 201
     assert "HttpOnly" in result.headers["set-cookie"]
     assert "SameSite=Strict" in result.headers["set-cookie"]
     return result.json()
+
+
+def test_contribuicao_mapa_persistida_e_visivel_somente_ao_admin(api):
+    visitor, admin, db = api
+    path = "/api/admin/contribuicoes"
+    photo = io.BytesIO()
+    Image.new("RGB", (2, 2), "green").save(photo, "PNG")
+    submission = {
+        "place_id": "campo-1", "place_name": "Campo 1", "kind": "change",
+        "notes": "Iluminação restaurada", "consent": True,
+        "answers": dict.fromkeys(RESPOSTAS_MAPA, "unknown"),
+        "image": base64.b64encode(photo.getvalue()).decode(),
+    }
+    assert visitor.post("/api/contribuicoes/mapa", json={**submission, "consent": False}).status_code == 400
+    assert visitor.post("/api/contribuicoes/mapa", json=submission).status_code == 201
+    assert visitor.get(path).status_code == 401
+    signup(visitor, "pessoa-curiosa")
+    assert visitor.get(path).status_code == 403
+    Accounts(db).ensure_admin("senha123")
+    result = admin.post("/api/sessao", json={"login": "admin", "senha": "senha123"})
+    assert result.json()["usuario"]["admin"] is True
+    assert admin.post("/api/contribuicoes/mapa", json=submission).status_code == 403
+    response = admin.get(path)
+    assert response.status_code == 200
+    item, = response.json()["contribuicoes"]
+    assert item["notes"] == submission["notes"]
+    assert item["answers"] == submission["answers"]
+    assert item["has_image"] is True
+    photo_path = f"{path}?foto={item['id']}"
+    assert visitor.get(photo_path).status_code == 403
+    photo_bytes = base64.b64decode(admin.get(photo_path).json()["image"])
+    with Image.open(io.BytesIO(photo_bytes)) as image:
+        assert image.size == (2, 2)
+
+
+def test_admin_consulta_perfis_e_encontros_sem_acoes_sociais(api):
+    visitor, admin, db = api
+    path = "/api/admin/usuarios"
+    assert visitor.get(path).status_code == 401
+    user = signup(visitor, "pessoa-curiosa")["usuario"]
+    profile_path = f"{path}/{user['id']}"
+    assert visitor.get(path).status_code == 403
+    assert visitor.get(profile_path).status_code == 403
+    assert visitor.put("/api/conta/preferencias", json={
+        "esportes": ["Futebol"], "genero": "mulher", "genero_visivel": False,
+    }).status_code == 200
+    event = visitor.post("/api/encontros", json={
+        "local_id": "campo-1", "esporte": "Futebol",
+        "inicio": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
+        "nivel": "todos", "idade": "todos", "formato": "dupla",
+    })
+    assert event.status_code == 201
+    event_id = event.json()["id"]
+    assert visitor.post(f"/api/encontros/{event_id}/cancelamento", json={}).status_code == 200
+
+    Accounts(db).ensure_admin("senha123")
+    session = admin.post("/api/sessao", json={"login": "admin", "senha": "senha123"}).json()["usuario"]
+    assert session["admin"]
+    assert "preferencias" not in admin.get("/api/me").json()["usuario"]
+    assert admin.get(path).json()["usuarios"] == [{"id": user["id"], "apelido": user["apelido"]}]
+    assert admin.get(f"{path}/{session['id']}").status_code == 404
+    profile = admin.get(profile_path).json()
+    assert profile["usuario"]["preferencias"]["esportes"] == ["Futebol"]
+    assert "genero" not in profile["usuario"]
+    assert "password" not in profile["usuario"]
+    assert [(item["id"], item["estado"], item["organizado_pelo_usuario"])
+            for item in profile["encontros"]] == [(event_id, "cancelado", True)]
+    for route in ("/api/amigos", f"/api/amigos/{user['id']}/perfil", "/api/encontros/meus"):
+        assert admin.get(route).status_code == 403
+    for method, route in (
+        ("PUT", "/api/conta/preferencias"), ("POST", "/api/encontros"),
+        ("PUT", f"/api/encontros/{event_id}/participacao"),
+        ("POST", f"/api/encontros/{event_id}/cancelamento"),
+        ("POST", f"/api/amigos/{user['id']}/pedido"),
+    ):
+        assert admin.request(method, route, json={}).status_code == 403
 
 
 def test_fluxo_compartilhado_api_e_privacidade(api):
@@ -66,7 +148,7 @@ def test_fluxo_compartilhado_api_e_privacidade(api):
     assert a.get("/api/encontros").json()["encontros"] == []
     assert b.delete("/api/sessao").status_code == 200
     assert b.get("/api/me").json()["usuario"] is None
-    assert b.post("/api/sessao", json={"login": "pessoa-b", "senha": "senha-segura-123"}).status_code == 200
+    assert b.post("/api/sessao", json={"login": "pessoa-b", "senha": "senha-12345"}).status_code == 200
     assert a.post("/api/perguntar", json={"pergunta": "jogar bola"}).json()["rota"] == "mapa"
 
 
@@ -160,7 +242,7 @@ def test_limite_de_login_usa_ip_do_proxy_somente_quando_confiavel(tmp_path):
 
     db = Database(tmp_path / "db.sqlite3")
     accounts = Accounts(db)
-    accounts.register({"login": "vitima", "senha": "senha-segura-123", "apelido": "Vítima", "idade": "25-34"})
+    accounts.register({"login": "vitima", "senha": "senha-12345", "apelido": "Vítima", "idade": "25-34", "genero": "nao_informar"})
 
     def serve(trust_proxy):
         factory = partial(Handler, chat=None, accounts=accounts, meetings=None,
@@ -176,11 +258,11 @@ def test_limite_de_login_usa_ip_do_proxy_somente_quando_confiavel(tmp_path):
                 wrong = client.post("/api/sessao", json={"login": "vitima", "senha": "errada-errada"},
                                     headers={"X-Forwarded-For": "203.0.113.9"})
                 assert wrong.status_code == 401
-            blocked = client.post("/api/sessao", json={"login": "vitima", "senha": "senha-segura-123"},
+            blocked = client.post("/api/sessao", json={"login": "vitima", "senha": "senha-12345"},
                                   headers={"X-Forwarded-For": "203.0.113.9"})
             assert blocked.status_code == 429
             # A pessoa dona da conta, vinda de outro IP, continua entrando.
-            owner = client.post("/api/sessao", json={"login": "vitima", "senha": "senha-segura-123"},
+            owner = client.post("/api/sessao", json={"login": "vitima", "senha": "senha-12345"},
                                 headers={"X-Forwarded-For": "198.51.100.7"})
             assert owner.status_code == 200
     finally:
@@ -194,7 +276,7 @@ def test_limite_de_login_usa_ip_do_proxy_somente_quando_confiavel(tmp_path):
             for index in range(5):
                 client.post("/api/sessao", json={"login": "vitima", "senha": "errada-errada"},
                             headers={"X-Forwarded-For": f"10.0.0.{index}"})
-            assert client.post("/api/sessao", json={"login": "vitima", "senha": "senha-segura-123"},
+            assert client.post("/api/sessao", json={"login": "vitima", "senha": "senha-12345"},
                                headers={"X-Forwarded-For": "10.0.0.99"}).status_code == 429
     finally:
         server.shutdown()
@@ -215,55 +297,9 @@ def test_rota_de_preferencias_exige_login_e_salva(api):
     assert invalid.status_code == 400
 
 
-def test_admin_entra_sem_cadastro_no_proprio_computador(api):
-    a, b, _ = api
-    assert a.get("/api/me").json()["admin_local"] is True
-    entrou = a.post("/api/sessao/admin", json={})
-    assert entrou.status_code == 200
-    assert "HttpOnly" in entrou.headers["set-cookie"]
-    admin = entrou.json()["usuario"]
-    assert admin["apelido"] == "Admin"
-    assert a.get("/api/me").json()["usuario"]["id"] == admin["id"]
-    # Entrar de novo reaproveita a mesma conta.
-    assert b.post("/api/sessao/admin", json={}).json()["usuario"]["id"] == admin["id"]
-
-
-def test_admin_nao_entra_por_senha_nem_por_cadastro(api):
-    a, _, _ = api
-    a.post("/api/sessao/admin", json={})
-    tentativa = a.post("/api/sessao", json={"login": "admin", "senha": "qualquer-senha-123"})
-    assert tentativa.status_code == 401
-    cadastro = a.post("/api/conta", json={"login": "admin", "senha": "senha-segura-123", "apelido": "Falso", "idade": "25-34"})
-    assert cadastro.status_code == 409
-
-
-@pytest.mark.parametrize("headers", [
-    {"X-Forwarded-For": "203.0.113.7"},
-    {"Forwarded": "for=203.0.113.7"},
-    {"Host": "pontoativo.exemplo.org"},
-])
-def test_admin_bloqueado_quando_o_acesso_nao_e_local(api, headers):
-    a, _, _ = api
-    assert a.get("/api/me", headers=headers).json()["admin_local"] is False
-    assert a.post("/api/sessao/admin", json={}, headers=headers).status_code == 403
-
-
-def test_admin_bloqueado_atras_de_proxy(tmp_path):
-    db = Database(tmp_path / "private" / "db.sqlite3")
-    class Chat:
-        def answer(self, question, foco="locais"):
-            return {}
-    factory = partial(Handler, chat=Chat(), accounts=Accounts(db), meetings=Meetings(db, []),
-                      public_origin="https://pontoativo.exemplo.org", directory=str(tmp_path / "public"))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), factory)
-    thread = Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    url = f"http://127.0.0.1:{server.server_port}"
-    try:
-        with httpx.Client(base_url=url, headers={"Origin": url}, trust_env=False) as client:
-            assert client.get("/api/me").json()["admin_local"] is False
-            assert client.post("/api/sessao/admin", json={}).status_code == 403
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join()
+def test_atalho_admin_nao_cria_conta_nem_sessao(api):
+    client, _, _ = api
+    response = client.post("/api/sessao/admin", json={})
+    assert response.status_code == 404
+    assert "set-cookie" not in response.headers
+    assert client.get("/api/me").json()["usuario"] is None
