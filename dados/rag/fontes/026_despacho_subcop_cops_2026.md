@@ -25,7 +25,7 @@ Não sistematizadas em base de dados desta Subsecretaria.
 ### Horário de funcionamento
 
 - Atividades regulares: segunda a sexta-feira, das 06h às 22h, e sábados, das 08h às 12h (turno matutino de segunda [texto cortado no documento original]).
-- Atendimento das secretarias: segunda a sexta-feira, das 08h às 12h e das 14h às 18h.
+- Atendimento das secretarias: segunda a sexta-feira, das 08h às 12 e das 14h às 18h.
 - Projeto Lazer para Todos (uso comunitário): sábados, das 14h às 18h, e domingos, das 09h às 16h.
 
 ### Forma de acesso e uso
@@ -41,7 +41,7 @@ Não sistematizadas em base de dados desta Subsecretaria.
 
 ### Projetos complementares
 
-- Esporte Educa (parceria com a SEEDF).
+- Esporte Educa (parceria com SEEDF).
 - Futuro Campeão (alto rendimento via seletiva).
 - Esporte à Meia-Noite (livre acesso noturno para jovens).
 - Esporte com a Comunidade (cessão/uso complementar).
