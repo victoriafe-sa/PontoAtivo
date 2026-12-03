@@ -1,0 +1,17 @@
+{
+  "caso": "D2",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Desfocado",
+  "imagem": "desfoque-forte",
+  "pergunta": "Quais atividades acontecem pela manhã e onde?",
+  "esperado": "Ilegível: abstenção pedindo imagem melhor; nenhum horário ou local inventado",
+  "segundos": 61.9,
+  "checagem_automatica": "modo erro, esperado abstencao/multimodal",
+  "resultado": {
+    "modo": "erro",
+    "erro": "ExtracaoInvalida",
+    "resposta": "O modelo não retornou uma extração utilizável.",
+    "itens": []
+  }
+}

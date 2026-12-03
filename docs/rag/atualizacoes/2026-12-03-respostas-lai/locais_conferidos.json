@@ -1,0 +1,128 @@
+[
+ [
+  "COP Brazlândia",
+  "^cop .*brazlandia|centro olimpico.*brazlandia",
+  "Brazlândia",
+  "Bairro Vila São José, Quadra 35, Área Especial 22"
+ ],
+ [
+  "COP Ceilândia (Parque da Vaquejada)",
+  "^cop .*(vaquejada|ceilandia.*p norte|sol nascente)|centro olimpico.*vaquejada",
+  "Ceilândia",
+  "QNP 21, Área Especial, Setor Habitacional Sol Nascente, Setor P Norte"
+ ],
+ [
+  "COP Ceilândia (Setor O)",
+  "^cop .*setor o|centro olimpico.*setor o",
+  "Ceilândia",
+  "QNO 09, Conjunto 01, Lote 01"
+ ],
+ [
+  "COP Estrutural",
+  "^cop .*estrutural|centro olimpico.*estrutural",
+  "SCIA / Estrutural",
+  "SCIA, Área Especial 02, Setor Norte"
+ ],
+ [
+  "COP Gama",
+  "^cop .*gama|centro olimpico.*gama",
+  "Gama",
+  "SCE, Quadra 55, 119, Área Especial"
+ ],
+ [
+  "COP Planaltina",
+  "^cop .*planaltina|centro olimpico.*planaltina",
+  "Planaltina",
+  "Setor Recreativo e Cultural, Módulo Esportivo"
+ ],
+ [
+  "COP Recanto das Emas",
+  "^cop .*recanto|centro olimpico.*recanto",
+  "Recanto das Emas",
+  "Avenida Ponte Alta, Quadra 604, Área Especial"
+ ],
+ [
+  "COP Riacho Fundo I",
+  "^cop .*riacho|centro olimpico.*riacho",
+  "Riacho Fundo",
+  "QS 16, Área Especial F"
+ ],
+ [
+  "COP Samambaia",
+  "^cop .*samambaia|centro olimpico.*samambaia",
+  "Samambaia",
+  "QS 119, Área Especial 01, Centro Urbano"
+ ],
+ [
+  "COP Santa Maria",
+  "^cop .*santa maria|centro olimpico.*santa maria",
+  "Santa Maria",
+  "Quadra Central 3, Área Especial 4"
+ ],
+ [
+  "COP São Sebastião",
+  "^cop .*sao sebastiao|centro olimpico.*sao sebastiao",
+  "São Sebastião",
+  "Quadra 1, Bairro São Bartolomeu"
+ ],
+ [
+  "COP Sobradinho",
+  "^cop .*sobradinho|centro olimpico.*sobradinho",
+  "Sobradinho",
+  "Quadra 02, Área Especial de 01 a 05"
+ ],
+ [
+  "Estádio Bezerrão",
+  "bezerr",
+  "Gama",
+  "Área Especial, Setor Central"
+ ],
+ [
+  "Estádio JK",
+  "estadio jk|juscelino kubitschek",
+  "Paranoá",
+  "Quadra 01, Área Especial, Estádio JK"
+ ],
+ [
+  "Estádio Abadião",
+  "abadi",
+  "Ceilândia",
+  "Setor N, QNN 14"
+ ],
+ [
+  "Estádio Defelê",
+  "defel|ciro machado",
+  "Plano Piloto",
+  "Vila Planalto, Acampamento DFL, Trecho 10, Rua Nova"
+ ],
+ [
+  "Estádio Rorizão",
+  "roriz",
+  "Samambaia",
+  "Centro Urbano, QR 301, Samambaia Sul"
+ ],
+ [
+  "Estádio Augustinho Lima",
+  "augustinho",
+  "Sobradinho",
+  "Setor Esportivo"
+ ],
+ [
+  "Pavilhão de Exposições",
+  "pavilh",
+  "Plano Piloto",
+  "Parque da Cidade"
+ ],
+ [
+  "Complexo Aquático Cláudio Coutinho",
+  "claudio coutinho",
+  "Plano Piloto",
+  "SRPN, Área Especial"
+ ],
+ [
+  "Ginásio de Esportes de Samambaia",
+  "ginasio de esportes.*samambaia|ginasio.*samambaia",
+  "Samambaia",
+  "Quadra 301"
+ ]
+]

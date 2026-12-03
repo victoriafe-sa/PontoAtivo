@@ -2,6 +2,7 @@ import json
 import threading
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -48,6 +49,28 @@ def _chunk(index: int, text: str = "Trecho do documento.") -> RetrievedChunk:
 @pytest.fixture
 def chat(tmp_path: Path) -> web.Chat:
     return web.Chat(Settings.from_env(root=tmp_path))
+
+
+def test_duvidas_atende_usuarios_simultaneos(chat, monkeypatch):
+    encontro = threading.Barrier(3)
+    criacoes = []
+
+    def responder(pergunta):
+        encontro.wait(timeout=5)
+        return SimpleNamespace(mode="rag", answer=pergunta, cited=[], provenance={}), 0
+
+    def criar(settings):
+        criacoes.append(settings)
+        return SimpleNamespace(responder=responder)
+
+    monkeypatch.setattr(coordenador, "criar_fluxo_documental", criar)
+    perguntas = ["O Parque da Cidade é acessível?", "Como começo a correr?", "Quem pode participar?"]
+    with ThreadPoolExecutor(3) as pool:
+        respostas = list(pool.map(lambda p: chat.answer(p, foco="duvidas"), perguntas))
+    assert [r["resposta"] for r in respostas] == perguntas
+    assert len(criacoes) == 1
+    assert criacoes[0].llm_provider == "gemini"
+    assert criacoes[0].llm_api_model == "gemini-3.5-flash-lite"
 
 
 def _use_rag(monkeypatch, answer: GroundedAnswer) -> list:
@@ -198,6 +221,7 @@ def test_rota_documentos_com_rag_mostra_apenas_fontes_citadas(chat, monkeypatch)
         "rota": "documentos",
         "modo": "rag",
         "resposta": "A matrícula é presencial [F2].",
+        "provenance": {},
         "fontes": [
             {
                 "referencia": "F2",
@@ -210,7 +234,8 @@ def test_rota_documentos_com_rag_mostra_apenas_fontes_citadas(chat, monkeypatch)
     }
 
 
-def test_rota_documentos_sem_geracao_mostra_trechos_recuperados(chat, monkeypatch):
+@pytest.mark.parametrize("foco", ["locais", "duvidas"])
+def test_falha_de_geracao_nao_expoe_diagnostico_ou_trechos(chat, monkeypatch, foco):
     retrieved = [_chunk(1, "a" * 700), _chunk(2)]
     answer = GroundedAnswer(
         question="q",
@@ -221,11 +246,26 @@ def test_rota_documentos_sem_geracao_mostra_trechos_recuperados(chat, monkeypatc
     _use_rag(monkeypatch, answer)
     chat.model = FakeModel({"rota": "documentos", "busca": ""})
 
-    result = chat.answer("q")
+    result = chat.answer("q", foco=foco)
 
-    assert [fonte["referencia"] for fonte in result["fontes"]] == ["F1", "F2"]
-    assert result["fontes"][0]["trecho"] == "a" * 600
-    assert result["fontes"][1]["trecho"] == "Trecho do documento."
+    if foco == "duvidas":
+        assert [f["trecho"] for f in result["fontes"]] == [c.text[:600] for c in retrieved]
+        assert "consultar" in result["resposta"]
+    else:
+        assert result["fontes"] == []
+        assert result["resposta"] == "Não consegui responder agora. Tente novamente em instantes."
+    assert result["modo"] == "recuperacao_sem_geracao"
+
+
+def test_sem_evidencias_nao_apresenta_resultados_como_fontes(chat, monkeypatch):
+    _use_rag(monkeypatch, GroundedAnswer(
+        "q", "abstencao", "diagnóstico interno", [_chunk(1)],
+    ))
+    result = chat.answer("q", foco="duvidas")
+    assert result["fontes"] == []
+    assert result["resposta"] == (
+        "Não encontrei informações suficientes nas fontes disponíveis para responder à sua pergunta."
+    )
 
 
 def test_pipeline_e_montado_uma_unica_vez(chat, monkeypatch):
@@ -425,3 +465,16 @@ def test_classificar_nao_busca_nos_documentos(chat, monkeypatch):
     chat.model = FakeModel({"rota": "documentos", "busca": ""})
     assert chat.classify("qual o horário do COP do Gama?") == {"rota": "documentos"}
     assert calls == []
+
+
+@pytest.mark.parametrize("foco", ["locais", "duvidas"])
+def test_esclarecimento_antes_de_inicializar_indice(chat, foco, monkeypatch):
+    from unittest.mock import Mock
+    criar = Mock(side_effect=AssertionError("não deve inicializar índice"))
+    monkeypatch.setattr(coordenador, "criar_fluxo_documental", criar)
+    chat.model = FakeModel(error=AssertionError("não deve chamar LLM"))
+    resposta = chat.answer("É acessível?", foco=foco)
+    assert resposta["modo"] == "esclarecimento"
+    assert resposta["fontes"] == []
+    assert chat.pipeline is None
+    criar.assert_not_called()

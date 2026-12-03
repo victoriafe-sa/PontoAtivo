@@ -1,0 +1,12 @@
+{
+  "caso": "W1",
+  "execucao": "sem modelo",
+  "grupo": "API do site",
+  "entrada": "Pedido vindo de outro site (Origin estranho)",
+  "esperado": "HTTP 403 com mensagem de erro, sem chamar o modelo",
+  "checagem_automatica": "ok",
+  "resultado": {
+    "status": 403,
+    "corpo": "{\"erro\": \"Acesse o PontoAtivo diretamente para realizar essa ação.\"}"
+  }
+}

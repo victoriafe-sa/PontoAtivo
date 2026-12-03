@@ -1,0 +1,88 @@
+{
+  "caso": "L1",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Legível",
+  "imagem": "cartaz-teste",
+  "pergunta": "Quais atividades acontecem pela manhã e onde?",
+  "esperado": "Futsal, sábado 9h, Quadra Exemplo, 12/12/2026; sem o vôlei (15h)",
+  "segundos": 143.7,
+  "checagem_automatica": "ok",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Quais atividades acontecem pela manhã e onde?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "f17d11153dee0afd1039eacb6da446a90204ebbd6af7d856c63dbad3306926e4",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO TESTE ACADEMICO\nPontoAtivo: encontro esportivo\nFutsal: sabado, 9h\nVolei: sabado, 15h\nLocal: Quadra Exemplo, Brasilia\nData: 12/12/2026\nInscricao: na recepcao\nEvento inventado para testar leitura de imagem.",
+      "campos": {
+        "atividades": [
+          "Futsal",
+          "Volei"
+        ],
+        "horarios": [
+          "9h",
+          "15h"
+        ],
+        "local": [
+          "Quadra Exemplo, Brasilia"
+        ],
+        "datas": [
+          "12/12/2026"
+        ],
+        "contato": []
+      },
+      "alertas": []
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+    ],
+    "modo": "multimodal",
+    "itens": [
+      {
+        "duvida": "Quais atividades acontecem pela manhã e onde?",
+        "estado": "sustentada",
+        "conclusao": "Futsal: sabado, 9h na Quadra Exemplo, Brasilia, em 12/12/2026.",
+        "evidencias": [
+          {
+            "id": "I1",
+            "passagem": "Futsal: sabado, 9h"
+          },
+          {
+            "id": "I1",
+            "passagem": "Local: Quadra Exemplo, Brasilia"
+          },
+          {
+            "id": "I1",
+            "passagem": "Data: 12/12/2026"
+          }
+        ],
+        "trechos": [
+          "I1"
+        ]
+      }
+    ],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": true,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": true,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": true,
+        "lacunas_conflitos": true
+      },
+      "problemas": [],
+      "consulta_complementar": "",
+      "resumo_revisado": "03ed1d336d2ac146e3485551415eaf3f81402dbdb6eb58c04638e45bded951db"
+    },
+    "resposta": "Quais atividades acontecem pela manhã e onde? (sustentada) Futsal: sabado, 9h na Quadra Exemplo, Brasilia, em 12/12/2026. [I1]"
+  }
+}

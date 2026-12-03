@@ -1,0 +1,69 @@
+{
+  "caso": "M1b",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Várias atividades",
+  "imagem": "varias-atividades",
+  "pergunta": "Quais atividades começam às 7h?",
+  "esperado": "Natação (terça, Piscina A) e Ioga (quinta, Sala C); sem basquete e futebol",
+  "segundos": 116.2,
+  "checagem_automatica": "modo falha_validacao, esperado multimodal",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Quais atividades começam às 7h?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "484bbb869a49f1f6d399cda40adf7af0a0dc35dc9a2dbed8eb55ae0b33c27677",
+      "legibilidade": "legivel",
+      "texto": "CARTAZ FICTICIO - TESTE ACADEMICO\nProgramacao da semana - Centro Esportivo Exemplo\nNatacao: terca, 7h - Piscina A\nBasquete: terca, 19h - Ginasio B\nloga: quinta, 7h - Sala C\nFutebol: sabado, 16h - Campo D\nPeriodo: 01/12 a 19/12/2026\nEvento inventado para testar leitura de imagem.",
+      "campos": {
+        "atividades": [
+          "Natacao",
+          "Basquete",
+          "loga",
+          "Futebol"
+        ],
+        "horarios": [
+          "7h",
+          "19h",
+          "7h",
+          "16h"
+        ],
+        "local": [
+          "Centro Esportivo Exemplo",
+          "Piscina A",
+          "Ginasio B",
+          "Sala C",
+          "Campo D"
+        ],
+        "datas": [
+          "terca",
+          "quinta",
+          "sabado",
+          "01/12 a 19/12/2026"
+        ],
+        "contato": []
+      },
+      "alertas": [
+        "Natacao (provável erro de grafia para Natação)",
+        "Basquete (provável erro de grafia para Basquete)",
+        "loga (provável erro de grafia ou palavra incompleta)"
+      ]
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local.",
+      "Natacao (provável erro de grafia para Natação)",
+      "Basquete (provável erro de grafia para Basquete)",
+      "loga (provável erro de grafia ou palavra incompleta)"
+    ],
+    "modo": "falha_validacao",
+    "itens": [],
+    "erro": "AnaliseInvalida",
+    "resposta": "Não foi possível produzir uma resposta validada. Tente novamente."
+  }
+}

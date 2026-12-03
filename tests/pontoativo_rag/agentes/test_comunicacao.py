@@ -11,7 +11,9 @@ from pathlib import Path
 import pytest
 
 from pontoativo_rag.agentes.analise import AnaliseInvalida
-from pontoativo_rag.agentes.comunicacao import AgenteComunicacao, ComunicacaoRecusada
+from pontoativo_rag.agentes.comunicacao import (
+    AgenteComunicacao, ComunicacaoRecusada, formatar_resposta_usuario,
+)
 from pontoativo_rag.agentes.validacao import AgenteValidacao, resumo_da_revisao
 
 EXEMPLOS = Path(__file__).resolve().parents[3] / "docs" / "agentes" / "exemplos"
@@ -143,7 +145,7 @@ def test_pergunta_ambigua_pede_esclarecimento():
     assert final["proximos_passos"][0].startswith("Responda à pergunta")
 
 
-def test_lacuna_sem_documento_orienta_procurar_o_orgao():
+def test_lacuna_sem_documento_oferece_recursos_do_site_sem_inventar_orgao():
     itens = [_item("Tem quadribol?", "lacuna",
                    "Os documentos recuperados não permitem confirmar a oferta de quadribol.", [])]
     pergunta = "Tem quadribol?"
@@ -152,9 +154,48 @@ def test_lacuna_sem_documento_orienta_procurar_o_orgao():
     )
     assert final["status"] == "sem_resposta"
     assert final["proximos_passos"] == [
-        "Os documentos consultados não tratam do que ficou sem resposta; "
-        "procure o órgão responsável pelo local antes de ir."
+        "Você pode usar o Mapa para encontrar espaços esportivos no DF "
+        "ou consultar aqui informações sobre locais e programas públicos."
     ]
+
+
+def test_resposta_usuario_preserva_conclusoes_e_citacoes_sem_relatorio():
+    parecer = AgenteValidacao().revisar(PERGUNTA, CORRETO["itens"], TRECHOS)
+    final = AgenteComunicacao().comunicar(PERGUNTA, CORRETO["itens"], TRECHOS, parecer)
+    texto = formatar_resposta_usuario(final)
+    for item in CORRETO["itens"]:
+        assert item["conclusao"] + " [F1]" in texto
+    assert "O que as fontes confirmam" not in texto
+    assert "\nFontes\n" not in texto
+    assert "\n\n" in texto
+
+
+def test_comecar_a_correr_sem_fontes_nao_recomenda_visita():
+    pergunta = "como começar a correr"
+    itens = [_item(pergunta, "lacuna",
+                   "Não encontrei orientações para começar a correr nesta base.", [])]
+    final = AgenteComunicacao().comunicar(
+        pergunta, itens, [], _parecer_aprovado(pergunta, itens, []),
+    )
+    texto = formatar_resposta_usuario(final)
+    assert texto.startswith(itens[0]["conclusao"])
+    assert itens[0]["conclusao"] in texto
+    assert "antes de ir" not in texto
+    assert "órgão responsável" not in texto
+    assert "O que as fontes" not in texto
+    assert final["fontes"] == []
+
+
+def test_resposta_direta_nao_acrescenta_recomendacoes_genericas():
+    pergunta = "como começar no esporte paralímpico?"
+    conclusao = "Procure a Secretaria de Esporte da sua cidade para conhecer clubes com modalidades adaptadas."
+    trechos = [_trecho("T1", "F021", conclusao, "CPB")]
+    itens = [_item(pergunta, "sustentada", conclusao,
+                   [{"id": "T1", "passagem": conclusao}])]
+    parecer = AgenteValidacao().revisar(pergunta, itens, trechos)
+    final = AgenteComunicacao().comunicar(pergunta, itens, trechos, parecer)
+    assert formatar_resposta_usuario(final) == conclusao + " [F1]"
+    assert final["proximos_passos"]  # continuam no diagnóstico, fora da resposta
 
 
 def test_divergencia_mostra_as_duas_fontes_e_pede_confirmacao():

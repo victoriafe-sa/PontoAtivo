@@ -14,7 +14,7 @@ def app(tmp_path):
     db = Database(tmp_path / "encontros.sqlite3")
     accounts = Accounts(db)
     users = [
-        accounts.register({"login": f"pessoa{i}", "senha": "senha-segura-123", "apelido": f"Pessoa {i}", "idade": age})
+        accounts.register({"login": f"pessoa{i}", "senha": "senha-12345", "apelido": f"Pessoa {i}", "idade": age, "genero": "nao_informar"})
         for i, age in enumerate(["25-34", "25-34", "25-34", "60+"])
     ]
     meetings = Meetings(db, [{"id": "campo-1", "nome": "Campo 1", "regiao": "Ceilândia"}])
@@ -85,26 +85,26 @@ def test_faixa_etaria_e_filtros(app):
 
 def test_contas_sessoes_privacidade_e_limite(app):
     db, accounts, meetings, users = app
-    token, user = accounts.login("pessoa0", "senha-segura-123", "ip")
+    token, user = accounts.login("pessoa0", "senha-12345", "ip")
     assert accounts.current(token) == user
     assert "senha" not in str(user) and "login" not in user
     accounts.logout(token)
     assert accounts.current(token) is None
     with db.transaction() as connection:
         row = connection.execute("SELECT password FROM users LIMIT 1").fetchone()
-        assert "senha-segura" not in row["password"]
+        assert "senha-12345" not in row["password"]
     with pytest.raises(ApiError):
-        accounts.register({"login": "pessoa0", "senha": "senha-segura-123", "apelido": "Outro", "idade": "25-34"})
+        accounts.register({"login": "pessoa0", "senha": "senha-12345", "apelido": "Outro", "idade": "25-34", "genero": "nao_informar"})
     with pytest.raises(ApiError):
-        accounts.register({"login": "menor", "senha": "senha-segura-123", "apelido": "Menor", "idade": "17"})
+        accounts.register({"login": "menor", "senha": "senha-12345", "apelido": "Menor", "idade": "17"})
     for _ in range(5):
         with pytest.raises(ApiError) as error:
             accounts.login("pessoa0", "errada", "outro-ip")
         assert error.value.status == 401
     with pytest.raises(ApiError) as error:
-        accounts.login("pessoa0", "senha-segura-123", "outro-ip")
+        accounts.login("pessoa0", "senha-12345", "outro-ip")
     assert error.value.status == 429
-    token, _ = accounts.login("pessoa1", "senha-segura-123", "ip")
+    token, _ = accounts.login("pessoa1", "senha-12345", "ip")
     with db.transaction() as connection:
         connection.execute("UPDATE sessions SET expires=0")
     assert accounts.current(token) is None
@@ -162,7 +162,7 @@ def test_filtro_de_faixa_inclui_encontros_para_todos_os_adultos(app):
 )
 def test_cadastro_recusa_apelido_ou_usuario_improprio(app, dados, mensagem):
     db, accounts, _, _ = app
-    base = {"login": "novo.usuario", "senha": "senha-segura-123", "apelido": "Novo", "idade": "25-34"}
+    base = {"login": "novo.usuario", "senha": "senha-12345", "apelido": "Novo", "idade": "25-34", "genero": "nao_informar"}
 
     with pytest.raises(ApiError, match=re.escape(mensagem)) as erro:
         accounts.register({**base, **dados})
@@ -175,13 +175,13 @@ def test_cadastro_recusa_apelido_ou_usuario_improprio(app, dados, mensagem):
 @pytest.mark.parametrize("apelido", ["Sexta do Vôlei", "Ana Disputa", "Pedro Transporte", "Maria (teste)"])
 def test_cadastro_aceita_apelidos_comuns(app, apelido):
     _, accounts, _, _ = app
-    criado = accounts.register({"login": "comum." + str(abs(hash(apelido)) % 10000), "senha": "senha-segura-123",
-                                "apelido": apelido, "idade": "25-34"})
+    criado = accounts.register({"login": "comum." + str(abs(hash(apelido)) % 10000), "senha": "senha-12345",
+                                "apelido": apelido, "idade": "25-34", "genero": "nao_informar"})
     assert criado["apelido"] == apelido
 
 
 def _conta(accounts, login, **prefs):
-    return accounts.register({"login": login, "senha": "senha-segura-123", "apelido": login, "idade": "25-34", **prefs})
+    return accounts.register({"login": login, "senha": "senha-12345", "apelido": login, "idade": "25-34", "genero": "nao_informar", **prefs})
 
 
 def test_cadastro_guarda_preferencias_opcionais(tmp_path):
@@ -189,7 +189,7 @@ def test_cadastro_guarda_preferencias_opcionais(tmp_path):
 
     sem = _conta(accounts, "semprefs")
     com = _conta(accounts, "comprefs", esportes=["Vôlei", "Corrida", "Vôlei"], regiao="Guará")
-    token, logado = accounts.login("comprefs", "senha-segura-123", "1.1.1.1")
+    token, logado = accounts.login("comprefs", "senha-12345", "1.1.1.1")
 
     assert sem["preferencias"] == {"esportes": [], "regiao": ""}
     assert com["preferencias"] == {"esportes": ["Vôlei", "Corrida"], "regiao": "Guará"}
@@ -219,8 +219,95 @@ def test_preferencias_podem_ser_editadas_e_apagadas(tmp_path):
     user = _conta(accounts, "pessoa", esportes=["Skate"])
 
     accounts.update_preferences(user["id"], {"esportes": ["Natação"], "regiao": "Gama"})
-    token, _ = accounts.login("pessoa", "senha-segura-123", "1.1.1.1")
+    token, _ = accounts.login("pessoa", "senha-12345", "1.1.1.1")
     assert accounts.current(token)["preferencias"] == {"esportes": ["Natação"], "regiao": "Gama"}
 
     accounts.update_preferences(user["id"], {"esportes": [], "regiao": ""})
     assert accounts.current(token)["preferencias"] == {"esportes": [], "regiao": ""}
+
+
+def test_alerta_climatico_persiste_so_para_quem_ja_participava(app):
+    from pontoativo_rag.alertas_clima import atualizar_alertas
+
+    db, _, meetings, users = app
+    event_id = meetings.criar_encontro(users[0]['id'], event(formato='grupo', capacidade=5))['id']
+    meetings.entrar(event_id, users[1]['id'])
+
+    class Clima:
+        chuva = 30
+
+        def clima(self, lat, lon, quando, *, incluir_ar):
+            assert not incluir_ar
+            return dict(disponivel=True, chance_chuva=self.chuva, uv=3, temperatura=24)
+
+    clima = Clima()
+    locais = {'campo-1': {'lat': -15.8, 'lon': -47.9}}
+    t0 = datetime.now(timezone.utc)
+    atualizar_alertas(db, locais, clima, t0)
+    assert meetings.listar_encontros({}, users[1]['id'])[0]['previsao_alterada_em'] is None
+    clima.chuva = 65
+    t1 = t0 + timedelta(minutes=30)
+    atualizar_alertas(db, locais, clima, t1)
+    atualizar_alertas(db, locais, clima, t1 + timedelta(minutes=30))
+    meetings.entrar(event_id, users[2]['id'])
+    reopened = Meetings(Database(db.path), list(meetings.places.values()))
+    for user in users[:2]:
+        assert reopened.listar_encontros({}, user['id'])[0]['previsao_alterada_em'] == t1.isoformat()
+    assert reopened.listar_encontros({}, users[2]['id'])[0]['previsao_alterada_em'] is None
+    assert reopened.listar_encontros({})[0]['previsao_alterada_em'] is None
+    meetings.sair(event_id, users[1]['id'])
+    assert meetings.entrar(event_id, users[1]['id'])['previsao_alterada_em'] is None
+
+
+def test_horario_regular_compara_hora_de_brasilia_e_limite_de_fechamento(app):
+    db, _, meetings, users = app
+    horarios = {'fonte': 'https://www.ibram.df.gov.br/', 'locais': {'campo-1': {'abre': '06:00', 'fecha': '19:00'}}}
+    meetings = Meetings(db, list(meetings.places.values()), horarios=horarios)
+    base = (datetime.now(timezone.utc) + timedelta(days=2)).replace(hour=22, minute=0)
+    dentro = meetings.criar_encontro(users[0]['id'], event(inicio=(base - timedelta(minutes=1)).isoformat()))
+    fora = meetings.criar_encontro(users[1]['id'], event(inicio=base.isoformat()))
+    assert dentro['funcionamento']['fora_do_horario'] is False
+    assert fora['funcionamento']['fora_do_horario'] is True
+
+
+def test_push_envia_apenas_a_participante_inscrito_e_sem_payload(app, tmp_path, monkeypatch):
+    import base64
+    pywebpush = pytest.importorskip('pywebpush')
+    from py_vapid import Vapid
+    from pontoativo_rag.push_clima import PushClima
+
+    db, _, meetings, users = app
+    evento = meetings.criar_encontro(users[0]['id'], event())
+    key = tmp_path / 'vapid.pem'
+    vapid = Vapid()
+    vapid.generate_keys()
+    vapid.save_key(str(key))
+    push = PushClima(db, key, 'https://example.com/pontoativo')
+    assert len(push.chave_publica) == 87
+    assert 'Authorization' in push.vapid.sign({'sub': push.contato, 'aud': 'https://fcm.googleapis.com'})
+
+    def b64(size):
+        return base64.urlsafe_b64encode(bytes(size)).decode().rstrip('=')
+
+    def dados(endpoint):
+        return {'endpoint': endpoint, 'keys': {'p256dh': b64(65), 'auth': b64(16)}}
+
+    endpoint = 'https://fcm.googleapis.com/fcm/send/token-test'
+    with pytest.raises(ApiError):
+        push.inscrever(users[0]['id'], dados('https://fcm.googleapis.com@127.0.0.1/fcm/send/token'))
+    with pytest.raises(ApiError):
+        push.inscrever(users[0]['id'], dados('https://fcm.googleapis.com/fcm/send/../token'))
+    push.inscrever(users[0]['id'], dados(endpoint))
+    push.inscrever(users[1]['id'], dados(endpoint + '-visitante'))
+    aviso = datetime.now(timezone.utc).isoformat()
+    with db.transaction() as con:
+        con.execute('INSERT INTO avisos_clima VALUES(?,?,?)', (evento['id'], users[0]['id'], aviso))
+    mensagens = []
+    monkeypatch.setattr(pywebpush, 'webpush', lambda insc, **kwargs: mensagens.append((insc, kwargs)))
+    push.avisar(evento['id'], aviso)
+    assert [m[0]['endpoint'] for m in mensagens] == [endpoint]
+    assert 'data' not in mensagens[0][1]
+    push.cancelar(users[0]['id'], endpoint)
+    mensagens.clear()
+    push.avisar(evento['id'], aviso)
+    assert not mensagens

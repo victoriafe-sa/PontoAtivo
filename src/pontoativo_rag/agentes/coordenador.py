@@ -8,10 +8,11 @@ from collections.abc import Callable
 from time import perf_counter
 
 from ..configuracao import Settings
+from ..execucao import limitar_consulta
 from ..geracao import GroundedAnswer, LLMClient, LLMUnavailable
 from ..recursos import criar_cliente, criar_recuperador
 from .analise import AnaliseInvalida, analisar_duvidas, verificar_pergunta
-from .comunicacao import AgenteComunicacao, ComunicacaoRecusada
+from .comunicacao import AgenteComunicacao, ComunicacaoRecusada, formatar_resposta_usuario
 from .interpretacao import AgenteInterpretacao
 from .pesquisa import AgentePesquisa, criar_agente
 from .validacao import AgenteValidacao, ParecerInvalido, feedback_para_analise
@@ -25,7 +26,8 @@ class FluxoDocumental:
     def __init__(
         self, pesquisa: AgentePesquisa, cliente: LLMClient | None, *,
         orcamento_segundos: float = 180, validacao: AgenteValidacao | None = None,
-        max_correcoes: int = 1, registrar: Callable[[dict], None] | None = None,
+        provenance: dict | None = None,
+        max_correcoes: int = 1, max_chamadas: int = 8, max_caracteres: int = 24000, registrar: Callable[[dict], None] | None = None,
     ):
         if orcamento_segundos <= 0:
             raise ValueError("O orçamento de execução deve ser positivo.")
@@ -38,17 +40,25 @@ class FluxoDocumental:
         self.validacao = validacao
         self.comunicacao = AgenteComunicacao()
         self.max_correcoes = max_correcoes
+        self.max_chamadas = max_chamadas
+        self.max_caracteres = max_caracteres
         self.registrar = registrar
+        self.provenance = provenance or {}
 
     def _registrar(self, evento: dict) -> None:
         if self.registrar is not None:
             self.registrar(evento)
 
+    @limitar_consulta
     def responder(
         self, pergunta: str, *, top_k: int | None = None,
         filters: dict[str, str] | None = None,
     ) -> tuple[GroundedAnswer, float]:
         verificar_pergunta(pergunta)
+        esclarecimento = self.interpretacao.pedir_esclarecimento(pergunta)
+        if esclarecimento:
+            return GroundedAnswer(pergunta, "esclarecimento", esclarecimento, [],
+                                  provenance=self.provenance), 0.0
         inicio = perf_counter()
         prazo = inicio + self.orcamento_segundos
         acao = self.interpretacao.preparar_pesquisa(pergunta)
@@ -66,7 +76,7 @@ class FluxoDocumental:
             return GroundedAnswer(
                 pergunta, "abstencao",
                 "Os documentos recuperados não oferecem evidências suficientes para responder.",
-                recuperados,
+                recuperados, provenance=self.provenance,
             ), tempo_busca
 
         inicio = perf_counter()
@@ -110,7 +120,7 @@ class FluxoDocumental:
                 citados = {ref for item in itens for ref in item["trechos"]}
                 referencias = None
                 if comunicado is not None:
-                    texto = comunicado["texto"]
+                    texto = formatar_resposta_usuario(comunicado)
                     referencias = {fonte["id"]: fonte["ref"] for fonte in comunicado["fontes"]}
                     self._registrar({"etapa": "comunicacao", "comunicado": comunicado})
                 else:
@@ -125,7 +135,7 @@ class FluxoDocumental:
                     model_abstained=all(item["estado"] == "lacuna" for item in itens),
                     model=self.cliente.model, generation_seconds=perf_counter() - inicio,
                     generation_attempts=tentativas,
-                    source_refs=referencias,
+                    source_refs=referencias, provenance=self.provenance,
                 ), tempo_busca
 
         por_id = {chunk.chunk_id: chunk for chunk in recuperados}
@@ -134,7 +144,7 @@ class FluxoDocumental:
             pergunta, "recuperacao_sem_geracao",
             f"Não foi possível redigir uma resposta ({motivo}). Consulte os trechos recuperados.",
             relevantes, generation_seconds=perf_counter() - inicio,
-            generation_attempts=tentativas,
+            generation_attempts=tentativas, provenance=self.provenance,
         ), tempo_busca
 
     def _validar(self, pergunta, itens, trechos, recuperados, acao, cliente, ao_tentar,
@@ -203,10 +213,16 @@ def criar_fluxo_documental(
     cliente = criar_cliente(
         settings, num_predict=max(1600, settings.ollama_num_predict),
     ) if use_llm else None
+    revisor = (criar_cliente(settings, num_predict=max(1600, settings.ollama_num_predict),
+                             model=settings.llm_validation_model)
+               if validar and cliente is not None and settings.llm_validation_model else cliente)
+    from ..versionamento import rastreabilidade
     return FluxoDocumental(
         criar_agente(settings, buscador=recuperador), cliente,
+        provenance=rastreabilidade(settings),
         orcamento_segundos=settings.ollama_timeout_seconds,
-        validacao=AgenteValidacao(cliente) if validar and cliente is not None else None,
+        max_chamadas=settings.llm_max_chamadas, max_caracteres=settings.llm_max_caracteres,
+        validacao=AgenteValidacao(revisor) if validar and revisor is not None else None,
     )
 
 
@@ -226,4 +242,11 @@ class _ClienteComPrazo:
         restante = self.prazo - perf_counter()
         if restante <= 0:
             raise LLMUnavailable("Orçamento de execução esgotado")
-        return self.cliente.complete(system, user, timeout_seconds=restante, **kwargs)
+        from ..execucao import _atual, ClienteControlado
+        orcamento = _atual.get()
+        if orcamento is not None and not isinstance(self.cliente, ClienteControlado):
+            orcamento.reservar(system, user)
+        resposta = self.cliente.complete(system, user, timeout_seconds=restante, **kwargs)
+        if perf_counter() >= self.prazo:
+            raise LLMUnavailable("Orçamento de execução esgotado")
+        return resposta

@@ -20,6 +20,12 @@ class Database:
                     id TEXT PRIMARY KEY, login TEXT UNIQUE NOT NULL,
                     nickname TEXT NOT NULL, age TEXT NOT NULL, password TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS map_contributions (
+                    id INTEGER PRIMARY KEY,
+                    submitted_at TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    image TEXT
+                );
                 CREATE TABLE IF NOT EXISTS sessions (
                     token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
                     expires REAL NOT NULL
@@ -38,6 +44,21 @@ class Database:
                     event_id TEXT NOT NULL REFERENCES events(id),
                     user_id TEXT NOT NULL REFERENCES users(id),
                     PRIMARY KEY(event_id, user_id)
+                );
+                CREATE TABLE IF NOT EXISTS inscricoes_push (
+                    endpoint TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    inscricao TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS push_usuario ON inscricoes_push(user_id);
+                CREATE TABLE IF NOT EXISTS previsoes_encontros (
+                    event_id TEXT PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+                    assinatura TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS avisos_clima (
+                    event_id TEXT NOT NULL, user_id TEXT NOT NULL, atualizado_em TEXT NOT NULL,
+                    PRIMARY KEY(event_id, user_id),
+                    FOREIGN KEY(event_id, user_id) REFERENCES members(event_id, user_id) ON DELETE CASCADE
                 );
                 CREATE TABLE IF NOT EXISTS event_requests (
                     user_id TEXT NOT NULL REFERENCES users(id),
@@ -84,6 +105,7 @@ class Database:
                 if column not in names:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
             ensure_column("users", "gender", "gender TEXT NOT NULL DEFAULT ''")
+            ensure_column("users", "gender_visible", "gender_visible INTEGER NOT NULL DEFAULT 0")
             ensure_column("events", "audience", "audience TEXT NOT NULL DEFAULT 'misto'")
 
     @contextmanager

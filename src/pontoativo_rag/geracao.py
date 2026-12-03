@@ -7,7 +7,7 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Any, Protocol, Sequence
+from typing import Any, Sequence
 
 from .recuperacao import RetrievedChunk
 
@@ -59,83 +59,8 @@ _CITATION_ID = re.compile(r"F(\d+)")
 _CONTRADICTORY_ABSTENTION = re.compile(r"\bnão encontrei\b", re.IGNORECASE)
 
 
-class LLMClient(Protocol):
-    model: str
-
-    def complete(self, system: str, user: str, **kwargs: Any) -> str: ...
-
-
-class LLMUnavailable(RuntimeError):
-    """O provedor de linguagem não respondeu; ativa o modo de diagnóstico."""
-
-
-class OllamaClient:
-    """Cliente mínimo da API HTTP local do Ollama (``/api/chat``)."""
-
-    def __init__(
-        self,
-        base_url: str,
-        model: str,
-        timeout_seconds: float,
-        *,
-        num_ctx: int = 8192,
-        num_predict: int = 400,
-        keep_alive: str = "10m",
-    ) -> None:
-        self.base_url = base_url.rstrip("/")
-        self.model = model
-        self.timeout_seconds = timeout_seconds
-        self.num_ctx = num_ctx
-        self.num_predict = num_predict
-        self.keep_alive = keep_alive
-
-    def complete(
-        self,
-        system: str,
-        user: str,
-        *,
-        schema: dict | None = None,
-        images: Sequence[str] | None = None,
-        options: dict[str, Any] | None = None,
-        timeout_seconds: float | None = None,
-    ) -> str:
-        import httpx
-
-        payload: dict[str, Any] = {
-            "model": self.model,
-            "stream": False,
-            # Mantém o modelo carregado entre perguntas da avaliação em lote.
-            "keep_alive": self.keep_alive,
-            # Modelos com raciocínio (gemma4, qwen3) gastariam o num_predict
-            # pensando e devolveriam conteúdo vazio; os demais ignoram a opção.
-            "think": False,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            # Temperatura baixa reduz variação e "criatividade" indesejada;
-            # num_ctx comporta cinco chunks de ~450 palavras e o prompt;
-            # num_predict impede respostas longas que só custam tempo.
-            "options": {
-                "temperature": 0.1,
-                "num_ctx": self.num_ctx,
-                "num_predict": self.num_predict,
-                **(options or {}),
-            },
-        }
-        if images:
-            payload["messages"][1]["images"] = list(images)
-        if schema is not None:
-            payload["format"] = schema
-        try:
-            response = httpx.post(
-                f"{self.base_url}/api/chat", json=payload,
-                timeout=min(self.timeout_seconds, timeout_seconds) if timeout_seconds is not None else self.timeout_seconds,
-            )
-            response.raise_for_status()
-            return response.json()["message"]["content"].strip()
-        except (httpx.HTTPError, KeyError, ValueError) as error:
-            raise LLMUnavailable(f"Ollama indisponível ({error})") from error
+# Reexportações preservam os consumidores existentes.
+from .clientes_llm import LLMClient, LLMUnavailable, OllamaClient, OpenAIClient
 
 
 @dataclass(slots=True)
@@ -161,6 +86,7 @@ class GroundedAnswer:
     generation_seconds: float = 0.0
     generation_attempts: int = 0
     source_refs: dict[str, str] | None = None
+    provenance: dict = field(default_factory=dict)
 
     def reference_for(self, chunk: RetrievedChunk) -> str:
         if self.source_refs is None:
@@ -169,6 +95,7 @@ class GroundedAnswer:
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            "provenance": self.provenance,
             "question": self.question,
             "mode": self.mode,
             "answer": self.answer,

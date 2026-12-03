@@ -30,7 +30,7 @@ TIMEOUT = 12
 OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
 OPEN_METEO_AR = "https://air-quality-api.open-meteo.com/v1/air-quality"
 BRASILAPI_FERIADOS = "https://brasilapi.com.br/api/feriados/v1/{ano}"
-ORS_DIRECTIONS = "https://api.openrouteservice.org/v2/directions/{perfil}/geojson"
+ORS_DIRECTIONS = "https://api.heigit.org/openrouteservice/v2/directions/{perfil}/geojson"
 
 PERFIS_ROTA = {"a_pe": "foot-walking", "cadeira_de_rodas": "wheelchair"}
 MAX_DISTANCIA_ROTA_KM = 30
@@ -124,7 +124,7 @@ class ServicosExternos:
             raise ServicoIndisponivel(f"{nome} não respondeu agora. Tente novamente mais tarde.") from None
 
     # ---------- Open-Meteo ----------
-    def clima(self, lat, lon, quando):
+    def clima(self, lat, lon, quando, *, incluir_ar=True):
         """Previsão para a hora de ``quando`` (horário de Brasília, sem fuso)."""
         lat, lon = validar_ponto(lat, lon)
         hora = quando.replace(minute=0, second=0, microsecond=0)
@@ -135,6 +135,7 @@ class ServicosExternos:
                 "latitude": ponto[0], "longitude": ponto[1], "timezone": "America/Sao_Paulo",
                 "hourly": "temperature_2m,precipitation_probability,uv_index,weather_code",
                 "forecast_days": 16,
+                "daily": "sunrise,sunset",
             })
             return self._buscar("O serviço de previsão do tempo", f"{OPEN_METEO}?{query}")
 
@@ -166,6 +167,15 @@ class ServicosExternos:
             "qualidade_ar": None,
             "fonte": "Open-Meteo",
         }
+        daily = tempo.get("daily", {})
+        days = daily.get("time", [])
+        day = hora.strftime("%Y-%m-%d")
+        for source, target in (("sunrise", "nascer_sol"), ("sunset", "por_sol")):
+            values = daily.get(source) or []
+            index = days.index(day) if day in days else -1
+            resultado[target] = values[index] if 0 <= index < len(values) else None
+        if not incluir_ar:
+            return resultado
         dados_ar = self._cached(("ar", ponto), 1800, ar)
         horas_ar = dados_ar.get("hourly", {}).get("time", [])
         if alvo in horas_ar:
@@ -207,7 +217,7 @@ class ServicosExternos:
             dados = self._buscar(
                 "O serviço de rotas",
                 ORS_DIRECTIONS.format(perfil=PERFIS_ROTA[perfil]),
-                headers={"Authorization": self.ors_key},
+                headers={"Authorization": self.ors_key, "Accept": "application/geo+json"},
                 body={"coordinates": [[origem[1], origem[0]], [destino[1], destino[0]]],
                       "language": "pt", "instructions": True},
             )

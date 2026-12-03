@@ -23,7 +23,8 @@ CURATED_DIR = ROOT / "data" / "curadoria"
 # Também os parquinhos (parques infantis) da IDE-DF importados em 19/11.
 ESPACOS = json.loads((CURATED_DIR / "espacos_comunitarios.json").read_text(encoding="utf-8"))
 PARQUINHOS = json.loads((CURATED_DIR / "parquinhos.json").read_text(encoding="utf-8"))
-EXPECTED_TOTAL = 1752 + len(ESPACOS) + len(PARQUINHOS)
+PISCINAS = json.loads((CURATED_DIR / "piscinas.json").read_text(encoding="utf-8"))
+EXPECTED_TOTAL = 1752 + len(ESPACOS) + len(PARQUINHOS) + len(PISCINAS)
 SOURCES = {s["id"]: s for s in json.loads((CURATED_DIR / "fontes.json").read_text())}
 TODAY = date(2026, 11, 10)
 

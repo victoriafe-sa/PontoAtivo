@@ -91,3 +91,22 @@ mudou.
 
 Nenhuma fonte foi retirada nesta revisão. A avaliação de 12/11/2026 usou as 24
 fontes do catálogo.
+
+
+## Fontes acrescentadas em 03/12/2026 (respostas via Lei de Acesso à Informação)
+
+Três respostas oficiais recebidas em novembro de 2026 foram transcritas em Markdown, porque
+as tabelas dos PDFs vieram como imagem. Os PDFs originais não estão no repositório: cada
+arquivo traz o código verificador do SEI para conferência. Nomes e e-mails de gerentes não
+foram transcritos.
+
+| Fonte | Título | Data | Atualidade | Trechos | Grupo | Observação |
+|---|---|---|---|---:|---|---|
+| DOC-026 | Despacho SEL/SUBCOP sobre os COPs (LAI 26.880) | 12/11/2026 | atual | 7 | **A** | Horários, gratuidade, inscrição (SISCOP), prioridades, projetos, modalidades e endereços dos 12 COPs. Tabelas cortadas no original: trechos marcados, não completados. |
+| DOC-027 | Despacho SEL/SUBELE sobre estádios, espaços e Parque da Cidade (LAI 26.880) | 26/11/2026 | atual | 4 | **A** | 6 estádios (inclui o Defelê), Pavilhão, Complexo Aquático, Ginásio de Samambaia e os equipamentos e horários do Parque da Cidade (quadras das 6h às 23h). |
+| DOC-028 | Despachos IBRAM sobre parques e unidades de conservação (LAI-026882/2026) | 23/11/2026 | atual | 1 | **B** | Só indica onde consultar horários e a tabela de UCs (ago/2026); não traz os horários. |
+
+Relatório completo, com a conferência dos locais do mapa e das transcrições: [atualizações/2026-12-03](atualizacoes/2026-12-03-respostas-lai/README.md).
+
+Com elas, o catálogo tem 28 fontes. A ingestão de 03/12/2026 carregou as 28 sem erro
+(540 chunks-pai, 1.455 vetores; 24 segmentos novos).

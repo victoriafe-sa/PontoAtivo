@@ -1,0 +1,2 @@
+{"caso": "clara", "modelo": "openai/gpt-oss-120b", "simultaneas_config": 1, "tempo_s": 8.72, "http": [429, 429], "modo": "recuperacao_sem_geracao", "resposta": "Não consegui responder agora. Tente novamente em instantes."}
+{"caso": "sem_informacao", "modelo": "openai/gpt-oss-120b", "simultaneas_config": 1, "tempo_s": 3.48, "http": [200, 200], "modo": "rag", "resposta": "Não foram encontradas informações sobre como iniciar a prática de corrida nos documentos consultados."}

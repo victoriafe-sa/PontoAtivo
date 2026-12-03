@@ -1,0 +1,111 @@
+{
+  "caso": "R1",
+  "execucao": "modelo real",
+  "modelo_imagem": "gemma4:12b",
+  "grupo": "Cartaz com acentos",
+  "imagem": "com-acentos",
+  "pergunta": "Quando e onde é o aulão e quanto custa?",
+  "esperado": "Sábado, 12/12/2026, 8h30 às 10h, Praça do Cruzeiro (Sobradinho), entrada gratuita",
+  "segundos": 223.8,
+  "checagem_automatica": "ok",
+  "resultado": {
+    "modalidades": [
+      "texto",
+      "imagem"
+    ],
+    "pergunta": "Quando e onde é o aulão e quanto custa?",
+    "extracao": {
+      "agente": "imagem",
+      "fonte": "I1",
+      "modelo": "gemma4:12b",
+      "sha256": "d0eb911a63a38842140005072beeead9c3bdc47f6e7d076db9861e3ff347e2c9",
+      "legibilidade": "legivel",
+      "texto": "Cartaz Fictício - Teste Acadêmico\nAulão de Ginástica Funcional\nSÁBADO, 12 DE DEZEMBRO DE 2026\nHorário: 8h30 às 10h\nLocal: Praça do Cruzeiro, Sobradinho\nEntrada gratuita · Traga sua garrafinha d'água\nInscrições na Administração Regional\nAberto a todas as idades\nEvento inventado para testar leitura de imagem.",
+      "campos": {
+        "atividades": [
+          "Aulão de Ginástica Funcional"
+        ],
+        "horarios": [
+          "8h30 às 10h"
+        ],
+        "local": [
+          "Praça do Cruzeiro, Sobradinho"
+        ],
+        "datas": [
+          "SÁBADO, 12 DE DEZEMBRO DE 2026"
+        ],
+        "contato": []
+      },
+      "alertas": []
+    },
+    "avisos": [
+      "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+    ],
+    "correcoes": 1,
+    "modo": "multimodal",
+    "itens": [
+      {
+        "duvida": "Quando é o aulão?",
+        "estado": "sustentada",
+        "conclusao": "SÁBADO, 12 DE DEZEMBRO DE 2026, Horário: 8h30 às 10h",
+        "evidencias": [
+          {
+            "id": "I1",
+            "passagem": "SÁBADO, 12 DE DEZEMBRO DE 2026"
+          },
+          {
+            "id": "I1",
+            "passagem": "Horário: 8h30 às 10h"
+          }
+        ],
+        "trechos": [
+          "I1"
+        ]
+      },
+      {
+        "duvida": "Onde é o aulão?",
+        "estado": "sustentada",
+        "conclusao": "Local: Praça do Cruzeiro, Sobradinho",
+        "evidencias": [
+          {
+            "id": "I1",
+            "passagem": "Local: Praça do Cruzeiro, Sobradinho"
+          }
+        ],
+        "trechos": [
+          "I1"
+        ]
+      },
+      {
+        "duvida": "Quanto custa?",
+        "estado": "sustentada",
+        "conclusao": "Entrada gratuita",
+        "evidencias": [
+          {
+            "id": "I1",
+            "passagem": "Entrada gratuita · Traga sua garrafinha d'água"
+          }
+        ],
+        "trechos": [
+          "I1"
+        ]
+      }
+    ],
+    "parecer": {
+      "agente": "validacao",
+      "aprovado": true,
+      "revisao": "regras_e_modelo",
+      "criterios": {
+        "sustentacao": true,
+        "condicoes": true,
+        "completude": true,
+        "temporalidade": true,
+        "lacunas_conflitos": true
+      },
+      "problemas": [],
+      "consulta_complementar": "",
+      "resumo_revisado": "8133a00e7d0a5cdbf9e93051c3014da76a77a2eb54af50d3bb3c48c0211689e9"
+    },
+    "resposta": "Quando é o aulão? (sustentada) SÁBADO, 12 DE DEZEMBRO DE 2026, Horário: 8h30 às 10h [I1]\nOnde é o aulão? (sustentada) Local: Praça do Cruzeiro, Sobradinho [I1]\nQuanto custa? (sustentada) Entrada gratuita [I1]"
+  }
+}
