@@ -1,0 +1,99 @@
+{
+  "caso": "R1-site",
+  "execucao": "modelo real, pela rota do site (aba Dúvidas)",
+  "rota": "/api/perguntar-imagem",
+  "imagem": "com-acentos.png",
+  "pergunta": "Quando e onde é o aulão e quanto custa?",
+  "status_http": 200,
+  "segundos": 191.7,
+  "etapas": [
+    {
+      "etapa": "lendo",
+      "_segundos": 0.0
+    },
+    {
+      "etapa": "extracao",
+      "extracao": {
+        "legibilidade": "legivel",
+        "texto": "Cartaz Fictício - Teste Acadêmico\nAulão de Ginástica Funcional\nSÁBADO, 12 DE DEZEMBRO DE 2026\nHorário: 8h30 às 10h\nLocal: Praça do Cruzeiro, Sobradinho\nEntrada gratuita · Traga sua garrafinha d'água\nInscrições na Administração Regional\nAberto a todas as idades\nEvento inventado para testar leitura de imagem.",
+        "campos": {
+          "atividades": [
+            "Aulão de Ginástica Funcional"
+          ],
+          "horarios": [
+            "8h30 às 10h"
+          ],
+          "local": [
+            "Praça do Cruzeiro, Sobradinho"
+          ],
+          "datas": [
+            "SÁBADO, 12 DE DEZEMBRO DE 2026"
+          ],
+          "contato": []
+        },
+        "alertas": []
+      },
+      "_segundos": 25.7
+    },
+    {
+      "etapa": "analisando",
+      "_segundos": 25.7
+    },
+    {
+      "etapa": "resposta",
+      "modo": "multimodal",
+      "resposta": "Quando é o aulão? (sustentada) SÁBADO, 12 DE DEZEMBRO DE 2026, Horário: 8h30 às 10h [I1]\nOnde é o aulão? (sustentada) Local: Praça do Cruzeiro, Sobradinho [I1]\nQuanto custa? (sustentada) Entrada gratuita [I1]",
+      "avisos": [
+        "A fonte I1 é uma transcrição automática da imagem enviada, não uma fonte oficial verificada. Pode conter erros de leitura. Datas, horários e vagas não têm atualidade confirmada; confirme com a organização. A imagem não comprova condições de acessibilidade no local."
+      ],
+      "itens": [
+        {
+          "duvida": "Quando é o aulão?",
+          "estado": "sustentada",
+          "conclusao": "SÁBADO, 12 DE DEZEMBRO DE 2026, Horário: 8h30 às 10h",
+          "evidencias": [
+            "SÁBADO, 12 DE DEZEMBRO DE 2026",
+            "Horário: 8h30 às 10h"
+          ]
+        },
+        {
+          "duvida": "Onde é o aulão?",
+          "estado": "sustentada",
+          "conclusao": "Local: Praça do Cruzeiro, Sobradinho",
+          "evidencias": [
+            "Local: Praça do Cruzeiro, Sobradinho"
+          ]
+        },
+        {
+          "duvida": "Quanto custa?",
+          "estado": "sustentada",
+          "conclusao": "Entrada gratuita",
+          "evidencias": [
+            "Entrada gratuita"
+          ]
+        }
+      ],
+      "extracao": {
+        "legibilidade": "legivel",
+        "texto": "Cartaz Fictício - Teste Acadêmico\nAulão de Ginástica Funcional\nSÁBADO, 12 DE DEZEMBRO DE 2026\nHorário: 8h30 às 10h\nLocal: Praça do Cruzeiro, Sobradinho\nEntrada gratuita · Traga sua garrafinha d'água\nInscrições na Administração Regional\nAberto a todas as idades\nEvento inventado para testar leitura de imagem.",
+        "campos": {
+          "atividades": [
+            "Aulão de Ginástica Funcional"
+          ],
+          "horarios": [
+            "8h30 às 10h"
+          ],
+          "local": [
+            "Praça do Cruzeiro, Sobradinho"
+          ],
+          "datas": [
+            "SÁBADO, 12 DE DEZEMBRO DE 2026"
+          ],
+          "contato": []
+        },
+        "alertas": []
+      },
+      "_segundos": 191.7
+    }
+  ]
+}
