@@ -100,7 +100,7 @@ Só a primeira pergunta passou pela resposta completa do modelo; as outras testa
 
 Para cada local citado nos despachos, comparamos com o mapa (`site/data/locais.js`):
 o **endereço**, a **região administrativa (RA)** e se o **pino cai dentro da RA certa**,
-usando os limites oficiais das RAs que o site já usa (`site/data/seguranca-ras.geojson`).
+usando os limites oficiais das RAs que o site já usa (`site/data/seguranca-ras.js`).
 
 **Resultado:** 21 locais conferidos → **15 certos**, **3 com diferenças** e **3 fora do mapa**.
 Todos os 17 pinos existentes caem na RA certa.

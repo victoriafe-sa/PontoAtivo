@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
+from math import sqrt
 from typing import Any
 
 import chromadb
@@ -42,6 +44,8 @@ class ChromaStore:
         *,
         embedding_model: str | None = None,
     ) -> None:
+        self._lexical = None
+        self._lexical_lock = Lock()
         persist_directory.mkdir(parents=True, exist_ok=True)
         self.client = chromadb.PersistentClient(path=str(persist_directory))
         metadata: dict[str, Any] = {"hnsw:space": "cosine"}
@@ -79,6 +83,8 @@ class ChromaStore:
             metadatas=metadatas,
             embeddings=[list(vector) for vector in embeddings],
         )
+        with self._lexical_lock:
+            self._lexical = None
 
     def query(
         self,
@@ -111,6 +117,46 @@ class ChromaStore:
             )
         ]
 
+    def lexical_query(self, question, vector, *, n_results=20, filters=None):
+        """BM25 em todos os segmentos; calcula distância real dos candidatos.
+
+        Snapshot em memória por processo. Reinicie o servidor depois de uma
+        ingestão feita em outro processo para renovar o índice lexical.
+        """
+        from .busca_lexical import IndiceLexical
+        with self._lexical_lock:
+            if self._lexical is None:
+                dados = self.collection.get(include=["documents", "metadatas"])
+                textos = dados.get("documents") or []
+                metadados = dados.get("metadatas") or []
+                indice = IndiceLexical([
+                    " ".join([texto or "", str((meta or {}).get("title", "")),
+                              str((meta or {}).get("administrative_region", ""))])
+                    for texto, meta in zip(textos, metadados, strict=True)
+                ])
+                self._lexical = (dados, indice)
+            dados, indice = self._lexical
+        # Filtra antes de limitar; metadados ausentes mantêm a política do RAG.
+        candidatos = [i for i in indice.buscar(question, len(dados["ids"]))
+                      if all(k not in (dados["metadatas"][i] or {})
+                             or dados["metadatas"][i][k] == v
+                             for k, v in (filters or {}).items())][:n_results]
+        if not candidatos:
+            return []
+        encontrados = self.collection.get(ids=[dados["ids"][i] for i in candidatos],
+                                           include=["documents", "metadatas", "embeddings"])
+        norma = sqrt(sum(float(v) ** 2 for v in vector))
+        hits = []
+        for sid, texto, meta, embedding in zip(
+            encontrados["ids"], encontrados["documents"], encontrados["metadatas"],
+            encontrados["embeddings"], strict=True,
+        ):
+            norma_doc = sqrt(sum(float(v) ** 2 for v in embedding))
+            produto = sum(float(a) * float(b) for a, b in zip(vector, embedding, strict=True))
+            distancia = 1 - produto / (norma * norma_doc) if norma * norma_doc else 1.0
+            hits.append(VectorHit(sid, texto or "", dict(meta or {}), distancia))
+        return hits
+
     def count(self) -> int:
         return self.collection.count()
 
@@ -131,4 +177,6 @@ class ChromaStore:
     def delete(self, ids: Sequence[str]) -> None:
         for start in range(0, len(ids), 500):
             self.collection.delete(ids=list(ids[start : start + 500]))
+            with self._lexical_lock:
+                self._lexical = None
 

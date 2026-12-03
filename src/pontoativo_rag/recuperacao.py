@@ -232,8 +232,8 @@ class Retriever:
         reranker: str = "hibrido",
         distance_scale: float = 1.0,
     ):
-        if reranker not in {"hibrido", "vetorial"}:
-            raise ValueError("reranker deve ser 'hibrido' ou 'vetorial'")
+        if reranker not in {"hibrido", "vetorial", "hibrido_lexical"}:
+            raise ValueError("reranker deve ser hibrido, vetorial ou hibrido_lexical")
         self.embedder = embedder
         self.store = store
         self.top_k = top_k
@@ -304,10 +304,20 @@ class Retriever:
                     if hit.segment_id not in seen
                     and any(key not in hit.metadata for key in clean_filters)
                 ]
+            hits = expanded_hits
             chunks = _aggregate(
                 expanded_hits,
                 missing_filter_keys=set(clean_filters) or None,
                 query_terms=_tokens(question),
                 scale=self.distance_scale,
             )
+        if self.reranker == "hibrido_lexical":
+            lexical_query = getattr(self.store, "lexical_query", None)
+            if lexical_query is None:
+                raise ValueError("O armazenamento não oferece busca lexical independente.")
+            lexical = lexical_query(question, vector, n_results=k * 10, filters=clean_filters)
+            combinados = {hit.segment_id: hit for hit in [*hits, *lexical]}
+            chunks = _aggregate(list(combinados.values()),
+                                missing_filter_keys=set(clean_filters) or None,
+                                query_terms=_tokens(question), scale=self.distance_scale)
         return chunks[:k]

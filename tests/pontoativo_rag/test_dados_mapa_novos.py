@@ -16,7 +16,8 @@ def script(name):
 
 
 def test_camada_distingue_ausencia_de_dado_e_alerta():
-    data = json.loads((ROOT/'site/data/seguranca-ras.geojson').read_text())
+    camada = (ROOT/'site/data/seguranca-ras.js').read_text(encoding="utf-8").splitlines()[0]
+    data = json.loads(camada.removeprefix("window.PA_SEGURANCA_RAS = ").removesuffix(";"))
     regions = {f['properties']['nome']: f['properties'] for f in data['features']}
     assert len(regions) == 37
     assert regions['CEILÂNDIA']['alerta'] is True

@@ -60,7 +60,7 @@ A Validação estava certa. O motivo era que, no cartaz, a linha `Data: 12/12/20
 
 Depois da correção, a pergunta 1 foi aprovada nas 4 execuções feitas (a da tabela e mais 3), sempre com a mesma resposta. Nas execuções registradas chamada a chamada, a aprovação veio depois da rodada de correção: a primeira versão ainda é reprovada por detalhes de redação, e a segunda passa. Quatro execuções mostram que o caso deixou de falhar, mas não são uma medida de taxa de acerto.
 
-**Atualização (issue #32):** a [verificação de confiabilidade](validacao-imagem-texto/README.md) repetiu este e outros 23 casos em 6 rodadas. Somando tudo, a pergunta 1 foi aprovada em 7 de 11 execuções: nas rodadas 3 a 5, o revisor reprovou a mesma resposta correta pedindo uma ressalva de "data programada"; depois do ajuste do revisor (rodada 6), ela voltou a ser publicada. Nenhuma informação inventada foi publicada em 56 consultas. O relatório traz a matriz completa, as limitações e as mudanças sugeridas.
+**Atualização (issue #32):** a [verificação de confiabilidade](validacao-imagem-texto/README.md) repetiu este e outros 24 casos em 7 rodadas. Somando tudo, a pergunta 1 foi aprovada em 8 de 12 execuções: nas rodadas 3 a 5, o revisor reprovou a mesma resposta correta pedindo uma ressalva de "data programada"; depois do ajuste do revisor (rodada 6), ela voltou a ser publicada. Depois do ajuste, as 6 consultas medidas foram respondidas, incluindo um cartaz novo com acentos. Nenhuma informação inventada foi publicada em 61 consultas. O relatório traz a matriz completa, as limitações e as mudanças sugeridas.
 
 ## Limites
 

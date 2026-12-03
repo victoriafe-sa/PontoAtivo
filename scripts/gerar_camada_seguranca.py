@@ -42,5 +42,14 @@ if __name__ == '__main__':
     args = parser.parse_args()
     indicadores = json.loads((ROOT/'dados/mapa/seguranca/seguranca_ras_2025.json').read_text())
     result = gerar(json.loads(args.limites.read_text()), indicadores, args.consultado_em)
-    (ROOT/'site/data/seguranca-ras.geojson').write_text(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
+    site_data = ROOT / "site" / "data"
+    relatos = {
+        nome: json.loads((site_data / f"{nome}.json").read_text(encoding="utf-8"))
+        for nome in ("violencia-domestica-ras", "importunacao-sexual-ras")
+    }
+    linhas = [
+        f"window.{variavel} = {json.dumps(valor, ensure_ascii=False, separators=(',', ':'))};"
+        for variavel, valor in (("PA_SEGURANCA_RAS", result), ("PA_INDICADORES_SSP", relatos))
+    ]
+    (site_data / "seguranca-ras.js").write_text("\n".join(linhas) + "\n", encoding="utf-8")
     print(f"{len(result['features'])} RAs; {sum(f['properties']['taxa_100mil'] is None for f in result['features'])} sem dado")

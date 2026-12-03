@@ -62,3 +62,31 @@ def test_chroma_recusa_modelo_de_embedding_diferente(tmp_path: Path) -> None:
 
     with pytest.raises(EmbeddingModelMismatch):
         ChromaStore(tmp_path / "chroma", "teste", embedding_model="modelo-b")
+
+
+def test_busca_lexical_recupera_fora_da_janela_vetorial(tmp_path):
+    import pytest
+    from pontoativo_rag.recuperacao import Retriever
+    from unittest.mock import Mock
+    store = ChromaStore(tmp_path / 'chroma', 'teste-lexical')
+    store.upsert([_segment('s1', 'p1', 'Ceilândia'), _segment('s2', 'p2', 'Gama')],
+                 [[1., 0.], [.8, .6]])
+    # A janela vetorial simulada perde o documento lexicalmente exato.
+    primeiro = store.query([1., 0.], n_results=1)
+    buscador = Mock(query=Mock(return_value=primeiro), lexical_query=store.lexical_query)
+    recuperador = Retriever(Mock(encode=Mock(return_value=[[1., 0.]]), encode_query=Mock(return_value=[[1., 0.]])), buscador,
+                            top_k=2, reranker='hibrido_lexical')
+    resultados = recuperador.search('Gama')
+    gama = next(r for r in resultados if r.administrative_region == 'Gama')
+    assert gama.distance == pytest.approx(.2, abs=1e-6)
+    assert store.lexical_query('Gama', [1., 0.], filters={'administrative_region': 'Ceilândia'}) == []
+    store.delete(['s2'])
+    assert store.lexical_query('Gama', [1., 0.]) == []
+
+
+def test_snapshot_lexical_renovado_apos_upsert(tmp_path):
+    store = ChromaStore(tmp_path / 'chroma', 'teste-snapshot')
+    store.upsert([_segment('s1', 'p1', 'Ceilândia')], [[1., 0.]])
+    assert store.lexical_query('Gama', [1., 0.]) == []
+    store.upsert([_segment('s1', 'p1', 'Gama')], [[1., 0.]])
+    assert [h.segment_id for h in store.lexical_query('Gama', [1., 0.])] == ['s1']

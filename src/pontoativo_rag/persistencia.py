@@ -20,6 +20,12 @@ class Database:
                     id TEXT PRIMARY KEY, login TEXT UNIQUE NOT NULL,
                     nickname TEXT NOT NULL, age TEXT NOT NULL, password TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS map_contributions (
+                    id INTEGER PRIMARY KEY,
+                    submitted_at TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    image TEXT
+                );
                 CREATE TABLE IF NOT EXISTS sessions (
                     token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
                     expires REAL NOT NULL
@@ -99,6 +105,7 @@ class Database:
                 if column not in names:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
             ensure_column("users", "gender", "gender TEXT NOT NULL DEFAULT ''")
+            ensure_column("users", "gender_visible", "gender_visible INTEGER NOT NULL DEFAULT 0")
             ensure_column("events", "audience", "audience TEXT NOT NULL DEFAULT 'misto'")
 
     @contextmanager

@@ -9,6 +9,7 @@
   const form = byId("meeting-form");
   const authDialog = byId("meeting-auth-dialog");
   const authForm = byId("meeting-auth-form");
+  const openedAsFile = window.location.protocol === "file:";
   const status = byId("meeting-status");
   const sportNames = [
     "Futebol", "Futsal", "Vôlei", "Vôlei de areia", "Basquete", "Tênis",
@@ -39,7 +40,6 @@
   let creating = false;
   let publication = null;
   let appliedPrefsFor = null; // aplica as preferências uma vez por login, sem sobrepor escolhas feitas depois
-  let adminLocal = false; // o servidor só libera o admin para quem abre o site no próprio computador
   const MAX_SPORTS = 5;
 
   function node(tag, text, className) {
@@ -53,7 +53,7 @@
   let publicHours = {};
   function previewHours() {
     const hours = publicHours[form.elements.local_id.value];
-    const hour = form.elements.inicio.value.slice(11, 16);
+    const hour = form.elements.hora_inicio.value;
     hoursPreview.hidden = !hours || !hour || (hour >= hours.abre && hour < hours.fecha);
     if (!hoursPreview.hidden) hoursPreview.textContent = `O encontro começa fora do horário publicado (${hours.abre} às ${hours.fecha}). Confira com o local antes de publicar.`;
   }
@@ -61,7 +61,7 @@
     publicHours = data?.locais || {};
     previewHours();
   }).catch(() => {});
-  form.elements.inicio.addEventListener("input", previewHours);
+  form.elements.hora_inicio.addEventListener("input", previewHours);
   form.elements.local_id.addEventListener("change", previewHours);
 
   function option(select, value, label) {
@@ -101,7 +101,7 @@
     pushStatus.hidden = true;
     pushKey = null;
     const account = user?.id;
-    if (!account || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+    if (!account || user.admin || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
     try {
       const settings = await api("/api/push-clima");
       if (!settings.chave_publica || user?.id !== account) return;
@@ -161,11 +161,17 @@
 
   function setUser(value) {
     user = value;
+    const admin = Boolean(user?.admin);
+    document.body.classList.toggle("admin-account", admin);
+    for (const id of ["meeting-create", "meeting-mine", "account-agenda", "account-friends"]) {
+      byId(id).hidden = admin;
+    }
+    byId("account-users").hidden = !admin;
+    if (admin) mine = false;
     setupPushControls();
     byId("meeting-account-label").textContent = user
       ? "Sua conta · " + user.apelido
       : "Entre para organizar ou participar.";
-    byId("meeting-login").hidden = Boolean(user);
     byId("meeting-account").hidden = Boolean(user);
     byId("account-menu").hidden = !user;
     byId("header-login").hidden = Boolean(user);
@@ -180,15 +186,15 @@
       const info = [user.idade ? user.idade + " anos" : "", (prefs.esportes || []).join(", "), prefs.regiao || ""];
       byId("account-who-info").textContent = info.filter(Boolean).join(" · ");
     }
-    document.querySelectorAll("[data-admin-login]").forEach(b => { b.hidden = !adminLocal || Boolean(user); });
     byId("meeting-logout").hidden = !user;
-    byId("meeting-prefs").hidden = !user;
-    if (!user) {
+    byId("meeting-prefs").hidden = !user || admin;
+    if (!user || admin) {
       // Ao sair, os filtros que vieram das preferências não ficam para a próxima pessoa.
       if (appliedPrefsFor) document.dispatchEvent(new CustomEvent("pa:preferencias-limpas"));
       appliedPrefsFor = null;
       byId("meeting-pref-note").hidden = true;
     }
+    loadAdminScreen(window.PontoAtivoTelas.atual);
   }
 
   // ---------- Preferências ----------
@@ -202,14 +208,16 @@
     fieldset.querySelector("[data-pref-region]").value = prefs.regiao || "";
     const gender = fieldset.querySelector("[data-pref-gender]");
     if (gender) gender.value = (user && user.genero) || "";
+    fieldset.querySelector('[data-pref-gender-visible]').checked = Boolean(user?.genero_visivel);
     limitSports(fieldset);
   }
 
-  function readPrefFields(fieldset) {
+  function readPrefFields(fieldset, profile = fieldset) {
     return {
       esportes: [...fieldset.querySelectorAll("[data-pref-sports] input:checked")].map(input => input.value),
       regiao: fieldset.querySelector("[data-pref-region]").value,
-      genero: fieldset.querySelector("[data-pref-gender]")?.value || "",
+      genero: profile.querySelector("[data-pref-gender]").value,
+      genero_visivel: profile.querySelector("[data-pref-gender-visible]").checked,
     };
   }
 
@@ -228,7 +236,7 @@
   function applyPreferences() {
     const prefs = preferences();
     const note = byId("meeting-pref-note");
-    if (!user || appliedPrefsFor === user.id) return;
+    if (!user || user.admin || appliedPrefsFor === user.id) return;
     appliedPrefsFor = user.id;
     if (!prefs.esportes.length && !prefs.regiao) {
       note.hidden = true;
@@ -250,7 +258,10 @@
 
   function showAuth(forCreate = false) {
     returnToCreate = forCreate;
+    authForm.reset();
     byId("meeting-auth-status").textContent = "";
+    byId("meeting-auth-local").hidden = !openedAsFile;
+    if (openedAsFile) byId("meeting-auth-submit").disabled = true;
     authDialog.showModal();
   }
 
@@ -269,6 +280,7 @@
   }
 
   function create(placeId) {
+    if (user?.admin) return;
     if (creating) return;
     byId("meeting-form-status").textContent = "";
     if (placeId) {
@@ -372,7 +384,11 @@
     }
     const actions = node("div", undefined, "place-actions");
     const future = ["aberto", "lotado"].includes(event.estado);
-    if (event.meu && future) {
+    if (user?.admin) {
+      if ("organizado_pelo_usuario" in event) {
+        item.append(node("p", event.organizado_pelo_usuario ? "Organizado pelo usuário" : "Participação do usuário"));
+      }
+    } else if (event.meu && future) {
       actionButton(actions, "Cancelar encontro", "cancelamento", event.id);
     } else if (event.participando && future) {
       actionButton(actions, "Sair do encontro", "sair", event.id);
@@ -546,7 +562,9 @@
       list.replaceChildren(...result.encontros.map(eventCard));
       status.textContent = result.encontros.length
         ? result.encontros.length + (result.encontros.length === 1 ? " encontro encontrado." : " encontros encontrados.")
-        : mine ? "Sua agenda ainda não tem encontros com esses filtros." : "Ainda não há encontros com esses filtros. Você pode marcar o primeiro.";
+        : mine ? "Sua agenda ainda não tem encontros com esses filtros."
+          : user?.admin ? "Ainda não há encontros com esses filtros."
+            : "Ainda não há encontros com esses filtros. Você pode marcar o primeiro.";
     } catch (error) {
       if (version === listVersion) status.textContent = error.message;
     } finally {
@@ -578,7 +596,6 @@
   authForm.elements.idade.disabled = true;
   byId("meeting-place-query").addEventListener("input", e => renderPlaces(e.target.value));
   byId("meeting-create").addEventListener("click", () => create());
-  byId("meeting-login").addEventListener("click", () => showAuth());
   byId("header-login").addEventListener("click", () => showAuth());
   byId("meeting-all").addEventListener("click", () => { mine = false; refresh(); });
   byId("meeting-mine").addEventListener("click", () => {
@@ -607,6 +624,81 @@
     window.PontoAtivoTelas.ir("encontros");
     mine = true;
     refresh();
+  });
+
+  const adminList = byId("admin-users-list");
+  const adminProfile = byId("admin-user-profile");
+  let adminRequest = 0;
+
+  async function loadAdminScreen(screen) {
+    const request = ++adminRequest;
+    adminList.replaceChildren();
+    adminProfile.replaceChildren();
+    const isList = screen === "usuarios";
+    if (!isList && screen !== "perfil-usuario") return;
+    const prefix = isList ? "admin-users" : "admin-profile";
+    const heading = byId(prefix + "-title");
+    const feedback = byId(prefix + "-status");
+    if (!isList) heading.textContent = "Perfil do usuário";
+    heading.focus({preventScroll: true});
+    if (!user?.admin) {
+      feedback.textContent = "Entre com a conta de administrador para consultar usuários.";
+      return;
+    }
+    const id = /^#usuario-([a-f0-9]{32})$/.exec(location.hash)?.[1];
+    if (!isList && !id) {
+      feedback.textContent = "Escolha um usuário na lista.";
+      return;
+    }
+    feedback.textContent = isList ? "Carregando usuários…" : "Carregando perfil…";
+    try {
+      const result = await api("/api/admin/usuarios" + (isList ? "" : "/" + id));
+      if (request !== adminRequest) return;
+      if (isList) {
+        for (const profile of result.usuarios) {
+          const item = node("li", undefined, "meeting-card");
+          const link = node("a", profile.apelido);
+          link.href = "#usuario-" + profile.id;
+          item.append(link);
+          adminList.append(item);
+        }
+        feedback.textContent = result.usuarios.length ? "" : "Nenhum usuário cadastrado.";
+        return;
+      }
+      const {usuario, encontros} = result;
+      const prefs = usuario.preferencias;
+      const gender = {mulher: "Mulher", homem: "Homem", outro: "Outro"}[usuario.genero];
+      heading.textContent = usuario.apelido;
+      adminProfile.append(node("p", [
+        usuario.idade + " anos", gender, prefs.regiao, ...prefs.esportes,
+      ].filter(Boolean).join(" · ")), node("h3", "Encontros"));
+      if (encontros.length) {
+        const events = node("ul", undefined, "meetings-list");
+        events.append(...encontros.map(eventCard));
+        adminProfile.append(events);
+      } else {
+        adminProfile.append(node("p", "Nenhum encontro vinculado ao usuário."));
+      }
+      feedback.textContent = "";
+    } catch (error) {
+      if (request === adminRequest) feedback.textContent = error.message;
+    }
+  }
+
+  byId("account-users").addEventListener("click", () => {
+    if (user?.admin) {
+      if (window.PontoAtivoTelas.atual === "usuarios") loadAdminScreen("usuarios");
+      window.PontoAtivoTelas.ir("usuarios");
+    }
+  });
+  document.addEventListener("pa:tela", e => loadAdminScreen(e.detail));
+
+  adminProfile.addEventListener("click", e => {
+    const focus = e.target.closest("[data-meeting-focus]");
+    if (focus) {
+      e.preventDefault();
+      viewMeetingPlace(focus);
+    }
   });
 
   filters.addEventListener("change", () => { byId("meeting-pref-note").hidden = true; refresh(); });
@@ -640,7 +732,11 @@
     authForm.elements.apelido.disabled = !register;
     authForm.elements.idade.disabled = !register;
     regFields.disabled = !register;
-    authForm.elements.senha.minLength = register ? 10 : 1;
+    authForm.elements.genero.disabled = !register;
+    authForm.querySelector("[data-pref-gender-visible]").disabled = !register;
+    byId("meeting-password-hint").hidden = !register;
+    authForm.elements.senha.minLength = register ? 8 : 1;
+    authForm.elements.senha.maxLength = register ? 12 : 128;
     authForm.elements.senha.autocomplete = register ? "new-password" : "current-password";
     byId("meeting-auth-title").textContent = register ? "Criar conta" : "Entrar";
     byId("meeting-auth-submit").textContent = register ? "Criar conta" : "Entrar";
@@ -648,16 +744,24 @@
     byId("meeting-auth-status").textContent = "";
   });
 
+  authDialog.addEventListener("click", e => {
+    if (e.target !== authDialog) return;
+    const { left, right, top, bottom } = authDialog.getBoundingClientRect();
+    if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) authDialog.close();
+  });
+
   authForm.addEventListener("submit", async e => {
     e.preventDefault();
+    if (openedAsFile) return;
     const button = byId("meeting-auth-submit");
     button.disabled = true;
     byId("meeting-auth-status").textContent = "Conectando…";
     try {
       const body = Object.fromEntries(new FormData(authForm));
-      if (register) Object.assign(body, readPrefFields(regFields));
+      if (register) Object.assign(body, readPrefFields(regFields, authForm));
       else delete body.esportes;
       const result = await api(register ? "/api/conta" : "/api/sessao", {method: "POST", body});
+      authForm.reset();
       setUser(result.usuario);
       authDialog.close();
       applyPreferences();
@@ -668,20 +772,6 @@
       button.disabled = false;
     }
   });
-
-  document.querySelectorAll("[data-admin-login]").forEach(button => button.addEventListener("click", async () => {
-    button.disabled = true;
-    try {
-      setUser((await api("/api/sessao/admin", {method: "POST", body: {}})).usuario);
-      if (authDialog.open) authDialog.close();
-      applyPreferences();
-      await refresh();
-    } catch (error) {
-      (authDialog.open ? byId("meeting-auth-status") : status).textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
-  }));
 
   byId("meeting-logout").addEventListener("click", async () => {
     try {
@@ -701,8 +791,8 @@
     button.disabled = true;
     byId("meeting-form-status").textContent = "Publicando…";
     try {
-      const data = Object.fromEntries(new FormData(form));
-      data.inicio += ":00-03:00";
+      const {data_inicio, hora_inicio, ...data} = Object.fromEntries(new FormData(form));
+      data.inicio = `${data_inicio}T${hora_inicio}:00-03:00`;
       if (data.capacidade) data.capacidade = Number(data.capacidade);
       const payload = JSON.stringify(data);
       if (!publication || publication.payload !== payload) {
@@ -732,21 +822,25 @@
     }
   });
 
-  list.addEventListener("click", async e => {
+  function viewMeetingPlace(link) {
+    const placeId = link.dataset.meetingFocus;
+    const place = placeMap.get(placeId);
+    if (place?.lat != null && window.PontoAtivoFocus) window.PontoAtivoFocus(placeId);
+    else {
+      window.PontoAtivoTelas.ir("encontros");
+      status.textContent = "Esse local está com a localização exata pendente. Consulte o endereço no cadastro.";
+    }
+  }
+
+  list.addEventListener("click", e => {
     const focus = e.target.closest("[data-meeting-focus]");
     if (focus) {
       e.preventDefault();
-      const placeId = focus.dataset.meetingFocus;
-      const place = placeMap.get(placeId);
-      if (place?.lat != null && window.PontoAtivoFocus) window.PontoAtivoFocus(placeId);
-      else {
-        window.PontoAtivoTelas.ir("encontros");
-        status.textContent = "Esse local está com a localização exata pendente. Consulte o endereço no cadastro.";
-      }
+      viewMeetingPlace(focus);
       return;
     }
     const button = e.target.closest("[data-event-action]");
-    if (button) runAction(button);
+    if (button && !user?.admin) runAction(button);
   });
 
   // Botões "Participar" dentro dos balões e do painel de encontros do mapa.
@@ -794,8 +888,8 @@
     byId("pref-status").textContent = "Salvando…";
     try {
       const result = await api("/api/conta/preferencias", {method: "PUT", body: prefs});
-      const {genero, ...preferencias} = result.preferencias;
-      user = {...user, preferencias, ...(genero !== undefined ? {genero} : {})};
+      const {genero, genero_visivel, ...preferencias} = result.preferencias;
+      user = {...user, preferencias, ...(genero !== undefined ? {genero} : {}), ...(genero_visivel !== undefined ? {genero_visivel} : {})};
       appliedPrefsFor = null;
       filters.reset();
       prefDialog.close();
@@ -821,9 +915,12 @@
   });
 
   async function initialize() {
+    if (openedAsFile) {
+      status.textContent = "Abra o PontoAtivo pelo servidor para acessar os encontros.";
+      return;
+    }
     try {
       const me = await api("/api/me");
-      adminLocal = Boolean(me.admin_local);
       setUser(me.usuario);
     }
     catch (error) { status.textContent = error.message; return; }
@@ -832,6 +929,6 @@
   }
   initialize();
   setInterval(() => {
-    if (!document.hidden && !dialog.open && !authDialog.open && !prefDialog.open) refresh();
+    if (!openedAsFile && !document.hidden && !dialog.open && !authDialog.open && !prefDialog.open) refresh();
   }, 30000);
 })();
