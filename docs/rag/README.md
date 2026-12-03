@@ -12,6 +12,7 @@ pelo Ollama e cita as fontes; quando os trechos não bastam, diz que não sabe.
 3. [Chunking](chunking.md) e [embeddings](embeddings.md): como os textos são divididos e
    representados, e por que o limiar de abstenção é 0,12 com o E5.
 4. [Fontes](fontes.md): revisão das 28 fontes, datas e ressalvas.
+5. [Atualizações da base](atualizacoes/): o que entrou, o que mudou e a conferência de cada atualização. A mais recente: [respostas oficiais via LAI, 03/12/2026](atualizacoes/2026-12-03-respostas-lai/README.md).
 
 ## Onde ficam as coisas
 

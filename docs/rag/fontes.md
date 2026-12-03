@@ -106,5 +106,7 @@ foram transcritos.
 | DOC-027 | Despacho SEL/SUBELE sobre estádios, espaços e Parque da Cidade (LAI 26.880) | 26/11/2026 | atual | 4 | **A** | 6 estádios (inclui o Defelê), Pavilhão, Complexo Aquático, Ginásio de Samambaia e os equipamentos e horários do Parque da Cidade (quadras das 6h às 23h). |
 | DOC-028 | Despachos IBRAM sobre parques e unidades de conservação (LAI-026882/2026) | 23/11/2026 | atual | 1 | **B** | Só indica onde consultar horários e a tabela de UCs (ago/2026); não traz os horários. |
 
+Relatório completo, com a conferência dos locais do mapa e das transcrições: [atualizações/2026-12-03](atualizacoes/2026-12-03-respostas-lai/README.md).
+
 Com elas, o catálogo tem 28 fontes. A ingestão de 03/12/2026 carregou as 28 sem erro
 (540 chunks-pai, 1.455 vetores; 24 segmentos novos).
