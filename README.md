@@ -133,6 +133,12 @@ python3 scripts/gerar_site.py
 Para ver localmente: `python3 -m http.server -d docs` e acesse http://localhost:8000. Para publicar, ative em **Settings → Pages → Deploy from a branch → `main` / `/docs`**.
 
 
+## Refatoração e limites de execução
+
+Veja [organização, configurações e avaliação de concorrência](docs/refatoracao-codigo.md).
+A branch de refatoração inclui `uv.lock` para instalação reproduzível com
+`uv sync --frozen --extra dev --python 3.13`.
+
 ## Como contribuir
 
 1. Novas fontes do assistente entram em `dados/rag/fontes/` e no

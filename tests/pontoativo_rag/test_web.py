@@ -64,7 +64,7 @@ def test_duvidas_atende_usuarios_simultaneos(chat, monkeypatch):
         return SimpleNamespace(responder=responder)
 
     monkeypatch.setattr(coordenador, "criar_fluxo_documental", criar)
-    perguntas = ["É acessível?", "Como começo a correr?", "Quem pode participar?"]
+    perguntas = ["O Parque da Cidade é acessível?", "Como começo a correr?", "Quem pode participar?"]
     with ThreadPoolExecutor(3) as pool:
         respostas = list(pool.map(lambda p: chat.answer(p, foco="duvidas"), perguntas))
     assert [r["resposta"] for r in respostas] == perguntas
@@ -459,3 +459,16 @@ def test_classificar_nao_busca_nos_documentos(chat, monkeypatch):
     chat.model = FakeModel({"rota": "documentos", "busca": ""})
     assert chat.classify("qual o horário do COP do Gama?") == {"rota": "documentos"}
     assert calls == []
+
+
+@pytest.mark.parametrize("foco", ["locais", "duvidas"])
+def test_esclarecimento_antes_de_inicializar_indice(chat, foco, monkeypatch):
+    from unittest.mock import Mock
+    criar = Mock(side_effect=AssertionError("não deve inicializar índice"))
+    monkeypatch.setattr(coordenador, "criar_fluxo_documental", criar)
+    chat.model = FakeModel(error=AssertionError("não deve chamar LLM"))
+    resposta = chat.answer("É acessível?", foco=foco)
+    assert resposta["modo"] == "esclarecimento"
+    assert resposta["fontes"] == []
+    assert chat.pipeline is None
+    criar.assert_not_called()

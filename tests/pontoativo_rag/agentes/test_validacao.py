@@ -319,3 +319,14 @@ def test_demo_salva_abstencao_sem_eventos_de_validacao(monkeypatch, tmp_path):
     monkeypatch.setattr("sys.argv", ["demonstrar_validacao.py", "--saida", str(saida)])
     assert demo["main"]() == 1
     assert json.loads(saida.read_text())["resposta_comunicacao"] == "Sem evidências."
+
+
+def test_nao_aprova_inversao_literal_de_negacao():
+    from pontoativo_rag.agentes.validacao import conferir_apoio
+    trechos = [{'id': 'T1', 'texto': 'Não possui acesso', 'metadados': {}}]
+    item = {'estado': 'sustentada', 'conclusao': 'Possui acesso', 'trechos': ['T1'],
+            'evidencias': [{'id': 'T1', 'passagem': 'Não possui acesso'}]}
+    problemas = conferir_apoio([item], trechos)
+    assert any('negação' in p['correcao'] for p in problemas)
+    item['conclusao'] = 'Não possui acesso'
+    assert conferir_apoio([item], trechos) == []

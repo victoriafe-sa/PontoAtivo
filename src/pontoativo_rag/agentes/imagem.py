@@ -5,6 +5,7 @@ import base64
 import hashlib
 import io
 import json
+import re
 import warnings
 from pathlib import Path
 
@@ -116,6 +117,21 @@ class AgenteImagem:
             "sha256": hashlib.sha256(conteudo).hexdigest(),
             **validar_extracao(bruto),
         }
+
+    def conferir(self, conteudo: bytes, extracao: dict) -> dict:
+        """Relê os pixels sem ancorar o modelo na primeira transcrição.
+
+        Concordância não prova correção. Divergências críticas impedem resposta
+        factual e pedem confirmação do usuário, sem escolher uma das versões.
+        """
+        segunda = self.extrair(conteudo)
+        campos = ("horarios", "datas", "local", "contato")
+        divergentes = [campo for campo in campos
+                      if sorted(extracao["campos"][campo]) != sorted(segunda["campos"][campo])]
+        if re.findall(r"\d+", extracao["texto"]) != re.findall(r"\d+", segunda["texto"]):
+            divergentes.append("numeros")
+        return {"conferida": not divergentes and segunda["legibilidade"] == "legivel",
+                "campos_divergentes": divergentes}
 
     def extrair_arquivo(self, caminho: str | Path) -> dict:
         with Path(caminho).open("rb") as arquivo:

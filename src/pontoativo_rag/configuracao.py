@@ -94,6 +94,13 @@ class Settings:
     llm_api_timeout: float = 45.0
     llm_api_max_tokens: int = 2000
 
+    llm_validation_model: str = ""
+    busca_lexical: bool = False
+    llm_simultaneas: int = 1
+    llm_fila: int = 4
+    llm_max_chamadas: int = 8
+    llm_max_caracteres: int = 24000
+
     @classmethod
     def from_env(cls, root: Path | None = None) -> "Settings":
         project_root = (root or Path.cwd()).resolve()
@@ -113,6 +120,12 @@ class Settings:
         if provider not in {"ollama", "openai", "groq"}:
             raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq ou openai.")
         return cls(
+            llm_validation_model=os.getenv("PONTOATIVO_LLM_MODELO_VALIDACAO", "").strip(),
+            busca_lexical=_env_bool("PONTOATIVO_BUSCA_LEXICAL", False),
+            llm_simultaneas=_env_int("PONTOATIVO_LLM_SIMULTANEAS", 1),
+            llm_fila=_env_int("PONTOATIVO_LLM_FILA", 4, minimum=0),
+            llm_max_chamadas=_env_int("PONTOATIVO_LLM_MAX_CHAMADAS", 8),
+            llm_max_caracteres=_env_int("PONTOATIVO_LLM_MAX_CARACTERES", 24000),
             llm_provider=provider,
             llm_api_url=(os.getenv("PONTOATIVO_LLM_API_URL") or ("https://api.groq.com/openai/v1" if provider == "groq" else "https://api.openai.com/v1")).rstrip("/"),
             llm_api_key=os.getenv("PONTOATIVO_LLM_API_KEY", ""),

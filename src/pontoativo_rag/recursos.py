@@ -1,6 +1,7 @@
 """Montagem dos recursos compartilhados pelas consultas documentais."""
 
 from .configuracao import Settings
+from .execucao import ClienteControlado
 from .geracao import LLMClient, OllamaClient, OpenAIClient
 from .recuperacao import Retriever
 
@@ -20,19 +21,27 @@ def criar_recuperador(settings: Settings, *, reranker: str = "hibrido") -> Retri
         )
     return Retriever(
         EmbeddingProvider(settings.embedding_model), store, top_k=settings.top_k,
-        reranker=reranker, distance_scale=settings.distance_scale,
+        reranker="hibrido_lexical" if settings.busca_lexical and reranker == "hibrido" else reranker, distance_scale=settings.distance_scale,
     )
 
 
-def criar_cliente(settings: Settings, *, num_predict: int | None = None) -> LLMClient:
+def criar_cliente(settings: Settings, *, num_predict: int | None = None, model: str | None = None) -> LLMClient:
     if settings.llm_provider in {"openai", "groq"}:
-        return OpenAIClient(settings.llm_api_url, settings.llm_api_model, settings.llm_api_key,
+        cliente = OpenAIClient(settings.llm_api_url, model or settings.llm_api_model, settings.llm_api_key,
                             settings.llm_api_timeout, settings.llm_api_max_tokens, settings.llm_provider)
-    return OllamaClient(
-        settings.ollama_base_url,
-        settings.ollama_model,
-        settings.ollama_timeout_seconds,
-        num_ctx=settings.ollama_num_ctx,
-        num_predict=num_predict if num_predict is not None else settings.ollama_num_predict,
-        keep_alive=settings.ollama_keep_alive,
-    )
+    else:
+        cliente = OllamaClient(
+            settings.ollama_base_url,
+            model or settings.ollama_model,
+            settings.ollama_timeout_seconds,
+            num_ctx=settings.ollama_num_ctx,
+            num_predict=num_predict if num_predict is not None else settings.ollama_num_predict,
+            keep_alive=settings.ollama_keep_alive,
+        )
+
+    return controlar_cliente(cliente, settings)
+
+
+def controlar_cliente(cliente, settings):
+    return ClienteControlado(cliente, simultaneas=settings.llm_simultaneas,
+                             fila=settings.llm_fila, max_caracteres=settings.llm_max_caracteres)

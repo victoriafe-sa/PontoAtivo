@@ -1,0 +1,190 @@
+"""Adaptadores de transporte dos provedores de linguagem."""
+import json
+import logging
+import time
+from typing import Any, Protocol, Sequence
+
+class LLMClient(Protocol):
+    model: str
+
+    def complete(self, system: str, user: str, **kwargs: Any) -> str: ...
+
+
+class LLMUnavailable(RuntimeError):
+    """O provedor de linguagem não respondeu; ativa o modo de diagnóstico."""
+
+
+class TransporteHTTP:
+    """Pool por adaptador; o proprietário deve chamar close ao encerrar."""
+    def _iniciar_http(self):
+        import httpx
+        self.http = httpx.Client()
+
+    def close(self):
+        self.http.close()
+
+
+class OllamaClient(TransporteHTTP):
+    """Cliente mínimo da API HTTP local do Ollama (``/api/chat``)."""
+
+    def __init__(
+        self,
+        base_url: str,
+        model: str,
+        timeout_seconds: float,
+        *,
+        num_ctx: int = 8192,
+        num_predict: int = 400,
+        keep_alive: str = "10m",
+    ) -> None:
+        self._iniciar_http()
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.timeout_seconds = timeout_seconds
+        self.num_ctx = num_ctx
+        self.num_predict = num_predict
+        self.keep_alive = keep_alive
+
+    def complete(
+        self,
+        system: str,
+        user: str,
+        *,
+        schema: dict | None = None,
+        images: Sequence[str] | None = None,
+        options: dict[str, Any] | None = None,
+        timeout_seconds: float | None = None,
+    ) -> str:
+        import httpx
+
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "stream": False,
+            # Mantém o modelo carregado entre perguntas da avaliação em lote.
+            "keep_alive": self.keep_alive,
+            # Modelos com raciocínio (gemma4, qwen3) gastariam o num_predict
+            # pensando e devolveriam conteúdo vazio; os demais ignoram a opção.
+            "think": False,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            # Temperatura baixa reduz variação e "criatividade" indesejada;
+            # num_ctx comporta cinco chunks de ~450 palavras e o prompt;
+            # num_predict impede respostas longas que só custam tempo.
+            "options": {
+                "temperature": 0.1,
+                "num_ctx": self.num_ctx,
+                "num_predict": self.num_predict,
+                **(options or {}),
+            },
+        }
+        if images:
+            payload["messages"][1]["images"] = list(images)
+        if schema is not None:
+            payload["format"] = schema
+        try:
+            response = self.http.post(
+                f"{self.base_url}/api/chat", json=payload,
+                timeout=min(self.timeout_seconds, timeout_seconds) if timeout_seconds is not None else self.timeout_seconds,
+            )
+            response.raise_for_status()
+            dados = response.json()
+            content = dados["message"]["content"]
+            if dados.get("done_reason") == "length" or not isinstance(content, str) or not content.strip():
+                raise LLMUnavailable("Ollama não devolveu uma resposta completa.")
+            logging.getLogger(__name__).info("llm provedor=ollama entrada=%s saida=%s",
+                dados.get("prompt_eval_count"), dados.get("eval_count"))
+            return content.strip()
+        except (httpx.HTTPError, KeyError, TypeError, ValueError):
+            raise LLMUnavailable("Ollama indisponível ou resposta inválida.") from None
+
+
+class OpenAIClient(TransporteHTTP):
+    """API de texto compatível com Chat Completions, sem enviar dados de contas."""
+
+    def __init__(self, base_url, model, api_key, timeout_seconds=45, max_tokens=2000, provider="openai"):
+        from urllib.parse import urlsplit
+        parsed = urlsplit(base_url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError("A URL da API deve usar HTTPS, sem credenciais ou parâmetros.")
+        self._iniciar_http()
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.api_key = api_key
+        self.timeout_seconds = timeout_seconds
+        self.max_tokens = max_tokens
+        self.provider = provider
+
+    def complete(self, system, user, *, schema=None, images=None, options=None, timeout_seconds=None):
+        import httpx
+        if not self.api_key.strip():
+            raise LLMUnavailable("Configure PONTOATIVO_LLM_API_KEY no servidor.")
+        if images:
+            raise LLMUnavailable("Este cliente recebe apenas texto; imagens continuam no modelo local.")
+        lista = schema is not None and schema.get("type") == "array"
+        if lista:
+            # A API de respostas estruturadas trabalha melhor com um objeto na raiz.
+            # Os agentes continuam recebendo a lista exigida pelo contrato local.
+            schema = {"type": "object", "properties": {"itens": schema},
+                      "required": ["itens"], "additionalProperties": False}
+            system += '\nFormato JSON obrigatório: devolva um objeto com a lista no campo "itens".'
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "max_completion_tokens": self.max_tokens,
+            "reasoning_effort": "low" if self.provider == "groq" else "none",
+            "store": False,
+        }
+        if self.provider == "groq":
+            payload.pop("store")
+        if schema is not None:
+            # Os esquemas locais têm campos opcionais; strict=False preserva esse contrato.
+            payload["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "pontoativo", "schema": schema, "strict": False,
+            }}
+        try:
+            limite = min(self.timeout_seconds, timeout_seconds) if timeout_seconds is not None else self.timeout_seconds
+            prazo = time.monotonic() + limite
+            for tentativa in range(2):
+                if tentativa:
+                    if time.monotonic() >= prazo:
+                        raise LLMUnavailable("Orçamento de execução esgotado")
+                    from .execucao import _atual
+                    orcamento = _atual.get()
+                    if orcamento is not None:
+                        orcamento.reservar(system, user)
+                response = self.http.post(
+                    self.base_url + "/chat/completions", json=payload,
+                    headers={"Authorization": "Bearer " + self.api_key},
+                    timeout=limite if tentativa == 0 else max(0.1, prazo - time.monotonic()),
+                    follow_redirects=False,
+                )
+                if response.status_code != 429 or tentativa:
+                    break
+                try:
+                    espera = float(response.headers.get("Retry-After", ""))
+                except ValueError:
+                    break
+                if not 0 <= espera <= 30 or espera + 1 >= prazo - time.monotonic():
+                    break
+                time.sleep(espera)
+            response.raise_for_status()
+            dados = response.json()
+            usage = dados.get("usage") or {}
+            logging.getLogger(__name__).info("llm provedor=%s entrada=%s saida=%s",
+                self.provider, usage.get("prompt_tokens"), usage.get("completion_tokens"))
+            choice = dados["choices"][0]
+            content = choice["message"].get("content")
+            if choice.get("finish_reason") != "stop" or not isinstance(content, str) or not content.strip():
+                raise LLMUnavailable("A API não devolveu uma resposta completa.")
+            if lista:
+                envelope = json.loads(content)
+                return json.dumps(envelope.get("itens") if isinstance(envelope, dict) else envelope,
+                                  ensure_ascii=False)
+            return content.strip()
+        except (httpx.HTTPError, KeyError, IndexError, TypeError, AttributeError, ValueError):
+            # Não incluir corpo HTTP, chave ou pergunta nos erros apresentados ao usuário.
+            raise LLMUnavailable("API de linguagem indisponível; confira a configuração e a cota.") from None
+
+
