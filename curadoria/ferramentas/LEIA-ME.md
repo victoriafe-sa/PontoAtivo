@@ -49,6 +49,20 @@ Regras dos parquinhos:
 
 ---
 
+# Espaços da SEL-DF pela resposta LAI (03/12/2026)
+
+`data/curadoria/espacos_sel_lai.json` aplica o Despacho SEL/SUBELE de 26/11/2026 (pedido LAI 26.880,
+fonte `sel_df_lai_2026`). O passo 6 de `gerar_base.py` (`apply_sel_lai`) faz duas coisas:
+
+| Ação | O que faz |
+|---|---|
+| `corrigir_endereco` | Troca só o endereço pelo oficial; o pino e o restante do registro ficam como estão |
+| `novo` | Cria o espaço da SEL-DF; com `latitude`/`longitude` ganha pino (coordenada do OpenStreetMap, nível colaborativo), sem elas fica como "localização pendente" |
+
+Detalhes e conferência: `docs/rag/atualizacoes/2026-12-03-respostas-lai/README.md`.
+
+---
+
 # Curadoria Multifonte (10/11/2026)
 
 A base de dados é mantida e expandida com níveis de evidência por atributo através do pipeline de curadoria em `ferramentas/gerar_base.py`.

@@ -1,12 +1,13 @@
 // Confere locais citados em documentos oficiais contra os dados do mapa (site/data/locais.js):
-// endereço e RA do mapa x documento, e se o pino cai dentro da RA (site/data/seguranca-ras.geojson).
+// endereço e RA do mapa x documento, e se o pino cai dentro da RA (site/data/seguranca-ras.js).
 // Uso: node docs/rag/atualizacoes/2026-12-03-respostas-lai/conferir_locais.js . docs/rag/atualizacoes/2026-12-03-respostas-lai/locais_conferidos.json
 const fs = require("fs");
 const raiz = process.argv[2];
 const window = {};
 eval(fs.readFileSync(`${raiz}/site/data/locais.js`, "utf8"));
 const locais = window.PA_LOCAIS;
-const ras = JSON.parse(fs.readFileSync(`${raiz}/site/data/seguranca-ras.geojson`, "utf8")).features;
+eval(fs.readFileSync(`${raiz}/site/data/seguranca-ras.js`, "utf8"));
+const ras = window.PA_SEGURANCA_RAS.features;
 const semAcento = (s) => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 function dentro([x, y], anel) {

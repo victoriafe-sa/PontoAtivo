@@ -15550,13 +15550,28 @@
     "regiao": "Plano Piloto"
   },
   {
+    "id": "sel-defele",
+    "nome": "Estádio Ciro Machado do Espírito Santo (Defelê)",
+    "regiao": "Plano Piloto"
+  },
+  {
     "id": "sel-ginasio-samambaia",
     "nome": "Ginásio de Esportes de Samambaia",
     "regiao": "Samambaia"
   },
   {
+    "id": "sel-jk",
+    "nome": "Estádio Juscelino Kubitschek (JK)",
+    "regiao": "Paranoá"
+  },
+  {
     "id": "sel-parque-cidade",
     "nome": "Parque da Cidade Dona Sarah Kubitschek",
+    "regiao": "Plano Piloto"
+  },
+  {
+    "id": "sel-pavilhao",
+    "nome": "Pavilhão de Exposições do Parque da Cidade",
     "regiao": "Plano Piloto"
   },
   {
