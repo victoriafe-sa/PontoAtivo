@@ -340,7 +340,8 @@ async function loadSafetyLayer() {
         polygon.bindPopup(`<strong>${esc(p.nome)}</strong><p>${p.taxa_100mil == null ? "Sem dado comparável nesta RA." : `${esc(p.taxa_100mil)} ocorrências por 100 mil moradores (${esc(p.ano)}). ${p.alerta ? "Acima do limiar de alerta." : "Abaixo do limiar de alerta; não significa ausência de risco."}`}</p><p>Indicador anual por RA: C.V.L.I., roubo a transeunte e estupro. Não mede risco individual nem tem recorte por mulheres.</p><p>SSP-DF / IPEDF; limites IDE-DF. Consulta: ${esc(data.consultado_em)}.</p><p>${esc(data.observacao)}</p>`);
       },
     });
-    const controls = L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {collapsed: false}).addTo(map);
+    // No celular a caixa das camadas começa fechada (ícone de camadas) para não cobrir o topo do mapa.
+    const controls = L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {collapsed: matchMedia("(max-width: 760px)").matches}).addTo(map);
     const indicadores = [
       {arquivo: "violencia-domestica-ras", titulo: "Violência doméstica e familiar", cor: "#7c3aed", tom: "Roxo",
         limites: [300, 1000], contexto: "Registros no recorte da Lei Maria da Penha."},
@@ -2043,3 +2044,22 @@ window.PontoAtivoFocus = (id) => {
   }
   $("#map").scrollIntoView({ block: "center" });
 };
+
+// Celular: o botão de acessibilidade se recolhe enquanto a pessoa rola para baixo (para
+// não cobrir o texto) e volta ao rolar para cima ou ao chegar ao topo. Só conta a
+// rolagem da página ou de painéis altos, não de listas e carrosséis internos.
+(function () {
+  const celular = matchMedia("(max-width: 760px)");
+  const ultimaPosicao = new WeakMap();
+  document.addEventListener("scroll", (e) => {
+    if (!celular.matches) return;
+    const el = e.target === document ? document.scrollingElement : e.target;
+    if (!el || el.clientHeight < innerHeight * 0.6) return;
+    const y = el.scrollTop, antes = ultimaPosicao.get(el) ?? 0;
+    if (Math.abs(y - antes) < 8) return;
+    ultimaPosicao.set(el, y);
+    const painel = document.getElementById("a11y-toggle");
+    const aberto = painel && painel.getAttribute("aria-expanded") === "true";
+    document.body.classList.toggle("rolando-para-baixo", !aberto && y > antes && y > 120);
+  }, { capture: true, passive: true });
+})();

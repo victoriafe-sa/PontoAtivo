@@ -212,7 +212,16 @@
   byId("friend-toast-go").addEventListener("click", () => { toast.hidden = true; window.PontoAtivoTelas.ir("amigos"); });
   byId("friend-toast-close").addEventListener("click", () => { toast.hidden = true; });
 
+  // Quando o site já sabe que ninguém entrou na conta, mostra o pedido de login sem
+  // chamar o servidor (a chamada só devolveria 401 e um erro no console).
+  let contaConhecida = false;
   async function load() {
+    if (contaConhecida && !userId) {
+      logged = false;
+      content.hidden = true;
+      loginBox.hidden = false;
+      return;
+    }
     try {
       const data = await api("/api/amigos");
       logged = true;
@@ -267,6 +276,7 @@
   // A tela carrega ao ser aberta e sempre que a pessoa entra ou sai da conta.
   document.addEventListener("pa:tela", (e) => { if (e.detail === "amigos") load(); });
   document.addEventListener("pa:conta", (e) => {
+    contaConhecida = true;
     userId = e.detail ? e.detail.id : null;
     if (!userId) toast.hidden = true;
     if (Boolean(e.detail) !== logged || window.PontoAtivoTelas.atual === "amigos") load();
