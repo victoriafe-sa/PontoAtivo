@@ -1,7 +1,7 @@
 # Documentação do assistente (RAG)
 
 O assistente do PontoAtivo responde perguntas sobre esporte e acessibilidade no
-DF a partir de 25 documentos oficiais. Ele busca os trechos mais próximos da
+DF a partir de 28 documentos oficiais. Ele busca os trechos mais próximos da
 pergunta (embeddings multilingual-E5 no Chroma), gera a resposta com o Gemma 4
 pelo Ollama e cita as fontes; quando os trechos não bastam, diz que não sabe.
 
@@ -11,7 +11,7 @@ pelo Ollama e cita as fontes; quando os trechos não bastam, diz que não sabe.
 2. [Pipeline](pipeline.md): o caminho de um documento até a resposta.
 3. [Chunking](chunking.md) e [embeddings](embeddings.md): como os textos são divididos e
    representados, e por que o limiar de abstenção é 0,12 com o E5.
-4. [Fontes](fontes.md): revisão das 25 fontes, datas e ressalvas.
+4. [Fontes](fontes.md): revisão das 28 fontes, datas e ressalvas.
 
 ## Onde ficam as coisas
 
