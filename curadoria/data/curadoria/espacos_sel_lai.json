@@ -1,0 +1,77 @@
+[
+  {
+    "id": "sel-rorizao",
+    "acao": "corrigir_endereco",
+    "address": "Centro Urbano, QR 301, Samambaia Sul",
+    "source_id": "sel_df_lai_2026",
+    "source_date": "26/11/2026",
+    "checked_at": "2026-12-03",
+    "nota": "Antes: \"Avenida Central, ADE Sul\" (endereço do OpenStreetMap). Pino mantido."
+  },
+  {
+    "id": "sel-augustinho",
+    "acao": "corrigir_endereco",
+    "address": "Setor Esportivo",
+    "source_id": "sel_df_lai_2026",
+    "source_date": "26/11/2026",
+    "checked_at": "2026-12-03",
+    "nota": "Antes: \"Quadra 14, Vila Dnocs\" (endereço do OpenStreetMap). Pino mantido."
+  },
+  {
+    "id": "sel-ginasio-samambaia",
+    "acao": "corrigir_endereco",
+    "address": "Quadra 301",
+    "source_id": "sel_df_lai_2026",
+    "source_date": "26/11/2026",
+    "checked_at": "2026-12-03",
+    "nota": "Antes sem endereço. Continua sem pino: o local não foi encontrado no OpenStreetMap."
+  },
+  {
+    "id": "sel-jk",
+    "acao": "novo",
+    "name": "Estádio Juscelino Kubitschek (JK)",
+    "region": "Paranoá",
+    "address": "Quadra 01, Área Especial, Estádio JK",
+    "mods": [
+      "futebol"
+    ],
+    "source_id": "sel_df_lai_2026",
+    "source_date": "26/11/2026",
+    "checked_at": "2026-12-03",
+    "latitude": -15.779771,
+    "longitude": -47.78638,
+    "coordinates_note": "OpenStreetMap (Nominatim), busca por \"Estádio JK Paranoá\": Estádio JK Paranoá, Avenida dos Pinheiros, Paranoá Parque, Paranoá, Distrito Federal, Região Centro-Oeste, 71570-708, Br. Conferido com o limite oficial da RA."
+  },
+  {
+    "id": "sel-defele",
+    "acao": "novo",
+    "name": "Estádio Ciro Machado do Espírito Santo (Defelê)",
+    "region": "Plano Piloto",
+    "address": "Vila Planalto, Acampamento DFL, Trecho 10, Rua Nova",
+    "mods": [
+      "futebol"
+    ],
+    "source_id": "sel_df_lai_2026",
+    "source_date": "26/11/2026",
+    "checked_at": "2026-12-03",
+    "latitude": null,
+    "longitude": null,
+    "coordinates_note": "Localização exata pendente: o estádio não foi encontrado no OpenStreetMap (busca em 03/12/2026)."
+  },
+  {
+    "id": "sel-pavilhao",
+    "acao": "novo",
+    "name": "Pavilhão de Exposições do Parque da Cidade",
+    "region": "Plano Piloto",
+    "address": "Parque da Cidade",
+    "mods": [
+      "eventos esportivos"
+    ],
+    "source_id": "sel_df_lai_2026",
+    "source_date": "26/11/2026",
+    "checked_at": "2026-12-03",
+    "latitude": -15.796819,
+    "longitude": -47.908861,
+    "coordinates_note": "OpenStreetMap (Nominatim), busca por \"Pavilhão de Exposições Parque da Cidade\": Expobrasília - Pavilhão de Exposições do Parque da Cidade, SRPS, Quadra 6, Setor de Administração Municipal, Brasília, P. Conferido com o limite oficial da RA."
+  }
+]

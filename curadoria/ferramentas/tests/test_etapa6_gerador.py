@@ -24,7 +24,9 @@ CURATED_DIR = ROOT / "data" / "curadoria"
 ESPACOS = json.loads((CURATED_DIR / "espacos_comunitarios.json").read_text(encoding="utf-8"))
 PARQUINHOS = json.loads((CURATED_DIR / "parquinhos.json").read_text(encoding="utf-8"))
 PISCINAS = json.loads((CURATED_DIR / "piscinas.json").read_text(encoding="utf-8"))
-EXPECTED_TOTAL = 1752 + len(ESPACOS) + len(PARQUINHOS) + len(PISCINAS)
+# Espaços da SEL-DF que faltavam no mapa (resposta LAI de 26/11/2026); as correções não mudam o total.
+SEL_LAI_NOVOS = [i for i in json.loads((CURATED_DIR / "espacos_sel_lai.json").read_text(encoding="utf-8")) if i["acao"] == "novo"]
+EXPECTED_TOTAL = 1752 + len(ESPACOS) + len(PARQUINHOS) + len(PISCINAS) + len(SEL_LAI_NOVOS)
 SOURCES = {s["id"]: s for s in json.loads((CURATED_DIR / "fontes.json").read_text())}
 TODAY = date(2026, 11, 10)
 

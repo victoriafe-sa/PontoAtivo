@@ -236,6 +236,63 @@ def curated_to_legacy(place: dict, private: bool = False) -> dict:
     }
 
 
+SEL_ESPACOS_URL = "https://www.esporte.df.gov.br/espacos-esportivos"
+
+
+def apply_sel_lai(by_id: dict[str, dict], item: dict) -> None:
+    """Aplica um item de espacos_sel_lai.json: corrige o endereço ou cria o espaço.
+
+    O endereço vem do despacho oficial; a coordenada, quando existe, vem do
+    OpenStreetMap e fica com nível colaborativo. Sem coordenada, o local entra
+    sem pino ("localização pendente"), como os demais da base.
+    """
+    address_ev = {
+        "value": item["address"],
+        "level": "oficial",
+        "source_id": item["source_id"],
+        "source_date": item["source_date"],
+        "checked_at": item["checked_at"],
+    }
+    if item["acao"] == "corrigir_endereco":
+        rec = by_id[item["id"]]
+        rec["end"] = item["address"]
+        rec["evidence"]["address"] = address_ev
+        rec["reviewed_at"] = item["checked_at"]
+        return
+    has_pin = item.get("latitude") is not None and item.get("longitude") is not None
+    rec = {
+        "id": item["id"],
+        "n": item["name"],
+        "t": "estadio",
+        "ra": item["region"],
+        "end": item["address"],
+        "lat": item.get("latitude"),
+        "lon": item.get("longitude"),
+        "geo": "OpenStreetMap (Nominatim), conferido com o limite oficial da RA" if has_pin else "Localização exata pendente",
+        "mods": item["mods"],
+        "custo": "Locação via SEL-DF",
+        "gratis": False,
+        "acc": {},
+        "fonte": "Secretaria de Esporte e Lazer do DF – Espaços Esportivos",
+        "url": SEL_ESPACOS_URL,
+        "data": item["source_date"],
+        "obs": "Espaço esportivo da SEL-DF informado na resposta LAI de 26/11/2026. Horários e uso: confirme com a SEL-DF.",
+        "ownership": "public",
+        "reviewed_at": item["checked_at"],
+    }
+    rec["evidence"] = legacy_evidence(rec)
+    rec["evidence"]["address"] = address_ev
+    rec["evidence"]["modalities"].update(source_id=item["source_id"], source_date=item["source_date"],
+                                         checked_at=item["checked_at"])
+    rec["evidence"]["coordinates"] = (
+        {"value": True, "level": "colaborativo", "source_id": "osm", "checked_at": item["checked_at"],
+         "note": item["coordinates_note"]}
+        if has_pin else
+        {"value": None, "level": "desconhecido", "note": item["coordinates_note"]}
+    )
+    by_id[item["id"]] = rec
+
+
 def generate(input_js: Path | str, curated_dir: Path | str, output_js: Path | str) -> list[dict]:
     records = read_js(input_js)
     curated_path = Path(curated_dir)
@@ -347,6 +404,14 @@ def generate(input_js: Path | str, curated_dir: Path | str, output_js: Path | st
             rec["reviewed_at"] = raw.get("reviewed_at") or TODAY  # data da importação, quando houver
             rec["evidence"] = legacy_evidence(rec)
             by_id[rec["id"]] = rec
+
+    # 6. Espaços da SEL-DF segundo a resposta LAI de 26/11/2026 (Despacho SEL/SUBELE):
+    # endereço oficial dos espaços já publicados e espaços que faltavam no mapa.
+    # Ver docs/rag/atualizacoes/2026-12-03-respostas-lai.
+    lai_path = curated_path / "espacos_sel_lai.json"
+    if lai_path.exists():
+        for item in json.loads(lai_path.read_text(encoding="utf-8")):
+            apply_sel_lai(by_id, item)
 
     # Piscinas são equipamentos vinculados ao local, sem mudar sua categoria original.
     pools_path = curated_path / "piscinas.json"

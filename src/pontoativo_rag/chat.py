@@ -90,19 +90,43 @@ def simple_map_question(question):
     return SIMPLE_MAP_QUESTION.fullmatch(text) is not None
 
 
+class ClassificadorAPI:
+    """Cliente de API (já controlado) para a barra do mapa; as opções de amostragem
+    da classificação são do Ollama e ficam de fora."""
+
+    def __init__(self, settings):
+        from .recursos import criar_cliente
+        if settings.llm_provider == "gemini" and not settings.llm_api_model:
+            settings = replace(settings, llm_api_model="gemini-3.5-flash-lite")
+        self.cliente = criar_cliente(settings)
+        self.model = self.cliente.model
+
+    def complete(self, system, user, *, options=None, **kwargs):
+        return self.cliente.complete(system, user, **kwargs)
+
+    def close(self):
+        fechar = getattr(self.cliente, "close", None)
+        if fechar:
+            fechar()
+
+
 class Chat:
     def __init__(self, settings):
         self.settings = settings
         # Só classifica as perguntas da barra do mapa: pode ser um modelo menor e
         # mais rápido (PONTOATIVO_OLLAMA_MODEL_MAPA). As respostas com documentos
         # usam PONTOATIVO_OLLAMA_MODEL, pelo pipeline do RAG.
-        self.model = OllamaClient(
-            settings.ollama_base_url,
-            settings.map_model,
-            settings.ollama_timeout_seconds,
-            keep_alive=settings.ollama_keep_alive,
-        )
-        self.model = controlar_cliente(self.model, settings)
+        if settings.llm_provider == "ollama":
+            self.model = controlar_cliente(OllamaClient(
+                settings.ollama_base_url,
+                settings.map_model,
+                settings.ollama_timeout_seconds,
+                keep_alive=settings.ollama_keep_alive,
+            ), settings)
+        else:
+            # Na nuvem (ex.: Azure) não há Ollama: a barra do mapa usa o mesmo
+            # provedor de API dos documentos (Groq ou OpenAI), já com fila e limites.
+            self.model = ClassificadorAPI(settings)
         self.pipeline = None
         self.pipeline_mapa = None
         self.lock = Lock()

@@ -1044,6 +1044,10 @@ body { overflow-wrap: break-word; }
 .friend-btn:hover { border-color: var(--navy); }
 .friend-btn-main { background: var(--navy); border-color: var(--navy); color: #fff; }
 .friend-btn-danger { color: #a1271f; border-color: #e3b4b0; }
+.btn-danger { background: #a1271f; color: #fff; border-color: #a1271f; }
+.btn-danger:hover { background: #7f1d17; }
+#security-dialog h3 { margin: .25rem 0 .5rem; font-size: 1.05rem; }
+#security-dialog hr { margin: 1.25rem 0; }
 .friend-btn-danger:hover { background: #fde2e1; border-color: #a1271f; }
 .friend-rate-up[aria-pressed="true"] { background: #dcf5e3; border-color: var(--green); color: var(--green-d); }
 .friend-rate-down[aria-pressed="true"] { background: #fde2e1; border-color: #c2412d; color: #a1271f; }
@@ -1189,3 +1193,40 @@ body { overflow-wrap: break-word; }
 .safety-legend { background: white; color: #172649; padding: 8px 12px; max-width: 300px; border-radius: 6px; font-size: 12px; box-shadow: 0 1px 5px #0003; }
 
 .friends-drawer { margin: 0 0 0 auto; width: min(100%, 32rem); max-width: 100%; height: 100%; max-height: 100%; border-radius: 0; }
+/* ===== Versão mobile (03/12/2026) ===== */
+@media (max-width: 760px) {
+  /* Botões flutuantes menores e encostados no canto; um respiro no fim da página para
+     o último conteúdo não ficar embaixo deles. Ao rolar para baixo, o de acessibilidade
+     se recolhe (app.js) e volta ao rolar para cima. */
+  .a11y-float { left: .6rem; bottom: .6rem; transition: transform .25s ease, opacity .25s ease; }
+  .a11y-toggle { width: 2.75rem; height: 2.75rem; border-width: 2px; font-size: 1.25rem; }
+  .to-top { right: .6rem; bottom: .6rem; width: 44px; height: 44px; }
+  main#conteudo { padding-bottom: 4.5rem; }
+  body.rolando-para-baixo .a11y-float:not(:focus-within) { transform: translateY(160%); opacity: 0; pointer-events: none; }
+
+  /* Mapa: no celular o mapa vem logo depois do título e dos filtros; a caixa
+     "Pergunte sobre locais" desce para depois dele. No computador nada muda. */
+  #mapa > .container { display: flex; flex-direction: column; }
+  #mapa > .container > * { order: 5; }
+  #mapa > .container > .eyebrow, #mapa > .container > #mapa-title, #mapa > .container > #mapa-sub { order: 1; }
+  #mapa > .container > #map-pref-note, #mapa > .container > #filters { order: 2; }
+  #mapa > .container > .map-layout { order: 3; }
+  #mapa > .container > #pergunte { order: 4; margin-top: 1.5rem; }
+  /* Filtros dois por linha, para o mapa aparecer na primeira tela; um filtro aberto
+     ocupa a linha inteira para o painel não ficar espremido. */
+  #filters .fb-item { flex: 1 1 calc(50% - .5rem); min-width: 0; }
+  #filters .fb-pop[open] { flex-basis: 100%; }
+  #filters .fb-item .fb-value, #filters .fb-item input { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Controles com área de toque de pelo menos 44 px. */
+  .fb-item input, .fb-item select { min-height: 44px; }
+  .fb-pop > summary { min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+  .mini-actions button, .map-filterbar .filters-clear, .meetings-section .mf-clear { min-height: 44px; }
+  #pergunte .ask-privacy summary, .list-notes > summary { min-height: 44px; display: flex; align-items: center; }
+  #pergunte .ask-ex { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  /* Abas de Encontros cabem em celulares estreitos (o "Atualizar" saía 10 px da tela). */
+  .meetings-section .meetings-tabs button { padding: .7rem .45rem; font-size: .9rem; }
+  .meetings-section .meetings-tabs button:not(.meetings-refresh) { flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.2; }
+}

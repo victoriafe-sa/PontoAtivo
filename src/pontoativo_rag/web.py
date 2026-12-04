@@ -5,6 +5,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import argparse
 import base64
 import binascii
+import email.utils
+import gzip
 import os
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import urlsplit, parse_qs, unquote
@@ -12,11 +14,12 @@ import json
 import posixpath
 import re
 from pathlib import Path
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 
 from .persistencia import Database, ApiError
 from .contribuicoes import enviar_contribuicao, listar_contribuicoes_mapa, salvar_contribuicao_mapa
 from .contas import Accounts, SESSION_SECONDS
+from .limites import limites_padrao
 from .encontros import Meetings
 from .amigos import Amigos
 from .alertas_clima import monitorar_clima
@@ -53,6 +56,15 @@ PROFILE_ROUTE = re.compile(r"/api/amigos/([a-f0-9]{32})/perfil")
 ADMIN_PROFILE_ROUTE = re.compile(r"/api/admin/usuarios/([a-f0-9]{32})")
 
 
+def ip_sem_porta(hop):
+    """O proxy da Azure informa "IP:porta" ("[IPv6]:porta"); o limite de tentativas usa só o IP."""
+    if hop.startswith("["):
+        return hop[1:].split("]", 1)[0]
+    if hop.count(":") == 1:
+        return hop.split(":", 1)[0]
+    return hop
+
+
 def is_public(path):
     # Decodifica e normaliza como o servidor de arquivos fará, para que
     # "/data/%2e%2e/ferramentas" não escape da lista de arquivos públicos.
@@ -67,10 +79,46 @@ def is_public(path):
     return normalized in PUBLIC_FILES or normalized.startswith(PUBLIC_DIRS)
 
 
+# Só carrega código do próprio site e das CDNs das bibliotecas do mapa; o mapa base
+# vem do OpenFreeMap (MapLibre usa workers em blob:) e a busca de endereços do Nominatim.
+CSP = "; ".join((
+    "default-src 'self'",
+    "script-src 'self' https://unpkg.com https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org",
+    "worker-src 'self' blob:",
+    "child-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+))
+
+# Textos grandes do site (locais.js tem mais de 6 MB) vão comprimidos: no celular,
+# o primeiro acesso cai de ~9 MB para menos de 1 MB.
+COMPRIMIVEIS = {".html", ".js", ".css", ".json", ".svg", ".geojson", ".txt"}
+_gzip_cache: dict = {}
+_gzip_lock = Lock()
+
+
+def conteudo_gzip(caminho, assinatura):
+    """Versão gzip do arquivo, guardada na memória até o arquivo mudar."""
+    with _gzip_lock:
+        guardado = _gzip_cache.get(caminho)
+        if guardado and guardado[0] == assinatura:
+            return guardado[1]
+    dados = gzip.compress(Path(caminho).read_bytes(), compresslevel=6, mtime=0)
+    with _gzip_lock:
+        _gzip_cache[caminho] = (assinatura, dados)
+    return dados
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(
         self, *args, chat, accounts=None, meetings=None, public_origin=None,
-        trust_proxy=False, services=None, friends=None, push=None, **kwargs,
+        trust_proxy=False, services=None, friends=None, push=None, limits=None, **kwargs,
     ):
         self.chat = chat
         self.services = services or ServicosExternos()
@@ -80,6 +128,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.push = push
         self.public_origin = public_origin
         self.trust_proxy = trust_proxy
+        self.limits = limits or {}
         super().__init__(*args, **kwargs)
 
     def list_directory(self, path):
@@ -92,6 +141,15 @@ class Handler(SimpleHTTPRequestHandler):
         # carregando o app.js anterior depois de uma atualização.
         if not urlsplit(self.path).path.startswith("/api/"):
             self.send_header("Cache-Control", "no-cache")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", CSP)
+        # Ninguém embute o site num iframe (clickjacking) nem recebe o endereço
+        # completo da página ao seguir um link para fora.
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Permissions-Policy", "geolocation=(self), microphone=(self), camera=()")
+        if (self.public_origin or "").startswith("https://"):
+            self.send_header("Strict-Transport-Security", "max-age=31536000")
         super().end_headers()
 
     def client_ip(self):
@@ -100,10 +158,20 @@ class Handler(SimpleHTTPRequestHandler):
             forwarded = self.headers.get("X-Forwarded-For", "")
             hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
             if hops:
-                return hops[-1]
+                return ip_sem_porta(hops[-1])
         return self.client_address[0]
 
-    def reply(self, status, payload, cookie=None):
+    def limit(self, name):
+        """Recusa com 429 quando este IP passou do limite da rota (sem limites, nada muda)."""
+        if name in self.limits:
+            self.limits[name].conferir(self.client_ip())
+
+    def reply_error(self, error):
+        retry = getattr(error, "retry_after", None)
+        self.reply(error.status, {"erro": str(error)},
+                   headers={"Retry-After": str(retry)} if retry else None)
+
+    def reply(self, status, payload, cookie=None, headers=None):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -112,6 +180,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         if cookie is not None:
             self.send_header("Set-Cookie", cookie)
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -276,9 +346,43 @@ class Handler(SimpleHTTPRequestHandler):
         if (origin and origin not in allowed) or self.headers.get("Sec-Fetch-Site") == "cross-site":
             raise ApiError(403, "Acesse o PontoAtivo diretamente para realizar essa ação.")
 
+    def static_gzip(self, head=False):
+        """Serve o arquivo comprimido quando o navegador aceita; senão, devolve False."""
+        if "gzip" not in self.headers.get("Accept-Encoding", "").lower():
+            return False
+        caminho = self.translate_path(self.path)
+        if os.path.isdir(caminho):
+            caminho = os.path.join(caminho, "index.html")
+        if Path(caminho).suffix.lower() not in COMPRIMIVEIS or not os.path.isfile(caminho):
+            return False
+        info = os.stat(caminho)
+        if info.st_size < 1024:
+            return False
+        etag = f'"{info.st_mtime_ns:x}-{info.st_size:x}-gz"'
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Vary", "Accept-Encoding")
+            self.end_headers()
+            return True
+        corpo = conteudo_gzip(caminho, (info.st_mtime_ns, info.st_size))
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(caminho))
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("ETag", etag)
+        self.send_header("Last-Modified", email.utils.formatdate(info.st_mtime, usegmt=True))
+        self.send_header("Vary", "Accept-Encoding")
+        self.end_headers()
+        if not head:
+            self.wfile.write(corpo)
+        return True
+
     def do_HEAD(self):
         if not is_public(urlsplit(self.path).path):
             return self.send_error(404, "Arquivo não encontrado")
+        if self.static_gzip(head=True):
+            return None
         return super().do_HEAD()
 
     def do_GET(self):
@@ -286,6 +390,8 @@ class Handler(SimpleHTTPRequestHandler):
         if not path.startswith("/api/"):
             if not is_public(path):
                 return self.send_error(404, "Arquivo não encontrado")
+            if self.static_gzip():
+                return None
             return super().do_GET()
         try:
             if path == "/api/me":
@@ -309,6 +415,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.social_user()
                 self.reply(200, {"chave_publica": self.push.chave_publica if self.push else None})
             elif path == "/api/clima":
+                self.limit("clima")
                 query = parse_qs(urlsplit(self.path).query)
                 try:
                     lat, lon = float(query["lat"][0]), float(query["lon"][0])
@@ -338,7 +445,7 @@ class Handler(SimpleHTTPRequestHandler):
             else:
                 raise ApiError(404, "Rota inexistente.")
         except ApiError as error:
-            self.reply(error.status, {"erro": str(error)})
+            self.reply_error(error)
         except Exception as error:
             self.log_error("Falha na consulta da agenda: %s", type(error).__name__)
             self.reply(500, {"erro": "Não foi possível carregar agora. Tente novamente."})
@@ -356,8 +463,10 @@ class Handler(SimpleHTTPRequestHandler):
                 enviar_contribuicao(self.read_json(), self.client_ip())
                 return self.reply(200, {"success": True})
             if path == "/api/perguntar" and method == "POST":
+                self.limit("perguntar")
                 return self.ask()
             if path == "/api/perguntar-imagem" and method == "POST":
+                self.limit("imagem")
                 return self.ask_image()
             if path == "/api/push-clima" and method in ("PUT", "DELETE"):
                 usuario = self.social_user()["id"]
@@ -371,6 +480,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(200, {"ativo": method == "PUT"})
             if path == "/api/conta" and method == "POST":
                 self.social_user(required=False)
+                self.limit("conta")
                 data = self.read_json()
                 self.accounts.register(data)
                 token, user = self.accounts.login(data["login"], data["senha"], self.client_ip())
@@ -384,6 +494,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self.accounts.logout(self.token())
                     return self.reply(200, {"usuario": None}, self.cookie("", 0))
             if path == "/api/rota" and method == "POST":
+                self.limit("rota")
                 # A origem é a localização da pessoa: vem no corpo, nunca na URL.
                 data = self.read_json()
                 origem = data.get("de") or []
@@ -394,6 +505,16 @@ class Handler(SimpleHTTPRequestHandler):
                 except (TypeError, ValueError, IndexError):
                     raise ApiError(400, "Coordenada inválida.") from None
                 return self.reply(200, self.services.rota(origem, destino, data.get("perfil")))
+            if path == "/api/conta/senha" and method == "PUT":
+                user = self.social_user()
+                data = self.read_json()
+                token = self.accounts.change_password(user["id"], data.get("senha_atual"),
+                                                      data.get("senha_nova"), self.client_ip())
+                return self.reply(200, {"usuario": user}, self.cookie(token))
+            if path == "/api/conta" and method == "DELETE":
+                user = self.social_user()
+                self.accounts.delete_account(user["id"], self.read_json().get("senha"), self.client_ip())
+                return self.reply(200, {"usuario": None}, self.cookie("", 0))
             if path == "/api/conta/preferencias" and method == "PUT":
                 user = self.social_user()
                 return self.reply(200, {"preferencias": self.accounts.update_preferences(user["id"], self.read_json())})
@@ -434,7 +555,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(200, operation(event_id, user["id"]))
             raise ApiError(404, "Rota inexistente.")
         except ApiError as error:
-            self.reply(error.status, {"erro": str(error)})
+            self.reply_error(error)
         except Exception as error:
             self.log_error("Falha na agenda: %s", type(error).__name__)
             self.reply(500, {"erro": "Não foi possível concluir. Tente novamente."})
@@ -468,7 +589,10 @@ def validar_origem_publica(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--porta", type=int, default=8766)
+    # Na Azure (App Service ou contêiner) a porta vem em PORT e o servidor precisa
+    # ouvir em 0.0.0.0; no computador, o padrão continua só local (127.0.0.1).
+    parser.add_argument("--porta", type=int, default=int(os.getenv("PORT") or 8766))
+    parser.add_argument("--host", default=os.getenv("PONTOATIVO_HOST", "127.0.0.1"))
     args = parser.parse_args()
     settings = Settings.from_env(Path(__file__).resolve().parents[2])
     public_origin = validar_origem_publica(os.getenv("PONTOATIVO_PUBLIC_ORIGIN"))
@@ -502,12 +626,13 @@ def main():
         public_origin=public_origin,
         # Rotas a pé e para cadeira de rodas: chave gratuita do openrouteservice.
         services=services, push=push,
+        limits=limites_padrao(),
         # Só ative atrás de um proxy HTTPS local que sobrescreva X-Forwarded-For.
         trust_proxy=os.getenv("PONTOATIVO_PROXY_CONFIAVEL", "").strip() in {"1", "sim", "true"},
         directory=static_dir,
     )
-    with ThreadingHTTPServer(("127.0.0.1", args.porta), handler) as server:
-        print(f"PontoAtivo: http://127.0.0.1:{args.porta}/", flush=True)
+    with ThreadingHTTPServer((args.host, args.porta), handler) as server:
+        print(f"PontoAtivo: http://{args.host}:{args.porta}/", flush=True)
         modelo_duvidas = settings.ollama_model if settings.llm_provider == "ollama" else settings.llm_api_model
         print(f"Modelo do mapa: {settings.map_model} · modelo das dúvidas: {modelo_duvidas}", flush=True)
         parar = Event()
