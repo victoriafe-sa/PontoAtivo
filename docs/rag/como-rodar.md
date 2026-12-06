@@ -86,7 +86,7 @@ coincidentes entre a afirmação e o texto citado, além de ignorar termos
 genéricos de metadados. Uma única palavra compartilhada não é considerada
 prova de suporte.
 
-O modelo padrão é `gemma4:26b`, que nos testes locais seguiu o contrato de
+O modelo padrão é `gemma4:12b`. O `gemma4:26b` também seguiu o contrato de
 citação com mais consistência que `llama3.2:3b`. Ele exige mais memória e é mais
 lento.
 
@@ -106,7 +106,7 @@ escopo ou esclarecer), uma tarefa curta que um modelo menor faz mais rápido. As
 respostas com documentos continuam com `PONTOATIVO_OLLAMA_MODEL`. Para separar:
 
 ```
-PONTOATIVO_OLLAMA_MODEL=gemma4:12b        # respostas com documentos (aba Dúvidas)
+PONTOATIVO_OLLAMA_MODEL=gemma4:12b        # respostas com documentos via provedor Ollama
 PONTOATIVO_OLLAMA_MODEL_MAPA=<modelo>     # só a barra do mapa; vazio = o mesmo de cima
 ```
 

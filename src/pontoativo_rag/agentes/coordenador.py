@@ -11,6 +11,7 @@ from ..configuracao import Settings
 from ..execucao import limitar_consulta
 from ..geracao import GroundedAnswer, LLMClient, LLMUnavailable
 from ..recursos import criar_cliente, criar_recuperador
+from ..registros_web import registrar as registrar_web
 from .analise import AnaliseInvalida, analisar_duvidas, verificar_pergunta
 from .comunicacao import AgenteComunicacao, ComunicacaoRecusada, formatar_resposta_usuario
 from .interpretacao import AgenteInterpretacao
@@ -46,6 +47,7 @@ class FluxoDocumental:
         self.provenance = provenance or {}
 
     def _registrar(self, evento: dict) -> None:
+        registrar_web(evento)
         if self.registrar is not None:
             self.registrar(evento)
 
@@ -83,6 +85,8 @@ class FluxoDocumental:
         motivo = "geração desativada"
         tentativas = 0
         if self.cliente is not None:
+            registrar_web({"etapa": "analise", "modelo": self.cliente.model})
+
             def registrar_tentativa() -> None:
                 nonlocal tentativas
                 if perf_counter() >= prazo:
@@ -138,6 +142,7 @@ class FluxoDocumental:
                     source_refs=referencias, provenance=self.provenance,
                 ), tempo_busca
 
+        registrar_web({"etapa": "recuperacao_sem_geracao", "erro": motivo})
         por_id = {chunk.chunk_id: chunk for chunk in recuperados}
         relevantes = [por_id[trecho["chunk_id"]] for trecho in trechos]
         return GroundedAnswer(

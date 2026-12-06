@@ -101,22 +101,33 @@ Para usar as respostas textuais da aba Dúvidas, configure `GEMINI_API_KEY` no `
 Na primeira configuração, copie `.env.example` para `.env`. Se já tiver um
 `.env`, preserve suas configurações e acrescente apenas as opções necessárias.
 
-O exemplo atual seleciona `PONTOATIVO_OLLAMA_MODEL=gemma4:26b`; o padrão interno,
-quando essa variável não é definida, é `gemma4:12b`. Com o [Ollama](https://ollama.com)
-aberto, baixe o modelo que você selecionou no `.env`. Para usar o exemplo atual:
+Com o [Ollama](https://ollama.com) aberto, baixe `gemma4:12b`, o modelo
+selecionado para texto e visão no `.env.example`. A aba Dúvidas usa
+`gemini-3.5-flash-lite` com `GEMINI_API_KEY` para a consulta documental.
 
 ```bash
-ollama pull gemma4:26b
+ollama pull gemma4:12b
 .venv/bin/python -m pontoativo_rag.ingestao
 .venv/bin/python -m pontoativo_rag.web
 ```
 
-Para usar `gemma4:12b`, ajuste `PONTOATIVO_OLLAMA_MODEL` no `.env` e execute
-`ollama pull gemma4:12b` antes de iniciar o servidor.
-
 Depois abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/). A primeira ingestão baixa o modelo E5 e
 monta o índice em `dados/rag/vetorial/`. Detalhes, avaliação e opções em
 [docs/rag/como-rodar.md](docs/rag/como-rodar.md).
+
+Os fluxos documental e de cartaz gravam um JSON por execução em
+`dados/registros-agentes/`. O campo `execucao_id` da resposta indica o nome
+do arquivo. Ele reúne as etapas, os modelos usados, as fontes, o resultado e
+os tempos. As perguntas, as imagens e o texto das respostas ficam fora do registro.
+
+O site usa HTML, CSS e JavaScript com MapLibre. O backend Python serve o
+mapa, o chat e as APIs e usa SQLite para contas e encontros. Na consulta
+documental, Interpretação prepara a busca, Pesquisa recupera trechos no
+Chroma com multilingual-E5, Análise elabora a resposta com citações e
+Validação revisa as evidências antes de Comunicação formatar a saída. No
+cartaz, o Ollama transcreve e confere a imagem e os agentes analisam e
+validam a resposta usando a transcrição como fonte `I1`. Para hospedar o
+backend, siga o [guia da Azure](docs/implantacao-azure.md).
 
 ## Serviços externos do mapa
 
@@ -143,7 +154,7 @@ e usam o marcador `integration`; as rotas exigem `PONTOATIVO_ORS_API_KEY`.
 ## Testes
 
 ```bash
-.venv/bin/python -m pytest -q -m "not integration"
+.venv/bin/python -X utf8 -m pytest -q -m "not integration"
 .venv/bin/python -m ruff check src tests
 .venv/bin/python -m mypy
 ```

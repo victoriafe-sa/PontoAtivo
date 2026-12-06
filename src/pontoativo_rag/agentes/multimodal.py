@@ -92,7 +92,7 @@ def responder_imagem(pergunta: str, conteudo: bytes, *, agente: AgenteImagem,
                      cliente_texto: LLMClient, ao_extrair=None,
                      orcamento_segundos: float = 180, max_chamadas: int = 8,
                      max_caracteres: int = 24000,
-                     max_correcoes: int = MAX_CORRECOES) -> dict:
+                     max_correcoes: int = MAX_CORRECOES, registrar=None) -> dict:
     # O mesmo prazo cobre visão, análise e todas as revisões.
     with consulta(segundos=orcamento_segundos, max_chamadas=max_chamadas,
                   max_caracteres=max_caracteres) as orcamento:
@@ -100,16 +100,18 @@ def responder_imagem(pergunta: str, conteudo: bytes, *, agente: AgenteImagem,
         texto = ClienteOrcamento(cliente_texto, orcamento)
         return _responder_imagem(pergunta, conteudo, agente=visual,
                                  cliente_texto=texto, ao_extrair=ao_extrair,
-                                 max_correcoes=max_correcoes)
+                                 max_correcoes=max_correcoes, registrar=registrar)
 
 def _responder_imagem(pergunta: str, conteudo: bytes, *,
                      agente: AgenteImagem, cliente_texto: LLMClient,
                      ao_extrair: Callable[[dict], None] | None = None,
-                     max_correcoes: int = MAX_CORRECOES) -> dict:
+                     max_correcoes: int = MAX_CORRECOES, registrar=None) -> dict:
     """``ao_extrair`` recebe a extração antes da Análise; a interface mostra a leitura enquanto espera."""
     verificar_pergunta(pergunta)
     if len(pergunta) > 1000:
         raise ValueError("Use uma pergunta de até 1.000 caracteres.")
+    if registrar:
+        registrar({"etapa": "extracao", "modelo": agente.cliente.model})
     extracao = agente.extrair(conteudo)
     if ao_extrair is not None:
         ao_extrair(extracao)
@@ -118,7 +120,11 @@ def _responder_imagem(pergunta: str, conteudo: bytes, *,
     if extracao["legibilidade"] == "ilegivel":
         return {**resultado, "modo": "abstencao", "itens": [],
                 "resposta": "Não consegui ler o cartaz. Envie uma imagem mais nítida."}
+    if registrar:
+        registrar({"etapa": "verificacao_visual", "modelo": agente.cliente.model})
     verificacao = agente.conferir(conteudo, extracao)
+    if registrar:
+        registrar({"etapa": "verificacao_visual_concluida", "aprovado": verificacao["conferida"]})
     resultado["verificacao_visual"] = verificacao
     if not verificacao["conferida"]:
         return {**resultado, "modo": "abstencao", "itens": [],
@@ -130,20 +136,27 @@ def _responder_imagem(pergunta: str, conteudo: bytes, *,
     }}]
     correcoes = 0
     try:
+        if registrar:
+            registrar({"etapa": "analise", "modelo": cliente_texto.model})
         itens = analisar_duvidas(pergunta, trechos, cliente=cliente_texto,
-                                 instrucao_extra=INSTRUCAO_CARTAZ)
+                                 instrucao_extra=INSTRUCAO_CARTAZ, registrar=registrar)
         revisor = AgenteValidacao(cliente_texto)
         revisar = lambda: ajustar_parecer_cartaz(  # noqa: E731
             revisor.revisar(pergunta, itens, trechos), extracao["texto"])
         parecer = revisar()
+        if registrar:
+            registrar({"etapa": "validacao", "rodada": 1, "parecer": parecer})
         while not parecer["aprovado"] and correcoes < max_correcoes:
             correcoes += 1
             itens = analisar_duvidas(
                 pergunta, trechos, cliente=cliente_texto,
                 feedback=feedback_para_analise(parecer, itens), rascunho_anterior=itens,
                 instrucao_extra=INSTRUCAO_CARTAZ,
+                registrar=registrar,
             )
             parecer = revisar()
+            if registrar:
+                registrar({"etapa": "validacao", "rodada": correcoes + 1, "parecer": parecer})
     except (AnaliseInvalida, ParecerInvalido, LLMUnavailable) as erro:
         return {**resultado, "modo": "falha_validacao", "itens": [], "correcoes": correcoes,
                 "erro": type(erro).__name__,

@@ -36,6 +36,7 @@ from .chat import (
     FOCOS,
     SCHEMA,
     MAX_IMAGE_BODY,
+    MODELO_DUVIDAS,
     ESTADOS_PUBLICOS,
     CLASSIFICATION_OPTIONS,
     PROMPT,
@@ -633,8 +634,8 @@ def main():
     )
     with ThreadingHTTPServer((args.host, args.porta), handler) as server:
         print(f"PontoAtivo: http://{args.host}:{args.porta}/", flush=True)
-        modelo_duvidas = settings.ollama_model if settings.llm_provider == "ollama" else settings.llm_api_model
-        print(f"Modelo do mapa: {settings.map_model} · modelo das dúvidas: {modelo_duvidas}", flush=True)
+        print(f"Modelo do mapa: {chat.model.model} · modelo das dúvidas: {MODELO_DUVIDAS}"
+              f" · modelo de visão: {settings.image_model}", flush=True)
         parar = Event()
         worker = Thread(target=monitorar_clima, args=(database, coordenadas, services, parar, push), daemon=True)
         worker.start()
