@@ -56,6 +56,14 @@ def test_cartaz_passa_extracao_e_resposta_validada(chat):
     resultado = chat.poster("Qual horário?", png(), on_extract=etapas.append)
 
     assert resultado["modo"] == "multimodal"
+    registro_path = chat.settings.data_dir / "registros-agentes" / f"{resultado['execucao_id']}.json"
+    registro = json.loads(registro_path.read_text(encoding="utf-8"))
+    assert registro["fontes"] == ["I1"]
+    assert registro["resultado"] == "multimodal"
+    assert {etapa["modelo"] for etapa in registro["etapas"] if "modelo" in etapa} == {
+        "visao-teste", "texto-teste",
+    }
+    assert any(etapa["etapa"] == "validacao" and etapa["aprovado"] for etapa in registro["etapas"])
     assert resultado["itens"] == [{"duvida": "Qual horário?", "estado": "sustentada",
                                    "conclusao": "Futsal às 9h. [I1]", "evidencias": ["Futsal às 9h"]}]
     assert resultado["avisos"] and "não uma fonte oficial" in resultado["avisos"][0]

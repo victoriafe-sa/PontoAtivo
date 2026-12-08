@@ -2,7 +2,6 @@
 import argparse
 import csv
 from datetime import datetime
-import fcntl
 import getpass
 import hashlib
 import json
@@ -76,7 +75,15 @@ def extrair_metricas(registro, ambiente):
 def salvar_metricas(linha, pasta_experimento: Path):
     """Acrescenta uma chamada sem substituir o histórico, inclusive em lotes paralelos."""
     with (pasta_experimento / 'metricas.csv').open('a+', encoding='utf-8', newline='') as arquivo:
-        fcntl.flock(arquivo, fcntl.LOCK_EX)
+        arquivo.seek(0)
+        if os.name == 'nt':
+            import msvcrt
+
+            msvcrt.locking(arquivo.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(arquivo, fcntl.LOCK_EX)
         arquivo.seek(0)
         cabecalho = next(csv.reader(arquivo), None)
         if cabecalho is not None and cabecalho != COLUNAS_METRICAS:
@@ -213,12 +220,12 @@ def main(sem_rag=False, *, pasta_experimento: Path = PASTA_RAG):
                         'provedor': 'gemini' if cliente else 'ollama',
                         'tipo_registro': 'execucao_api',
                         'cenario': 'sem_rag' if sem_rag else 'com_rag',
-                        'ambiente_referencia': str((pasta_brutos / 'ambiente.json').relative_to(pasta_experimento)),
+                        'ambiente_referencia': (pasta_brutos / 'ambiente.json').relative_to(pasta_experimento).as_posix(),
                         'inicio': datetime.now().astimezone().isoformat(),
                         'prompt_sha256': hashlib.sha256(prompt.encode()).hexdigest(),
                         'entrada': entrada}
             arquivo = pasta_brutos / f'q{i}.json'
-            registro['arquivo_bruto'] = str(arquivo.relative_to(pasta_experimento))
+            registro['arquivo_bruto'] = arquivo.relative_to(pasta_experimento).as_posix()
             arquivo.write_text(json.dumps(registro, ensure_ascii=False, indent=2), encoding='utf-8')
             print(f'Executando Q{i}...', flush=True)
             inicio = time.perf_counter()
@@ -234,7 +241,7 @@ def main(sem_rag=False, *, pasta_experimento: Path = PASTA_RAG):
                     raise ValueError('Resposta sem texto; confira a saída JSON e o motivo de término.')
                 (pasta / f'q{i}.txt').write_text(
                     f'modelo: {MODELOS[args.modelo]}\n\n{texto}', encoding='utf-8')
-                registro['arquivo_resposta'] = str((pasta / f'q{i}.txt').relative_to(pasta_experimento))
+                registro['arquivo_resposta'] = (pasta / f'q{i}.txt').relative_to(pasta_experimento).as_posix()
                 print(f'Q{i}: salva.', flush=True)
             except KeyboardInterrupt:
                 registro['erro'] = 'KeyboardInterrupt'

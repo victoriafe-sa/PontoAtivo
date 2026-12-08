@@ -217,6 +217,11 @@ def test_rota_documentos_com_rag_mostra_apenas_fontes_citadas(chat, monkeypatch)
     result = chat.answer("como faço matrícula no COP?")
 
     assert calls == ["como faço matrícula no COP?"]
+    registro_path = chat.settings.data_dir / "registros-agentes" / f"{result.pop('execucao_id')}.json"
+    registro = json.loads(registro_path.read_text(encoding="utf-8"))
+    assert registro["fluxo"] == "documental"
+    assert registro["resultado"] == "rag"
+    assert registro["fontes"][0]["referencia"] == "F2"
     assert result == {
         "rota": "documentos",
         "modo": "rag",

@@ -35,6 +35,7 @@ credentials.json
 # --------------------------------------------
 dados/brutos/
 dados/tmp/
+dados/registros-agentes/
 base-conhecimento/indice/
 *.sqlite
 *.sqlite3

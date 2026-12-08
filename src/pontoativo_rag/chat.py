@@ -10,8 +10,10 @@ from .execucao import limitar_consulta
 from .recursos import controlar_cliente
 from .geracao import OllamaClient
 from .moderacao import termo_improprio
+from .registros_web import registrar, registrar_web
 
 ROUTES = ("mapa", "documentos", "duvidas", "fora_escopo", "esclarecer")
+MODELO_DUVIDAS = "gemini-3.5-flash-lite"
 # "locais": barra do mapa (locais, acessibilidade e horários).
 # "duvidas": barra da aba Dúvidas, que vai direto aos documentos.
 FOCOS = ("locais", "duvidas")
@@ -196,6 +198,7 @@ class Chat:
             return {"rota": route, "busca": query.strip()}
         return {"rota": route}
 
+    @registrar_web("documental")
     def documents(self, question, route):
         from .agentes.coordenador import criar_fluxo_documental
 
@@ -203,7 +206,7 @@ class Chat:
             if route == "duvidas":
                 if self.pipeline is None:
                     settings = replace(self.settings, llm_provider="gemini",
-                                       llm_api_model="gemini-3.5-flash-lite", llm_validation_model="",
+                                       llm_api_model=MODELO_DUVIDAS, llm_validation_model="",
                                        llm_simultaneas=self.settings.duvidas_simultaneas)
                     self.pipeline = criar_fluxo_documental(settings)
                 pipeline = self.pipeline
@@ -242,6 +245,7 @@ class Chat:
 
 
     @limitar_consulta
+    @registrar_web("imagem")
     def poster(self, question, content, on_extract=None):
         """Imagem -> extração -> Análise -> Validação, com o cartaz como única fonte (I1)."""
         from .agentes.imagem import AgenteImagem
@@ -262,7 +266,10 @@ class Chat:
             question, content, agente=agent, cliente_texto=text_client,
             ao_extrair=(lambda extraction: on_extract(public_extraction(extraction)))
             if on_extract else None,
+            registrar=registrar,
         )
+        if "erro" in result:
+            registrar({"etapa": "resposta", "erro": result["erro"]})
         return {
             "modo": result["modo"],
             "resposta": result["resposta"],
