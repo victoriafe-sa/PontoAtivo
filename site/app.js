@@ -424,8 +424,14 @@ function loadSafetyLayer() {
         polygon.bindPopup(`<strong>${esc(p.nome)}</strong><p>${p.taxa_100mil == null ? "Sem dado comparável nesta RA." : `${esc(p.taxa_100mil)} ocorrências por 100 mil moradores (${esc(p.ano)}). ${p.alerta ? "Acima do limiar de alerta." : "Abaixo do limiar de alerta; não significa ausência de risco."}`}</p><p>Indicador anual por RA: C.V.L.I., roubo a transeunte e estupro. Não mede risco individual nem tem recorte por mulheres.</p><p>SSP-DF / IPEDF; limites IDE-DF. Consulta: ${esc(data.consultado_em)}.</p><p>${esc(data.observacao)}</p>`);
       },
     });
-    // No celular a caixa das camadas começa fechada (ícone de camadas) para não cobrir o topo do mapa.
-    const controls = L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {collapsed: matchMedia("(max-width: 760px)").matches}).addTo(map);
+    // Caixa minimalista no canto inferior esquerdo (recolhida por padrão para não cobrir o mapa nem balões).
+    const controls = L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {position: "bottomleft", collapsed: true}).addTo(map);
+    const controlsContainer = controls.getContainer();
+    if (controlsContainer) {
+      controlsContainer.classList.add("safety-layers-minimal");
+      const toggle = controlsContainer.querySelector(".leaflet-control-layers-toggle");
+      if (toggle) toggle.setAttribute("title", "Camadas de segurança (SSP-DF)");
+    }
     const indicadores = [
       {arquivo: "violencia-domestica-ras", titulo: "Violência doméstica e familiar", cor: "#7c3aed", tom: "Roxo",
         limites: [300, 1000], contexto: "Registros no recorte da Lei Maria da Penha."},
