@@ -47,3 +47,8 @@ docker compose -f monitoramento/docker-compose.yml down
 - Funciona com o Docker Desktop (Mac e Windows). No Linux, o contêiner não alcança o
   `127.0.0.1` do computador sem ajuste.
 - Não serve para o Azure App Service; lá, use o Application Insights.
+
+## Com o site no Docker
+
+As métricas só são abertas em `127.0.0.1`. Se o próprio PontoAtivo estiver em um
+container, o Prometheus não as alcança: para usar o painel, rode o site pelo Python.

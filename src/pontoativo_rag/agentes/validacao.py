@@ -34,6 +34,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Sequence
 from copy import deepcopy
+from datetime import date
 from hashlib import sha256
 from typing import Literal, TypedDict
 
@@ -87,13 +88,18 @@ que a passagem citada exista ou tenha palavras parecidas;
 condicoes: preserva local, modalidade, público, acessibilidade, preço e demais
 condições; não transfere atributos entre locais, entre instalações (por exemplo
 de banheiros para trajetos) ou de entrada para aulas;
-completude: responde a cada parte da pergunta ou explicita precisamente a lacuna;
+completude: responde a cada parte da pergunta ou explicita precisamente a lacuna.
+Basta a informação principal: não exija casos especiais, exceções ou etapas que
+a pergunta não mencionou, a menos que a omissão torne a resposta falsa;
 temporalidade: não apresenta datas antigas, preços ou horários documentados como
 situação atual confirmada; preserva ressalvas e datas relevantes. Uma data
 futura explicitamente vinculada ao evento é a programação anunciada pela
 fonte, não uma afirmação de que o evento já ocorreu ou acontece hoje. Não
 reprove só por ser futura: exija indicação concreta de recorrência indevida,
-confirmação externa inventada ou omissão da data;
+confirmação externa inventada ou omissão da data. data_atual é a data de hoje:
+só trate como futura uma data posterior a ela. Para uma fonte antiga ou em
+revisão, basta a conclusão nomear o documento e seu ano; não peça outra ressalva.
+Reprove se ela disser que vale hoje ou omitir fonte mais recente que a contradiz;
 lacunas_conflitos: ausência de informação não vira negativa factual, pergunta
 ambígua pede esclarecimento e fontes incompatíveis são apresentadas como conflito.
 Marque aprovado somente se todos os critérios forem verdadeiros. Uma resposta
@@ -149,7 +155,13 @@ _PALAVRAS_NEUTRAS = frozenset("""
     informa informam informacao informacoes afirma afirmam indica indicam descreve
     descrevem menciona mencionam confirma confirmam confirmar consta constam diz
     dizem possivel saber dados registro registra registram
-""".split())
+    enquanto tiver tiverem detalha detalham
+""".split()) | frozenset("""
+    diverge divergem divergencia diferem quanto numero dessa desse dessas desses
+    pede pedem lista listam antigo antiga antigos antigas anterior anteriores
+    recente recentes revisao confira conferir encontrei recuperados
+    especifico especifica especificos especificas
+""".split())  # Ressalvas que o próprio revisor exige (conflito, idade da fonte, lacuna).
 
 _PALAVRA = re.compile(r"\w+")
 _FRASE = re.compile(r"[^.;!?]+")
@@ -301,7 +313,7 @@ class AgenteValidacao:
         consulta = ""
         cliente = cliente or self.cliente
         if cliente is not None:
-            dados = {"pergunta": pergunta,
+            dados = {"pergunta": pergunta, "data_atual": date.today().isoformat(),
                      "rascunho": [{"item": n, **item} for n, item in enumerate(itens, 1)],
                      "documentos": list(trechos), "alertas_automaticos": alertas,
                      "pesquisa_complementar_disponivel": pode_pesquisar}

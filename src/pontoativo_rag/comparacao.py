@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     from .consulta import answer_question, build_pipeline
-    from .geracao import OllamaClient
+    from .recursos import criar_cliente
 
     settings = Settings.from_env()
     paths = args.perguntas or [
@@ -130,11 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     ]
     questions = [question for path in paths for question in load_questions(path)]
     retriever, generator = build_pipeline(settings)
-    model = OllamaClient(
-        settings.ollama_base_url, settings.ollama_model, settings.ollama_timeout_seconds,
-        num_ctx=settings.ollama_num_ctx, num_predict=settings.ollama_num_predict,
-        keep_alive=settings.ollama_keep_alive,
-    )
+    model = criar_cliente(settings)
 
     def rag_answer(text: str) -> GroundedAnswer:
         return answer_question(settings, retriever, generator, text)[0]
@@ -155,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now()
     meta = {
         "executado_em": now.isoformat(timespec="seconds"),
-        "modelo_llm": settings.ollama_model,
+        "modelo_llm": settings.text_model,
         "arquivos_perguntas": [path.name for path in paths],
         "duracao_total_s": round(time.perf_counter() - started, 1),
     }

@@ -79,14 +79,17 @@ def main(argv: list[str] | None = None) -> None:
     from .web import Chat
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--modelos", nargs="+", help="modelos do Ollama a comparar (padrão: o modelo do mapa configurado)")
+    parser.add_argument("--modelos", nargs="+", help="modelos do Ollama a comparar (padrão: o modelo configurado no .env)")
     parser.add_argument("--perguntas", type=Path, default=None, help="arquivo JSONL com id, pergunta e rota")
     args = parser.parse_args(argv)
 
     settings = Settings.from_env()
     questions = load_questions(args.perguntas or settings.questions_dir / "rotas.jsonl")
     runs = {}
-    for model in args.modelos or [settings.map_model]:
+    if args.modelos:  # nomes de modelos do Ollama
+        settings = replace(settings, llm_provider="ollama")
+    atual = settings.map_model if settings.llm_provider == "ollama" else settings.llm_api_model
+    for model in args.modelos or [atual]:
         print(f"Testando {model} em {len(questions)} perguntas…", flush=True)
         chat = Chat(replace(settings, ollama_map_model=model))
         try:

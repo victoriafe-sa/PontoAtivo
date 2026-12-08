@@ -1,6 +1,7 @@
 """Serviço de chat independente do transporte HTTP."""
 import json
 import re
+import time
 import unicodedata
 from dataclasses import replace
 from threading import Lock
@@ -127,14 +128,39 @@ class Chat:
                 keep_alive=settings.ollama_keep_alive,
             ), settings)
         else:
-            # Na nuvem (ex.: Azure) não há Ollama: a barra do mapa usa o mesmo
-            # provedor de API dos documentos (Groq ou OpenAI), já com fila e limites.
+            # A barra do mapa usa o mesmo provedor de API dos documentos (por padrão,
+            # o DeepSeek), já com fila e limites.
             self.model = ClassificadorAPI(settings)
         self.pipeline = None
         self.pipeline_mapa = None
         self.lock = Lock()
         self.poster_agents = None
         self.poster_lock = Lock()
+        self._cartaz = None  # (momento, disponível) da última verificação
+
+    def leitura_cartaz(self):
+        """True se o Ollama responde e tem o modelo de visão; guardado por 60 s.
+
+        A leitura de cartazes usa um modelo de visão no Ollama, que não existe na
+        nuvem: sem ele, o site esconde o botão de imagem em vez de falhar.
+        """
+        import httpx
+
+        if self.settings.llm_provider == "deepseek":
+            return bool(self.settings.llm_api_key)
+        agora = time.monotonic()
+        if self._cartaz is not None and agora - self._cartaz[0] < 60:
+            return self._cartaz[1]
+        modelo = self.settings.image_model
+        try:
+            resposta = httpx.get(f"{self.settings.ollama_base_url}/api/tags", timeout=1.5)
+            nomes = {m.get("name") for m in resposta.json().get("models", [])} \
+                if resposta.status_code == 200 else set()
+            disponivel = modelo in nomes or f"{modelo}:latest" in nomes
+        except (httpx.HTTPError, ValueError, AttributeError):
+            disponivel = False
+        self._cartaz = (agora, disponivel)
+        return disponivel
 
     def close(self):
         clientes = [self.model]
@@ -206,9 +232,10 @@ class Chat:
         with self.lock:
             if route == "duvidas":
                 if self.pipeline is None:
-                    settings = replace(self.settings, llm_provider="gemini",
-                                       llm_api_model=MODELO_DUVIDAS, llm_validation_model="",
-                                       llm_simultaneas=self.settings.duvidas_simultaneas)
+                    settings = replace(self.settings, llm_simultaneas=self.settings.duvidas_simultaneas)
+                    if settings.llm_provider != "deepseek":
+                        settings = replace(settings, llm_provider="gemini",
+                                           llm_api_model=MODELO_DUVIDAS, llm_validation_model="")
                     self.pipeline = criar_fluxo_documental(settings)
                 pipeline = self.pipeline
             else:
@@ -227,7 +254,9 @@ class Chat:
         if answer.mode == "recuperacao_sem_geracao":
             text = "Não consegui responder agora. Tente novamente em instantes."
             if sources:
-                text = "Não consegui concluir a resposta. Você pode consultar os trechos abaixo."
+                # A validação recusou o rascunho: os trechos oficiais ainda ajudam.
+                text = ("Não encontrei uma resposta segura para essa pergunta. "
+                        "Veja abaixo os trechos das fontes oficiais que mais se aproximam.")
         elif answer.mode == "abstencao":
             text = "Não encontrei informações suficientes nas fontes disponíveis para responder à sua pergunta."
         return {
@@ -258,13 +287,17 @@ class Chat:
 
         with self.poster_lock:
             if self.poster_agents is None:
-                visual = OllamaClient(
-                    self.settings.ollama_base_url, self.settings.image_model,
-                    self.settings.ollama_timeout_seconds, num_predict=4096,
-                    num_ctx=self.settings.ollama_num_ctx,
-                    keep_alive=self.settings.ollama_keep_alive,
-                )
-                self.poster_agents = (AgenteImagem(controlar_cliente(visual, self.settings)), criar_cliente(self.settings, num_predict=2400))
+                if self.settings.llm_provider == "deepseek":
+                    visual = criar_cliente(replace(
+                        self.settings, llm_api_max_tokens=max(4096, self.settings.llm_api_max_tokens)))
+                else:
+                    visual = controlar_cliente(OllamaClient(
+                        self.settings.ollama_base_url, self.settings.image_model,
+                        self.settings.ollama_timeout_seconds, num_predict=4096,
+                        num_ctx=self.settings.ollama_num_ctx,
+                        keep_alive=self.settings.ollama_keep_alive,
+                    ), self.settings)
+                self.poster_agents = (AgenteImagem(visual), criar_cliente(self.settings, num_predict=2400))
             agent, text_client = self.poster_agents
         result = responder_imagem(
             question, content, agente=agent, cliente_texto=text_client,

@@ -1196,6 +1196,9 @@ body { overflow-wrap: break-word; }
 @media (max-width: 760px) { .ask-preview { flex-wrap: wrap; } .ask-preview-remove { flex: 1; } .ask-form .ask-attach { flex: none; } }
 
 .safety-legend { background: white; color: #172649; padding: 8px 12px; max-width: 300px; border-radius: 6px; font-size: 12px; box-shadow: 0 1px 5px #0003; }
+.leaflet-control-layers.safety-layers-minimal { border: 1px solid rgba(23, 38, 73, 0.14); border-radius: 10px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12); background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(4px); }
+.leaflet-control-layers.safety-layers-minimal .leaflet-control-layers-toggle { width: 34px; height: 34px; background-size: 18px 18px; }
+.leaflet-control-layers.safety-layers-minimal.leaflet-control-layers-expanded { padding: 8px 10px; font-size: 12px; color: #172649; }
 
 .friends-drawer { margin: 0 0 0 auto; width: min(100%, 32rem); max-width: 100%; height: 100%; max-height: 100%; border-radius: 0; }
 /* ===== Versão mobile (03/12/2026) ===== */
@@ -1234,4 +1237,11 @@ body { overflow-wrap: break-word; }
   /* Abas de Encontros cabem em celulares estreitos (o "Atualizar" saía 10 px da tela). */
   .meetings-section .meetings-tabs button { padding: .7rem .45rem; font-size: .9rem; }
   .meetings-section .meetings-tabs button:not(.meetings-refresh) { flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.2; }
+}
+
+/* Celular: aviso ao tentar mover o mapa com um dedo (um dedo rola a página). */
+#map.map-aviso-dois-dedos::after {
+  content: "Use dois dedos para mover o mapa"; position: absolute; inset: 0; z-index: 1000;
+  display: grid; place-items: center; padding: 1rem; text-align: center; pointer-events: none;
+  background: rgba(23, 38, 73, .55); color: #fff; font-weight: 700; font-size: 1.05rem;
 }

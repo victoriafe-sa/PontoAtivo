@@ -1,0 +1,35 @@
+# Segredos e estado local nunca entram na imagem.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+dados/*.sqlite3*
+dados/persona_*.txt
+dados/rag/vetorial/
+dados/rag/gerado/
+dados/registros-agentes/
+
+# O servidor só usa src/, site/ e dados/.
+.git/
+.github/
+docs/
+experimentos/
+prototipo/
+curadoria/
+scripts/
+tests/
+
+# Ambiente e ferramentas locais.
+.venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+**/.DS_Store
+Dockerfile
+docker-compose*.yml
+backups/

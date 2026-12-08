@@ -1,5 +1,7 @@
 # Integrações de novas funcionalidades
 
+> Hoje todo o sistema usa o DeepSeek; veja [modelos de IA](modelos.md). O texto
+> abaixo é o registro histórico das escolhas.
 
 **Atualização da issue 51 (03/12/2026).** A análise e a validação de texto na aba Dúvidas usam Gemini 3.5 Flash-Lite. Configure `GEMINI_API_KEY` no servidor e reinicie a aplicação. O limite padrão é de três chamadas simultâneas por processo, ajustável por `PONTOATIVO_DUVIDAS_SIMULTANEAS`. A comparação anterior com Groq e Ollama está registrada abaixo como histórico.
 

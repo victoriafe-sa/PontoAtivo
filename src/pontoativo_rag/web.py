@@ -474,7 +474,9 @@ class Handler(SimpleHTTPRequestHandler):
                                  "encontros": self.meetings.encontros_do_perfil(user_id)})
             elif path == "/api/servicos":
                 self.reply(200, {"rotas": self.services.rotas_disponiveis,
-                                 "duvidas_provedor": getattr(getattr(self.chat, "settings", None), "llm_provider", "ollama")})
+                                 "duvidas_provedor": getattr(getattr(self.chat, "settings", None), "llm_provider", "ollama"),
+                                 # Sem o método (chats de teste), mantém o botão de cartaz.
+                                 "leitura_cartaz": getattr(self.chat, "leitura_cartaz", lambda: True)()})
             elif path == "/api/push-clima":
                 self.social_user()
                 self.reply(200, {"chave_publica": self.push.chave_publica if self.push else None})
@@ -524,7 +526,7 @@ class Handler(SimpleHTTPRequestHandler):
                 salvar_contribuicao_mapa(self.accounts.db, data, self.client_ip())
                 return self.reply(201, {"success": True})
             if path == "/api/contribuicoes" and method == "POST":
-                enviar_contribuicao(self.read_json(), self.client_ip())
+                enviar_contribuicao(self.read_json(), self.client_ip(), db=self.accounts.db)
                 return self.reply(200, {"success": True})
             if path == "/api/perguntar" and method == "POST":
                 self.limit("perguntar")
@@ -690,6 +692,12 @@ def main():
     if admin_password := os.getenv("PONTOATIVO_ADMIN_PASSWORD"):
         accounts.ensure_admin(admin_password)
     chat = Chat(settings)
+    # Carrega o modelo de embeddings em segundo plano: sem isso, a primeira
+    # pergunta esperava o carregamento (cerca de 1 minuto num servidor pequeno).
+    if os.getenv("PONTOATIVO_AQUECER", "1").strip() not in {"0", "nao", "não", "false"}:
+        from .embeddings import aquecer
+        Thread(target=aquecer, args=(settings.embedding_model,), daemon=True,
+               name="aquecer-embeddings").start()
     handler = partial(
         Handler, chat=chat, accounts=accounts,
         meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root), horarios=horarios),
@@ -711,8 +719,13 @@ def main():
             print(f"Métricas desligadas (porta {porta_metricas}): {error}", flush=True)
     with ThreadingHTTPServer((args.host, args.porta), handler) as server:
         print(f"PontoAtivo: http://{args.host}:{args.porta}/", flush=True)
-        print(f"Modelo do mapa: {chat.model.model} · modelo das dúvidas: {MODELO_DUVIDAS}"
-              f" · modelo de visão: {settings.image_model}", flush=True)
+        deepseek = settings.llm_provider == "deepseek"
+        print(f"Modelo do mapa: {chat.model.model} · modelo das dúvidas: "
+              f"{settings.llm_api_model if deepseek else MODELO_DUVIDAS} · modelo de visão: "
+              f"{settings.llm_api_model if deepseek else settings.image_model}", flush=True)
+        if deepseek and not settings.llm_api_key:
+            print("ATENÇÃO: preencha DEEPSEEK_API_KEY no .env para o assistente responder "
+                  "(ou escolha outro modelo em PONTOATIVO_LLM_PROVIDER).", flush=True)
         parar = Event()
         worker = Thread(target=monitorar_clima, args=(database, coordenadas, services, parar, push), daemon=True)
         worker.start()

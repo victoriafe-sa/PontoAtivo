@@ -1149,7 +1149,7 @@ import {montarPublicacao} from "./encontros-util.mjs";
     try {
       const result = await api("/api/conta/preferencias", {method: "PUT", body: prefs});
       const {genero, genero_visivel, ...preferencias} = result.preferencias;
-      user = {...user, preferencias, ...(genero !== undefined ? {genero} : {}), ...(genero_visivel !== undefined ? {genero_visivel} : {})};
+      setUser({...user, preferencias, ...(genero !== undefined ? {genero} : {}), ...(genero_visivel !== undefined ? {genero_visivel} : {})});
       appliedPrefsFor = null;
       filters.reset();
       prefDialog.close();

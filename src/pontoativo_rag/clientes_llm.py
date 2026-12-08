@@ -1,6 +1,7 @@
 """Adaptadores de transporte dos provedores de linguagem."""
 import json
 import logging
+import os
 import time
 from typing import Any, Protocol, Sequence
 
@@ -100,6 +101,18 @@ class OllamaClient(TransporteHTTP):
             raise LLMUnavailable("Ollama indisponível ou resposta inválida.") from None
 
 
+def _sem_campos_extras(valor, esquema):
+    """Remove só campos que o esquema proíbe. Sem esquema nativo, o DeepSeek às vezes
+    inclui um campo a mais; os valores pedidos seguem intactos para a validação."""
+    if isinstance(valor, dict) and "properties" in esquema:
+        campos = esquema["properties"]
+        return {k: _sem_campos_extras(v, campos.get(k, {})) for k, v in valor.items()
+                if k in campos or esquema.get("additionalProperties") is not False}
+    if isinstance(valor, list):
+        return [_sem_campos_extras(v, esquema.get("items", {})) for v in valor]
+    return valor
+
+
 class OpenAIClient(TransporteHTTP):
     """API de texto compatível com Chat Completions, sem enviar dados de contas."""
 
@@ -119,8 +132,8 @@ class OpenAIClient(TransporteHTTP):
     def complete(self, system, user, *, schema=None, images=None, options=None, timeout_seconds=None):
         import httpx
         if not self.api_key.strip():
-            raise LLMUnavailable("Configure PONTOATIVO_LLM_API_KEY no servidor.")
-        if images:
+            raise LLMUnavailable("Configure a chave da API no servidor.")
+        if images and self.provider != "deepseek":
             raise LLMUnavailable("Este cliente recebe apenas texto; imagens continuam no modelo local.")
         lista = schema is not None and schema.get("type") == "array"
         if lista:
@@ -143,6 +156,8 @@ class OpenAIClient(TransporteHTTP):
             payload["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "pontoativo", "schema": schema, "strict": False,
             }}
+        if self.provider == "deepseek":
+            self._adaptar_deepseek(payload, schema, images)
         try:
             limite = min(self.timeout_seconds, timeout_seconds) if timeout_seconds is not None else self.timeout_seconds
             prazo = time.monotonic() + limite
@@ -178,6 +193,8 @@ class OpenAIClient(TransporteHTTP):
             content = choice["message"].get("content")
             if choice.get("finish_reason") != "stop" or not isinstance(content, str) or not content.strip():
                 raise LLMUnavailable("A API não devolveu uma resposta completa.")
+            if self.provider == "deepseek" and schema is not None:
+                content = json.dumps(_sem_campos_extras(json.loads(content), schema), ensure_ascii=False)
             if lista:
                 envelope = json.loads(content)
                 return json.dumps(envelope.get("itens") if isinstance(envelope, dict) else envelope,
@@ -187,16 +204,36 @@ class OpenAIClient(TransporteHTTP):
             # Não incluir corpo HTTP, chave ou pergunta nos erros apresentados ao usuário.
             raise LLMUnavailable("API de linguagem indisponível; confira a configuração e a cota.") from None
 
-
+    @staticmethod
+    def _adaptar_deepseek(payload, schema, images):
+        """O DeepSeek só garante JSON, sem esquema: o esquema vai no prompt e os
+        agentes continuam conferindo a resposta. Sem raciocínio, para ser rápido."""
+        for campo in ("store", "reasoning_effort"):
+            payload.pop(campo, None)
+        payload["max_tokens"] = payload.pop("max_completion_tokens")
+        payload["thinking"] = {"type": "disabled"}
+        payload["temperature"] = 0
+        sistema, usuario = payload["messages"]
+        if schema is not None:
+            payload["response_format"] = {"type": "json_object"}
+            sistema["content"] += ("\nResponda somente com um objeto JSON que siga este esquema: "
+                                   + json.dumps(schema, ensure_ascii=False))
+        if images:
+            # Os agentes enviam PNG em base64, já sem metadados.
+            usuario["content"] = [{"type": "text", "text": usuario["content"]}] + [
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64," + imagem}}
+                for imagem in images]
 
 
 class GeminiClient(TransporteHTTP):
     model = "gemini-3.5-flash-lite"
+    fallback_model = "gemini-3.1-flash-lite"
     base_url = "https://generativelanguage.googleapis.com/v1beta"
 
     def __init__(self, chave, config, *, retry_503=True, registrar_retry=None):
         self.retry_503 = retry_503
         self.model = config.llm_api_model
+        self.fallback_model = os.getenv("PONTOATIVO_GEMINI_FALLBACK_MODEL", self.fallback_model).strip()
         self.registrar_retry = registrar_retry
         import httpx
         self.http = httpx.Client(headers={"x-goog-api-key": chave})
@@ -207,7 +244,8 @@ class GeminiClient(TransporteHTTP):
         import httpx
         if not self.http.headers.get("x-goog-api-key"):
             raise LLMUnavailable("Configure GEMINI_API_KEY no servidor.")
-        geracao = {"temperature": 0, "maxOutputTokens": self.max_tokens}
+        geracao = {"temperature": 0, "maxOutputTokens": self.max_tokens,
+                   "thinkingConfig": {"thinkingLevel": "MINIMAL"}}
         if schema:
             geracao.update(responseMimeType="application/json", responseJsonSchema=schema)
         try:
@@ -235,6 +273,26 @@ class GeminiClient(TransporteHTTP):
                 finally:
                     if self.registrar_retry:
                         self.registrar_retry({"http": status, "tempo_s": round(time.monotonic() - inicio_retry, 2)})
+            # Modelo sobrecarregado (503) ou cota esgotada (429): tenta uma vez o
+            # modelo reserva, que tem cota própria. A chamada entra no orçamento
+            # da consulta e no registro de repetições, como a repetição acima.
+            if (resposta.status_code in (429, 503) and self.fallback_model
+                    and self.fallback_model != self.model and prazo - time.monotonic() > 1):
+                from .execucao import _atual
+                orcamento = _atual.get()
+                if orcamento is not None:
+                    orcamento.reservar(system, user)
+                inicio_reserva = time.monotonic()
+                fallback_url = f"{self.base_url}/models/{self.fallback_model}:generateContent"
+                status = None
+                try:
+                    resposta = self.http.post(fallback_url, json=payload,
+                                              timeout=prazo - time.monotonic())
+                    status = resposta.status_code
+                finally:
+                    if self.registrar_retry:
+                        self.registrar_retry({"http": status, "modelo": self.fallback_model,
+                                              "tempo_s": round(time.monotonic() - inicio_reserva, 2)})
             resposta.raise_for_status()
             candidato = resposta.json()["candidates"][0]
             if candidato["finishReason"] != "STOP":
