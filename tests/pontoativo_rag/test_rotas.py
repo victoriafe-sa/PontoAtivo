@@ -41,3 +41,24 @@ def test_run_model_conta_acertos_erros_e_tempo():
     text = rotas.render_markdown({"modelo-x": run}, "16/11/2026 18:00")
     assert "| `modelo-x` | 1/3 | 2.0 s | 3.0 s |" in text
     assert 'B "dois": esperado `duvidas`, obtido `documentos`' in text
+
+
+def test_falha_no_aquecimento_registra_tipo_e_continua(tmp_path, monkeypatch, caplog):
+    from dataclasses import replace
+
+    from pontoativo_rag import web
+    from pontoativo_rag.configuracao import Settings
+
+    data = tmp_path / "questoes.jsonl"
+    data.write_text(json.dumps({"id": "A", "pergunta": "um", "rota": "mapa"}) + "\n")
+    settings = replace(Settings.from_env(ROOT), evidence_dir=tmp_path)
+    monkeypatch.setattr(Settings, "from_env", lambda: settings)
+    monkeypatch.setattr(web, "Chat", lambda settings: FakeChat({
+        "aquecimento": RuntimeError("conteudo-interno"), "um": "mapa",
+    }))
+
+    rotas.main(["--modelos", "modelo-teste", "--perguntas", str(data)])
+
+    assert "operacao=aquecimento modelo=modelo-teste tipo=RuntimeError" in caplog.text
+    assert "conteudo-interno" not in caplog.text
+    assert "1/1" in next(tmp_path.glob("rotas_*.md")).read_text()

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import time
 from dataclasses import replace
 from datetime import datetime
@@ -90,8 +91,10 @@ def main(argv: list[str] | None = None) -> None:
         chat = Chat(replace(settings, ollama_map_model=model))
         try:
             chat.classify("aquecimento")  # carrega o modelo antes de medir
-        except Exception:
-            pass
+        except Exception as error:
+            logging.getLogger(__name__).warning(
+                "Falha: operacao=aquecimento modelo=%s tipo=%s", model, type(error).__name__,
+            )
         runs[model] = run = run_model(chat, questions)
         print(f"  {run['acertos']}/{run['total']} acertos · {run['tempo_medio_s']:.1f} s por pergunta", flush=True)
 

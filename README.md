@@ -111,7 +111,14 @@ ollama pull gemma4:12b
 .venv/bin/python -m pontoativo_rag.web
 ```
 
+
 Depois abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/). A primeira ingestão baixa o modelo E5 e
+
+Para usar `gemma4:12b`, ajuste `PONTOATIVO_OLLAMA_MODEL` no `.env` e execute
+`ollama pull gemma4:12b` antes de iniciar o servidor.
+
+Depois abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/) no navegador. A interface usa módulos JavaScript e deve ser aberta pelo servidor HTTP, não diretamente como arquivo. A primeira ingestão baixa o modelo E5 e
+
 monta o índice em `dados/rag/vetorial/`. Detalhes, avaliação e opções em
 [docs/rag/como-rodar.md](docs/rag/como-rodar.md).
 
@@ -194,10 +201,10 @@ e usam o marcador `integration`; as rotas exigem `PONTOATIVO_ORS_API_KEY`.
 .venv/bin/python -m mypy
 ```
 
-Com Node.js 20, confira também o assistente:
+Com Node.js 20, confira também o assistente, o mapa e a agenda:
 
 ```bash
-node tests/javascript/chat.mjs
+node --test tests/javascript/*.mjs
 ```
 
 Para a suíte da curadoria, a partir da raiz:

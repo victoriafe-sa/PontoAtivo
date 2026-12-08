@@ -1,3 +1,7 @@
+import {km, norm} from "./mapa-util.mjs";
+import { $, $$, TYPES, ORDER, esc, fmt, LOCAIS, RAS, routeLinks, podeMarcarEncontro,
+  sortList, update, syncClearSearch, focusPlace, definirReferenciaDaConsulta, mostrarReferenciaDaConsulta } from "./app.js";
+
 /* Interface do assistente; carregada depois de app.js. */
 // ---------- Pergunte ao PontoAtivo (texto ou voz) ----------
 // Interpreta a pergunta com regras simples e transparentes (mostra o que entendeu),
@@ -111,7 +115,7 @@ function getMyPosition() {
   });
 }
 
-let refLayer = null, lastAnswerText = "", askSetPos = false;
+let lastAnswerText = "";
 function plural(n, s, p) { return `${fmt(n)} ${n === 1 ? s : p}`; }
 
 let askPending = false;
@@ -655,7 +659,7 @@ async function searchMap(raw) {
     if (me) { ref = { pos: me, label: "sua localização" }; refFrom = "me"; }
   }
 
-  if (!ref && askSetPos) { userPos = null; askSetPos = false; } // não herda o endereço da pergunta anterior
+  if (!ref) definirReferenciaDaConsulta(null); // não herda o endereço da pergunta anterior
   const tipos = p.tipos.size ? p.tipos : new Set(ORDER);
   let list = LOCAIS.filter((r) => r.lat != null && tipos.has(r.t) &&
     (!p.pcd || r.acc?.adaptado || r.evidence?.accessibility_attributes?.adapted_equipment?.value) &&
@@ -729,15 +733,9 @@ async function searchMap(raw) {
   $("#f-gratis").checked = gratis;
   $("#f-luz").checked = luz;
   $("#f-bom").checked = bom;
-  if (ref) { userPos = ref.pos; askSetPos = true; }
+  if (ref) definirReferenciaDaConsulta(ref.pos);
   update();
-  if (map) {
-    if (refLayer) { refLayer.remove(); refLayer = null; }
-    if (ref) refLayer = L.marker(ref.pos, { title: "Referência", icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13], html: '<span class="mk-ref">★</span>' }) })
-      .bindPopup(`Referência: ${esc(ref.label)}`).addTo(map);
-    const pts = (totalNoDf ? locaisNoDf : list).map((r) => [r.lat, r.lon]).concat(ref ? [ref.pos] : []);
-    map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
-  }
+  mostrarReferenciaDaConsulta(ref, totalNoDf ? locaisNoDf : list);
 }
 
 $("#ask-form").addEventListener("submit", (e) => { e.preventDefault(); ask($("#ask-q").value); });
@@ -770,6 +768,16 @@ $("#duv-img-remove").addEventListener("click", () => {
     setDuvImage(item.getAsFile());
   });
 })();
+document.addEventListener("pa:limpar-consulta", () => {
+  askSeq++; // Uma resposta em andamento não preenche mais a caixa.
+  askPending = false;
+  $("#ask-q").value = "";
+  $("#ask-status").textContent = "";
+  $("#ask-answer").replaceChildren();
+  $("#ask-answer").hidden = true;
+  lastAnswerText = "";
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+});
 $("#ask-q").addEventListener("input", syncClearSearch);
 $$(".ask-ex").forEach((b) => b.addEventListener("click", () => { $("#ask-q").value = b.textContent; ask(b.textContent); }));
 $("#ask-answer").addEventListener("click", (e) => {

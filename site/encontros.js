@@ -1,6 +1,7 @@
 /* Encontros compartilhados. A sessão permanece em cookie HttpOnly. */
+import {montarPublicacao} from "./encontros-util.mjs";
+
 (() => {
-  "use strict";
   const byId = (id) => document.getElementById(id);
   const section = byId("encontros");
   const list = byId("meeting-list");
@@ -9,8 +10,24 @@
   const form = byId("meeting-form");
   const authDialog = byId("meeting-auth-dialog");
   const authForm = byId("meeting-auth-form");
-  const openedAsFile = window.location.protocol === "file:";
   const status = byId("meeting-status");
+  const reportDialog = byId("meeting-report-dialog");
+  const reportForm = byId("meeting-report-form");
+  const reportStatus = byId("meeting-report-status");
+  const notices = byId("meeting-notices");
+  const reportsList = byId("admin-reports-list");
+  const reportsDetail = byId("admin-report-detail");
+  const reportsStatus = byId("admin-reports-status");
+  const reportsMore = byId("admin-reports-more");
+  const reportsFilter = byId("admin-reports-filter");
+  const reportsState = byId("admin-reports-state");
+  const locationWarning = "Escolha um local classificado como público. Este local não permite novos encontros.";
+  const reportReasons = {conduta: "Conduta", local: "Local inadequado", spam: "Spam", outro: "Outro"};
+  let reportButton = null;
+  let reportVersion = 0;
+  let queueVersion = 0;
+  let detailVersion = 0;
+  let queuePage = 1;
   const sportNames = [
     "Futebol", "Futsal", "Vôlei", "Vôlei de areia", "Basquete", "Tênis",
     "Beach tennis", "Futevôlei", "Caminhada", "Corrida", "Skate",
@@ -62,7 +79,17 @@
     previewHours();
   }).catch(() => {});
   form.elements.hora_inicio.addEventListener("input", previewHours);
-  form.elements.local_id.addEventListener("change", previewHours);
+  function checkMeetingPlace() {
+    const field = form.elements.local_id;
+    const unavailable = field.value && placeMap.get(field.value)?.ownership !== "public";
+    field.setCustomValidity(unavailable ? locationWarning : "");
+    byId("meeting-place-status").textContent = unavailable ? locationWarning : "";
+    previewHours();
+  }
+  form.elements.local_id.addEventListener("change", () => {
+    form.elements.confirma_local_publico.checked = false;
+    checkMeetingPlace();
+  });
 
   function option(select, value, label) {
     const item = node("option", label);
@@ -160,6 +187,12 @@
   });
 
   function setUser(value) {
+    if (user?.id !== value?.id) {
+      reportDialog.close();
+      notices.hidden = true;
+      notices.replaceChildren();
+      clearReports();
+    }
     user = value;
     const admin = Boolean(user?.admin);
     document.body.classList.toggle("admin-account", admin);
@@ -167,6 +200,7 @@
       byId(id).hidden = admin;
     }
     byId("account-users").hidden = !admin;
+    byId("account-reports").hidden = !admin;
     if (admin) mine = false;
     setupPushControls();
     byId("meeting-account-label").textContent = user
@@ -195,6 +229,7 @@
       byId("meeting-pref-note").hidden = true;
     }
     loadAdminScreen(window.PontoAtivoTelas.atual);
+    if (window.PontoAtivoTelas.atual === "relatos") loadReports();
   }
 
   // ---------- Preferências ----------
@@ -260,8 +295,6 @@
     returnToCreate = forCreate;
     authForm.reset();
     byId("meeting-auth-status").textContent = "";
-    byId("meeting-auth-local").hidden = !openedAsFile;
-    if (openedAsFile) byId("meeting-auth-submit").disabled = true;
     authDialog.showModal();
   }
 
@@ -275,14 +308,20 @@
     if (chosen && !visible.some(p => p.id === chosen) && placeMap.has(chosen)) {
       visible.unshift(placeMap.get(chosen));
     }
-    for (const place of visible) option(select, place.id, place.n + " · " + (place.ra || "DF"));
+    for (const place of visible) {
+      const label = place.n + " · " + (place.ra || "DF");
+      option(select, place.id, label + (place.ownership === "public" ? "" : " · indisponível para encontros"));
+    }
     select.value = chosen;
+    form.elements.confirma_local_publico.checked = false;
+    checkMeetingPlace();
   }
 
   function create(placeId) {
     if (user?.admin) return;
     if (creating) return;
     byId("meeting-form-status").textContent = "";
+    form.elements.confirma_local_publico.checked = false;
     if (placeId) {
       const place = placeMap.get(placeId);
       if (!place) return;
@@ -308,6 +347,12 @@
     }
     item.append(node("p", event.local.nome, "meeting-place-name"));
     item.append(node("p", event.local.regiao, "meta"));
+    if (event.local_publico_confirmado !== undefined) {
+      const confirmation = !event.local_publico_confirmado ? "Confirmação do local não registrada."
+        : event.local.ownership !== "public" ? "Local público não confirmado no catálogo atual."
+          : "Local público e horário confirmados por quem organizou.";
+      item.append(node("p", confirmation, "meta"));
+    }
     const time = node("time", dateFormat.format(new Date(event.inicio)) + " · Brasília");
     time.dateTime = event.inicio;
     item.append(time);
@@ -394,6 +439,11 @@
       actionButton(actions, "Sair do encontro", "sair", event.id);
     } else if (event.estado === "aberto") {
       actionButton(actions, "Participar", "participacao", event.id);
+    }
+    if (event.posso_denunciar) {
+      actionButton(actions, "Denunciar encontro", "denunciar", event.id);
+    } else if (event.ja_denunciei) {
+      actions.append(node("span", "Denúncia recebida", "meta"));
     }
     if (event.participando) {
       const participation = event.meu ? "Você organizou este encontro."
@@ -547,6 +597,7 @@
   async function refresh() {
     const version = ++listVersion;
     syncMap();
+    if (user && !user.admin) refreshNotices(version);
     byId("meeting-all").setAttribute("aria-pressed", String(!mine));
     byId("meeting-mine").setAttribute("aria-pressed", String(mine));
     if (mine && !user) {
@@ -624,6 +675,217 @@
     window.PontoAtivoTelas.ir("encontros");
     mine = true;
     refresh();
+  });
+
+  async function refreshNotices(version) {
+    try {
+      const result = await api("/api/encontros/avisos");
+      if (version !== listVersion || !user || user.admin) return;
+      notices.replaceChildren(...result.cancelamentos.map(event => node("li",
+        `A administração cancelou o encontro de ${event.sport} de ${dateFormat.format(new Date(event.start))}.`)));
+      notices.hidden = !result.cancelamentos.length;
+    } catch {
+      // A agenda continua disponível se a consulta de avisos falhar.
+    }
+  }
+
+  async function openReport(button) {
+    reportButton = button;
+    const version = ++reportVersion;
+    reportForm.reset();
+    reportStatus.textContent = "Carregando pessoas do encontro…";
+    const people = reportForm.elements.pessoa_id;
+    people.replaceChildren();
+    option(people, "", "Sem indicar pessoa");
+    reportForm.querySelector('[type="submit"]').disabled = true;
+    reportDialog.showModal();
+    try {
+      const result = await api(`/api/encontros/${button.dataset.eventId}/denuncias/pessoas`);
+      if (version !== reportVersion) return;
+      for (const person of result.pessoas) option(people, person.id, person.apelido);
+      reportStatus.textContent = "";
+      reportForm.querySelector('[type="submit"]').disabled = false;
+    } catch (error) {
+      if (version === reportVersion) reportStatus.textContent = error.message;
+    }
+  }
+
+  byId("meeting-report-close").addEventListener("click", () => reportDialog.close());
+  reportDialog.addEventListener("close", () => {
+    reportVersion++;
+    reportButton?.focus();
+    reportButton = null;
+  });
+  reportForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!reportButton) return;
+    const version = reportVersion;
+    const submit = e.submitter;
+    const {motivo, detalhes, pessoa_id} = Object.fromEntries(new FormData(reportForm));
+    submit.disabled = true;
+    reportStatus.textContent = "Enviando relato…";
+    try {
+      await api(`/api/encontros/${reportButton.dataset.eventId}/denuncias`, {
+        method: "POST", body: {motivo, detalhes, pessoa_id: pessoa_id || null},
+      });
+      if (version !== reportVersion) return;
+      reportDialog.close();
+      await refresh();
+      status.textContent = "Denúncia recebida pela administração.";
+      byId("meetings-title").focus();
+    } catch (error) {
+      if (version === reportVersion) {
+        reportStatus.textContent = error.message;
+        submit.disabled = false;
+      }
+    }
+  });
+
+  function clearReports() {
+    queueVersion++;
+    detailVersion++;
+    queuePage = 1;
+    reportsList.replaceChildren();
+    reportsDetail.replaceChildren();
+    reportsStatus.textContent = "";
+    reportsMore.hidden = true;
+    reportsFilter.hidden = true;
+    reportsMore.disabled = false;
+  }
+
+  async function loadReports({more = false} = {}) {
+    if (!more) clearReports();
+    if (!user?.admin) {
+      reportsStatus.textContent = "Entre com a conta de administração para consultar os relatos.";
+      return;
+    }
+    const version = ++queueVersion;
+    reportsFilter.hidden = false;
+    const state = reportsState.value;
+    reportsMore.disabled = true;
+    const page = more ? queuePage + 1 : 1;
+    try {
+      const result = await api(`/api/admin/denuncias?pagina=${page}&estado=${state}`);
+      if (version !== queueVersion || !user?.admin) return;
+      queuePage = page;
+      for (const event of result.encontros) {
+        const row = node("li", undefined, "meeting-card");
+        row.append(node("h3", event.sport + " · " + event.local),
+          node("p", `${dateFormat.format(new Date(event.start))} · ${event.organizador}`),
+          node("p", event.decisao ? (event.decisao === "cancelar" ? "Encontro cancelado" : "Relatos arquivados")
+          : `${event.total} ${event.total === 1 ? "relato" : "relatos"}${event.prioridade ? " · Prioridade" : ""}`));
+        const button = node("button", "Analisar relatos", "btn btn-outline");
+        button.type = "button";
+        button.addEventListener("click", () => openReportCase(event.id));
+        row.append(button);
+        reportsList.append(row);
+      }
+      reportsStatus.textContent = reportsList.childElementCount ? "" : "Nenhum relato nesta lista.";
+      reportsMore.hidden = !result.tem_mais;
+    } catch (error) {
+      if (version === queueVersion) reportsStatus.textContent = error.message;
+    } finally {
+      if (version === queueVersion) reportsMore.disabled = false;
+    }
+  }
+
+  async function openReportCase(id) {
+    const version = ++detailVersion;
+    reportsDetail.replaceChildren();
+    reportsStatus.textContent = "Carregando relato…";
+    try {
+      const {encontro, relatos, resolucao} = await api(`/api/admin/denuncias/${id}`);
+      if (version !== detailVersion || !user?.admin) return;
+      reportsStatus.textContent = "";
+      const heading = node("h3", encontro.sport + " · " + encontro.local);
+      heading.tabIndex = -1;
+      const data = node("ul");
+      for (const rel of relatos) {
+        const item = node("li", `${reportReasons[rel.reason]} · ${dateFormat.format(new Date(rel.created_at * 1000))}`);
+        if (rel.pessoa) item.append(node("p", "Pessoa indicada: " + rel.pessoa));
+        if (rel.details) item.append(node("p", rel.details));
+        data.append(item);
+      }
+      reportsDetail.append(heading, data);
+      heading.focus();
+      if (resolucao) {
+        const action = resolucao.decision === "cancelar" ? "Cancelado" : "Arquivado";
+        const time = dateFormat.format(new Date(resolucao.reviewed_at * 1000));
+        reportsDetail.append(node("p", `${action} por ${resolucao.revisor} em ${time}. Motivo: ${resolucao.reason}`));
+        return;
+      }
+      const reviewForm = node("form");
+      const label = node("label", "Motivo da decisão");
+      const reason = node("textarea");
+      reason.required = true;
+      reason.maxLength = 500;
+      label.append(reason);
+      const archive = node("button", "Arquivar", "btn btn-outline");
+      archive.value = "arquivar";
+      const cancel = node("button", "Cancelar encontro", "btn btn-primary");
+      cancel.type = "button";
+      const confirmation = node("div", undefined, "place-actions");
+      const confirmCancel = node("button", "Confirmar cancelamento", "btn btn-primary");
+      confirmCancel.value = "cancelar";
+      const keep = node("button", "Manter encontro", "btn btn-outline");
+      keep.type = "button";
+      confirmation.append(node("p", "Ao confirmar, quem ainda participa recebe um aviso na agenda."),
+                          confirmCancel, keep);
+      confirmation.hidden = true;
+      cancel.addEventListener("click", () => {
+        if (!reviewForm.reportValidity()) return;
+        cancel.hidden = true;
+        confirmation.hidden = false;
+        confirmCancel.focus();
+      });
+      keep.addEventListener("click", () => {
+        confirmation.hidden = true;
+        cancel.hidden = false;
+        cancel.focus();
+      });
+      const canCancel = !encontro.cancelled && new Date(encontro.start) > new Date();
+      reviewForm.append(label, archive);
+      if (canCancel) reviewForm.append(cancel, confirmation);
+      reportsDetail.append(reviewForm);
+      reviewForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        const decision = e.submitter.value;
+        if (decision === "cancelar" && confirmation.hidden) return;
+        archive.disabled = confirmCancel.disabled = keep.disabled = cancel.disabled = true;
+        try {
+          await api(`/api/admin/denuncias/${id}/resolucao`, {
+            method: "POST", body: {decisao: decision, motivo: reason.value},
+          });
+          if (version !== detailVersion) return;
+          await loadReports();
+          if (user?.admin && window.PontoAtivoTelas.atual === "relatos") {
+            reportsStatus.textContent = decision === "cancelar"
+              ? "Encontro cancelado. O aviso está disponível na agenda dos participantes."
+              : "Relatos arquivados.";
+            byId("admin-reports-title").focus();
+          }
+        } catch (error) {
+          if (version !== detailVersion) return;
+          reportsStatus.textContent = error.message;
+          archive.disabled = confirmCancel.disabled = keep.disabled = cancel.disabled = false;
+        }
+      });
+    } catch (error) {
+      if (version === detailVersion) reportsStatus.textContent = error.message;
+    }
+  }
+
+  byId("account-reports").addEventListener("click", () => {
+    if (user?.admin) window.PontoAtivoTelas.ir("relatos");
+  });
+  reportsMore.addEventListener("click", () => loadReports({more: true}));
+  reportsState.addEventListener("change", () => loadReports());
+  document.addEventListener("pa:tela", e => {
+    if (e.detail === "relatos") {
+      reportsState.value = "pendentes";
+      loadReports();
+    }
+    else clearReports();
   });
 
   const adminList = byId("admin-users-list");
@@ -752,7 +1014,6 @@
 
   authForm.addEventListener("submit", async e => {
     e.preventDefault();
-    if (openedAsFile) return;
     const button = byId("meeting-auth-submit");
     button.disabled = true;
     byId("meeting-auth-status").textContent = "Conectando…";
@@ -785,15 +1046,13 @@
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
-    if (creating) return;
+    if (creating || !form.reportValidity()) return;
     creating = true;
     const button = form.querySelector('[type="submit"]');
     button.disabled = true;
     byId("meeting-form-status").textContent = "Publicando…";
     try {
-      const {data_inicio, hora_inicio, ...data} = Object.fromEntries(new FormData(form));
-      data.inicio = `${data_inicio}T${hora_inicio}:00-03:00`;
-      if (data.capacidade) data.capacidade = Number(data.capacidade);
+      const data = montarPublicacao(Object.fromEntries(new FormData(form)), form.elements.confirma_local_publico.checked);
       const payload = JSON.stringify(data);
       if (!publication || publication.payload !== payload) {
         publication = {id: crypto.randomUUID(), payload};
@@ -851,8 +1110,9 @@
 
   async function runAction(button, {fromMap = false} = {}) {
     if (!user) { showAuth(); return; }
-    button.disabled = true;
     const action = button.dataset.eventAction;
+    if (action === "denunciar") { await openReport(button); return; }
+    button.disabled = true;
     const operation = action === "sair" ? "participacao" : action;
     const say = message => {
       status.textContent = message;
@@ -960,10 +1220,6 @@
   });
 
   async function initialize() {
-    if (openedAsFile) {
-      status.textContent = "Abra o PontoAtivo pelo servidor para acessar os encontros.";
-      return;
-    }
     try {
       const me = await api("/api/me");
       setUser(me.usuario);
@@ -974,6 +1230,6 @@
   }
   initialize();
   setInterval(() => {
-    if (!openedAsFile && !document.hidden && !dialog.open && !authDialog.open && !prefDialog.open) refresh();
+    if (!document.hidden && !dialog.open && !authDialog.open && !prefDialog.open && !reportDialog.open) refresh();
   }, 30000);
 })();

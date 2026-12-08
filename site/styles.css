@@ -309,6 +309,11 @@ body.no-motion .reveal { opacity: 1; transform: none; }
 .admin-account [data-meeting-place],
 .admin-account [data-contribute-id] { display: none !important; }
 #admin-user-profile h3 { margin-top: 1rem; }
+#admin-report-detail { margin-top: 1rem; overflow-wrap: anywhere; }
+#admin-report-detail textarea { display: block; width: min(100%, 36rem); margin: .25rem 0 .75rem; }
+#admin-report-detail button { margin: .25rem .5rem .25rem 0; }
+#admin-reports-more { margin-top: 1rem; }
+#meeting-notices { padding-left: 2rem; font-weight: 600; }
 #admin-contributions-list .meeting-card { overflow-wrap: anywhere; }
 #admin-contributions-list .contribution-notes { white-space: pre-wrap; }
 #admin-contributions-list img { display: block; max-height: 24rem; object-fit: contain; }

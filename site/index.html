@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=mapa-dois-dedos" />
+  <link rel="stylesheet" href="styles.css?v=barra-4" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -72,6 +72,7 @@
           <hr />
           <button type="button" id="meeting-prefs">Minhas preferências</button>
           <button type="button" id="account-users" hidden>Consultar usuários</button>
+          <button type="button" id="account-reports" hidden>Relatos</button>
           <button type="button" id="account-contributions" hidden>Contribuições</button>
           <button type="button" id="account-agenda">Minha agenda</button>
           <button type="button" id="account-friends">Amigos <span class="account-badge" id="account-friends-badge" hidden></span></button>
@@ -347,6 +348,7 @@
           </details>
           <button type="reset" class="mf-clear">Limpar filtros</button>
         </form>
+        <ul id="meeting-notices" aria-live="polite" hidden></ul>
         <p id="meeting-push-status" class="meetings-status" role="status" hidden></p>
         <p id="meeting-status" class="meetings-status" role="status" aria-live="polite"></p>
         <ul id="meeting-list" class="meetings-list" aria-label="Encontros esportivos"></ul>
@@ -359,6 +361,8 @@
         <p>Combinar o encontro não reserva o espaço físico. Confirme as condições do local antes de ir.</p>
         <label>Buscar local<input type="search" id="meeting-place-query" placeholder="Nome do espaço ou região" autocomplete="off" /></label>
         <label>Local do encontro<select name="local_id" id="meeting-place" required><option value="">Selecione um local</option></select></label>
+        <p id="meeting-place-status" class="meetings-status" role="status"></p>
+        <label><span><input type="checkbox" name="confirma_local_publico" required /> Confirmo que o local é público e estará acessível no horário. Publicar um encontro não reserva o espaço.</span></label>
         <label>Esporte<select name="esporte" id="meeting-sport" required><option value="">Selecione o esporte</option></select></label>
         <div class="meeting-form-row"><label>Data<input type="date" name="data_inicio" required /></label><label>Hora de Brasília<input type="time" name="hora_inicio" required /></label></div>
         <p id="meeting-hours-preview" class="meetings-status" role="status" hidden></p>
@@ -378,6 +382,7 @@
 
     <dialog id="meeting-auth-dialog" class="meeting-dialog" aria-labelledby="meeting-auth-title">
       <form id="meeting-auth-form" autocomplete="off">
+        <p><a href="/privacidade.html">Política de privacidade</a></p>
         <div class="meeting-dialog-heading"><h2 id="meeting-auth-title">Entrar</h2><button type="button" data-close-dialog aria-label="Fechar acesso à conta">✕</button></div>
         <label>Usuário<input name="login" autocomplete="username" pattern="[A-Za-z0-9_.-]{3,50}" minlength="3" maxlength="50" required /><small>De 3 a 50 letras, números, pontos ou traços.</small></label>
         <label>Senha<input name="senha" type="password" autocomplete="current-password" maxlength="128" aria-describedby="meeting-password-hint" required /><small id="meeting-password-hint" hidden>De 8 a 64 caracteres. Uma frase fácil de lembrar é uma boa senha.</small></label>
@@ -394,11 +399,39 @@
           </fieldset>
         </div>
         <p id="meeting-auth-status" class="meetings-status" role="status"></p>
-        <p id="meeting-auth-local" hidden>Para entrar ou criar conta, abra o PontoAtivo pelo servidor. <a href="http://127.0.0.1:8766/">Abrir servidor local</a></p>
         <button type="submit" class="btn btn-primary" id="meeting-auth-submit">Entrar</button>
         <button type="button" id="meeting-auth-toggle">Criar uma conta</button>
       </form>
     </dialog>
+
+    <dialog id="meeting-report-dialog" class="meeting-dialog" aria-labelledby="meeting-report-title">
+      <form id="meeting-report-form">
+        <h2 id="meeting-report-title">Denunciar encontro</h2>
+        <p>Somente a administração analisa seu relato. Evite informar contatos, endereços pessoais ou outros dados sensíveis.</p>
+        <label>Motivo<select name="motivo" required>
+          <option value="">Selecione</option><option value="conduta">Conduta</option>
+          <option value="local">Local inadequado</option><option value="spam">Spam</option><option value="outro">Outro</option>
+        </select></label>
+        <label>Pessoa envolvida (opcional)<select name="pessoa_id"><option value="">Sem indicar pessoa</option></select></label>
+        <label>Detalhes (opcional)<textarea name="detalhes" maxlength="500" rows="4"></textarea></label>
+        <p id="meeting-report-status" role="status"></p>
+        <div class="place-actions"><button type="submit" class="btn btn-primary">Enviar relato</button>
+          <button type="button" id="meeting-report-close" class="btn btn-outline">Voltar</button></div>
+      </form>
+    </dialog>
+
+    <section id="relatos" data-tela="relatos" class="section meetings-section" aria-labelledby="admin-reports-title" hidden>
+      <div class="container">
+        <h2 id="admin-reports-title" tabindex="-1">Relatos</h2>
+        <label id="admin-reports-filter" hidden>Status dos relatos <select id="admin-reports-state">
+          <option value="pendentes">Pendentes</option><option value="decididos">Decididos</option>
+        </select></label>
+        <p id="admin-reports-status" role="status"></p>
+        <ul id="admin-reports-list" class="meetings-list"></ul>
+        <button type="button" id="admin-reports-more" class="btn btn-outline" hidden>Carregar mais</button>
+        <div id="admin-report-detail"></div>
+      </div>
+    </section>
 
     <section id="usuarios" data-tela="usuarios" class="section meetings-section" aria-labelledby="admin-users-title" hidden>
       <div class="container">
@@ -455,6 +488,7 @@
       <hr />
       <form id="delete-account-form">
         <h3>Excluir minha conta</h3>
+        <p><a href="/privacidade.html">Política de privacidade</a></p>
         <p class="pref-help">Apaga para sempre sua conta, suas preferências, amizades, notas, bloqueios e os encontros que você organiza. Não dá para desfazer.</p>
         <label>Digite sua senha para confirmar<input name="senha" type="password" autocomplete="current-password" maxlength="128" required /></label>
         <label class="pref-gender-visibility"><input type="checkbox" name="confirmo" required /> Entendo que a exclusão é definitiva.</label>
@@ -696,7 +730,7 @@
         <div class="ask ask-duvidas" id="pergunte-duvidas" role="search" aria-labelledby="duv-title">
           <h3 id="duv-title">Pesquisar dúvidas</h3>
           <p class="ask-sub">Pesquise matrícula, regras e programas esportivos do DF.</p>
-          <p class="ask-hint" id="duv-img-hint">Anexe uma imagem para perguntar sobre um cartaz.</p>
+          <p class="ask-hint">Anexe uma imagem para perguntar sobre um cartaz.</p>
           <p class="ask-hint" id="duv-privacy">Evite incluir dados pessoais nas perguntas.</p>
           <form id="duv-form" class="ask-form">
             <label for="duv-q" class="sr-only">Sua dúvida</label>
@@ -731,7 +765,7 @@
           <details><summary>Os dados do mapa são oficiais?</summary><p>Sim. Quadras, PECs, campos, pistas de skate e parques urbanos vêm da IDE-DF (GDF). Os Centros Olímpicos vêm da Secretaria de Esporte e Lazer, e os parques ecológicos, do Ibram. O levantamento de equipamentos da IDE-DF é de 2015–2017, por isso a data aparece em cada local.</p></details>
           <details><summary>Por que nenhum local aparece como “acessível”?</summary><p>Porque nenhuma base oficial que encontramos informa rampas, banheiros acessíveis ou piso tátil desses espaços. Só marcaremos um critério como verificado quando houver visita ou fonte documentada, com data.</p></details>
           <details><summary>Como pessoas com deficiência podem praticar esporte de graça?</summary><p>Os 12 Centros Olímpicos e Paralímpicos da Secretaria de Esporte oferecem vagas para pessoas com deficiência, com matrícula por edital. Telefone geral: (61) 2017-3021. O CETEFE, na Asa Sul, também oferece modalidades adaptadas.</p></details>
-          <details><summary>Preciso compartilhar minha localização?</summary><p>Não. A localização só é usada se você clicar no botão, e não é enviada para nenhum servidor. Você também pode filtrar por região administrativa.</p></details>
+          <details><summary>Preciso compartilhar minha localização?</summary><p>Não. A localização só é usada se você clicar no botão, e é usada no navegador para buscar locais próximos. Se pedir um trajeto, sua posição de partida é enviada ao servidor e ao serviço de rotas. Você também pode filtrar por região administrativa.</p></details>
           <details><summary>Marcar um encontro reserva o espaço?</summary><p>O encontro combina quem vai participar. Confirme a disponibilidade e eventuais regras de reserva com o local.</p></details>
           <details><summary>Encontrei um erro. Como corrijo?</summary><p>Informe o local e descreva o erro. A equipe vai conferir o relato antes de atualizar a base.</p>
           <form class="cta-form" id="report-form" data-contribution-form action="/api/contribuicoes" method="POST">
@@ -846,7 +880,7 @@
           </div>
 
           <p class="modal-alert-note">
-            <strong>Revisão pela equipe:</strong> a administração recebe sua contribuição e analisa as informações antes de atualizar o mapa.
+            <a href="/privacidade.html">Privacidade das contribuições</a> · <strong>Revisão pela equipe:</strong> a administração recebe sua contribuição e analisa as informações antes de atualizar o mapa.
           </p>
 
           <div class="modal-actions">
@@ -918,6 +952,7 @@
         <a href="#como-funciona">Como funciona</a>
         <a href="#fontes">Fontes</a>
         <a href="#participe">Contato</a>
+        <a href="/privacidade.html">Política de privacidade</a>
       </nav>
       <p class="fine">Projeto acadêmico – Challenge 2, Qualidade de Vida · 2026. Dados: IDE-DF/SEDUH, SEL-DF, Brasília Ambiental (Ibram), OpenStreetMap. Mapa © colaboradores do OpenStreetMap.</p>
     </div>
@@ -929,13 +964,10 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js" defer></script>
-  <script src="contribuicoes.js?v=pagina-contribuicoes" defer></script>
   <script src="telas.js?v=consulta-usuarios" defer></script>
   <script src="data/locais.js?v=lai-1" defer></script>
   <script src="data/seguranca-ras.js" defer></script>
-  <script src="app.js?v=mapa-dois-dedos" defer></script>
-  <script src="chat.js?v=cartaz-servidor" defer></script>
-  <script src="encontros.js?v=seguranca-1" defer></script>
   <script src="amigos.js?v=consulta-usuarios" defer></script>
+  <script type="module" src="iniciar.mjs"></script>
 </body>
 </html>

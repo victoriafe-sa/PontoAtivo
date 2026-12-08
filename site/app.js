@@ -1,3 +1,7 @@
+import {km, norm} from "./mapa-util.mjs";
+
+const {L} = window;
+
 /* PontoAtivo – Mapa esportivo de Brasília/DF
  * Base de locais: data/locais.js (window.PA_LOCAIS), gerada a partir de fontes oficiais.
  * Cada registro traz fonte, link e data. Acessibilidade só é "verificada" com visita/fonte documentada.
@@ -73,15 +77,8 @@ const TAG = { conv: ["Convencional", "tag-conv", "#e3f4e6"], adap: ["Adaptada / 
 // ---------- Utilidades ----------
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const norm = (s) => (s || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fmt = (n) => n.toLocaleString("pt-BR");
-function km(a, b) {
-  const R = 6371, toR = (x) => (x * Math.PI) / 180;
-  const dLat = toR(b[0] - a[0]), dLon = toR(b[1] - a[1]);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toR(a[0])) * Math.cos(toR(b[0])) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
 
 // ---------- Cabeçalho, menu, barra de acessibilidade ----------
 const menuBtn = $(".menu-toggle");
@@ -336,6 +333,29 @@ const DF_BOUNDS = [[-16.08, -48.32], [-15.47, -47.28]];
 const START_VIEW = { center: [-15.80, -47.92], zoom: 11 };
 const SAFETY_PANE = "indicadores-seguranca";
 let map, cluster, userLayer, meetLayer, userPos = null;
+let askSetPos = false;
+
+function definirReferenciaDaConsulta(pos) {
+  if (pos) {
+    userPos = pos;
+    askSetPos = true;
+  } else if (askSetPos) {
+    userPos = null;
+    askSetPos = false;
+  }
+}
+let refLayer = null;
+
+function mostrarReferenciaDaConsulta(ref, locais) {
+  if (!map) return;
+  if (refLayer) { refLayer.remove(); refLayer = null; }
+  if (ref) refLayer = L.marker(ref.pos, {title: "Referência", icon: L.divIcon({
+    className: "", iconSize: [26, 26], iconAnchor: [13, 13], html: '<span class="mk-ref">★</span>',
+  })}).bindPopup(`Referência: ${esc(ref.label)}`).addTo(map);
+  const pontos = locais.map(r => [r.lat, r.lon]);
+  if (ref) pontos.push(ref.pos);
+  map.fitBounds(pontos, {padding: [40, 40], maxZoom: 16});
+}
 const markerById = new Map();
 const placeByMarkerId = new Map();
 // Encontros futuros por local, recebidos de encontros.js pelo evento "pa:encontros".
@@ -630,7 +650,7 @@ function meetupsHtml(r) {
 }
 
 // Encontros esportivos são para maiores de 18 anos; parquinhos ficam fora da agenda.
-const podeMarcarEncontro = (r) => r.t !== "parquinho";
+const podeMarcarEncontro = (r) => r.t !== "parquinho" && r.ownership === "public";
 
 function popupHtml(r) {
   return `<div class="pop"><div class="pop-head"><div><b>${esc(r.n)}</b><br><small style="color:${TYPES[r.t].color};font-weight:700">${TYPES[r.t].label}</small></div>
@@ -1054,14 +1074,7 @@ function syncClearSearch() {
 function clearSearch() {
   clearTimeout(t);
   $("#map-pref-note").hidden = true;
-  askSeq += 1; // uma consulta em andamento não preenche mais a caixa
-  askPending = false;
-  $("#ask-q").value = "";
-  $("#ask-status").textContent = "";
-  $("#ask-answer").replaceChildren();
-  $("#ask-answer").hidden = true;
-  lastAnswerText = "";
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  document.dispatchEvent(new CustomEvent("pa:limpar-consulta"));
   $("#filters").reset();
   // A localização pedida em "Usar minha localização" continua; a da pergunta, não.
   if (askSetPos) { userPos = null; askSetPos = false; }
@@ -1169,7 +1182,12 @@ const toTop = $(".to-top");
 addEventListener("scroll", () => toTop.classList.toggle("show", scrollY > 600), { passive: true });
 
 // ---------- Inicialização ----------
-window.addEventListener("load", () => { initMap(); update(); });
+function iniciarMapa() {
+  initMap();
+  update();
+}
+if (document.readyState === "complete") iniciarMapa();
+else window.addEventListener("load", iniciarMapa, {once: true});
 // Abrir "Ver acessibilidade" dentro de um balão muda o tamanho dele: o balão se reajusta.
 document.addEventListener("toggle", (e) => {
   if (!map || !e.target.closest || !e.target.closest(".leaflet-popup")) return;
@@ -1218,3 +1236,6 @@ window.PontoAtivoFocus = (id) => {
     document.body.classList.toggle("rolando-para-baixo", !aberto && y > antes && y > 120);
   }, { capture: true, passive: true });
 })();
+
+export { $, $$, TYPES, ORDER, esc, fmt, LOCAIS, RAS, routeLinks, podeMarcarEncontro,
+  sortList, update, syncClearSearch, focusPlace, definirReferenciaDaConsulta, mostrarReferenciaDaConsulta, ACC_KEYS_EXT };
