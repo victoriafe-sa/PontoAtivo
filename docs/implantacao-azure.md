@@ -45,6 +45,7 @@ As chaves ficam **só aqui**, nunca no Git. Troque `SEU-APP` pelo nome do aplica
 | `HF_HOME` | `/home/cache/huggingface` | Guarda o modelo de embeddings entre reinícios |
 | `PONTOATIVO_LLM_PROVIDER` | `gemini` | Sem Ollama na nuvem: barra do mapa e documentos também usam o Gemini |
 | `GEMINI_API_KEY` | chave do Gemini | Aba Dúvidas |
+| `DEEPSEEK_API_KEY` | chave do DeepSeek | Só com `PONTOATIVO_LLM_PROVIDER=deepseek`, que substitui o Gemini ([modelos](modelos.md)) |
 | `PONTOATIVO_ORS_API_KEY` | chave do openrouteservice | Rotas a pé e de cadeira de rodas (opcional) |
 | `PONTOATIVO_ADMIN_PASSWORD` | senha de 8 a 64 caracteres | Conta admin (opcional) |
 | `PIP_EXTRA_INDEX_URL` | `https://download.pytorch.org/whl/cpu` | Instala o PyTorch só para CPU (bem menor) |
@@ -151,7 +152,7 @@ Comportamentos do servidor que importam na nuvem:
   vezes ou 429, o servidor tenta uma vez o `gemini-3.1-flash-lite`
   (`PONTOATIVO_GEMINI_FALLBACK_MODEL`; vazio desliga).
 - **Leitura de cartazes:** o site só mostra o botão de imagem quando o servidor
-  alcança o Ollama com o modelo de visão. Na Azure ele fica escondido.
+  alcança o Ollama com o modelo de visão. Na Azure ele fica escondido, exceto com o DeepSeek.
 
 ### Publicar uma versão nova
 
@@ -189,8 +190,8 @@ avaliação de qualidade.
 
 ## Limitações
 
-- **Leitura de cartazes:** usa um modelo de visão no Ollama, que não roda no App Service.
-  Na nuvem o botão de imagem fica escondido. Para mostrar essa função na
+- **Leitura de cartazes:** com o DeepSeek, funciona na nuvem. Nos demais provedores usa
+  um modelo de visão no Ollama, que não roda no App Service: na nuvem o botão de imagem fica escondido. Para mostrar essa função na
   apresentação, rode o servidor no computador com Ollama.
 - **Backup:** o SQLite fica em `/home/data`, com cópias diárias em
   `/home/data/backups`. Essas cópias ficam no mesmo App Service: para ter uma cópia

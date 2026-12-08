@@ -8,12 +8,14 @@ Big Idea "Qualidade de Vida"**.
   espaços comunitários), com filtros e informações de acessibilidade.
 - **Assistente:** busca em 28 documentos oficiais com embeddings
   multilingual-E5 no Chroma e usa um fluxo de interpretação, pesquisa, análise
-  e validação para responder com fontes, com o Gemma 4 pelo Ollama. A aba
-  Dúvidas usa o Gemini 3.5 Flash-Lite para analisar e validar respostas
-  textuais. Perguntas ambíguas podem receber pedido de esclarecimento antes da
-  busca; evidência insuficiente resulta em abstenção.
+  e validação para responder com fontes. Funciona com DeepSeek, Gemini, Groq,
+  OpenAI ou Gemma 4 no próprio computador ([modelos](docs/modelos.md)).
+  Perguntas ambíguas podem receber pedido de esclarecimento antes da busca;
+  evidência insuficiente resulta em abstenção.
 - **Encontros:** contas, preferências e agenda para marcar atividades e
   encontrar parceiros.
+
+Toda a documentação está em [docs/](docs/README.md).
 
 As informações das fontes não confirmam vagas, horários ou acessibilidade em
 tempo real.
@@ -101,7 +103,10 @@ Para usar as respostas textuais da aba Dúvidas, configure `GEMINI_API_KEY` no `
 Na primeira configuração, copie `.env.example` para `.env`. Se já tiver um
 `.env`, preserve suas configurações e acrescente apenas as opções necessárias.
 
-Com o [Ollama](https://ollama.com) aberto, baixe `gemma4:12b`, o modelo
+**Com o DeepSeek**, não é preciso ter o Ollama: ponha a chave no `.env`, como em
+[modelos de IA](docs/modelos.md), e pule o `ollama pull` abaixo.
+
+**No modo padrão**, com o [Ollama](https://ollama.com) aberto, baixe `gemma4:12b`, o modelo
 selecionado para texto e visão no `.env.example`. A aba Dúvidas usa
 `gemini-3.5-flash-lite` com `GEMINI_API_KEY` para a consulta documental.
 
@@ -111,14 +116,7 @@ ollama pull gemma4:12b
 .venv/bin/python -m pontoativo_rag.web
 ```
 
-
-Depois abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/). A primeira ingestão baixa o modelo E5 e
-
-Para usar `gemma4:12b`, ajuste `PONTOATIVO_OLLAMA_MODEL` no `.env` e execute
-`ollama pull gemma4:12b` antes de iniciar o servidor.
-
 Depois abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/) no navegador. A interface usa módulos JavaScript e deve ser aberta pelo servidor HTTP, não diretamente como arquivo. A primeira ingestão baixa o modelo E5 e
-
 monta o índice em `dados/rag/vetorial/`. Detalhes, avaliação e opções em
 [docs/rag/como-rodar.md](docs/rag/como-rodar.md).
 
@@ -132,13 +130,13 @@ mapa, o chat e as APIs e usa SQLite para contas e encontros. Na consulta
 documental, Interpretação prepara a busca, Pesquisa recupera trechos no
 Chroma com multilingual-E5, Análise elabora a resposta com citações e
 Validação revisa as evidências antes de Comunicação formatar a saída. No
-cartaz, o Ollama transcreve e confere a imagem e os agentes analisam e
+cartaz, o modelo de visão (DeepSeek ou Ollama) transcreve e confere a imagem e os agentes analisam e
 validam a resposta usando a transcrição como fonte `I1`. Para hospedar o
 backend, siga o [guia da Azure](docs/implantacao-azure.md).
 
 ## Executar com Docker
 
-Com o Docker e o Ollama instalados (e o modelo do `.env` baixado no computador):
+Com o Docker instalado. No modo padrão, também o Ollama, com o modelo do `.env` baixado:
 
 ```bash
 cp .env.example .env
@@ -154,7 +152,7 @@ ficam em volumes do Docker e sobrevivem a `docker compose down`.
 
 O container usa o Ollama do próprio computador (`DOCKER_OLLAMA_URL`): dentro do
 Docker o Ollama não usaria a GPU do Mac. Na Azure não há Ollama; lá o assistente
-usa o Gemini. O acesso de admin local não funciona pelo Docker.
+usa o Gemini ou o DeepSeek. O acesso de admin local não funciona pelo Docker.
 
 ### Publicar na Azure (imagem Docker)
 
@@ -292,7 +290,8 @@ duas leituras do mesmo modelo não garante que a transcrição esteja correta.
 Veja [execução, contratos e limitações](docs/entregas/semana-06/multimodalidade-imagem-texto/README.md).
 No site, anexe o cartaz na aba **Dúvidas** (botão de imagem, arrastar ou colar),
 escreva a pergunta e acompanhe as etapas: envio, leitura do cartaz e resposta conferida.
-O modelo de visão vem de `PONTOATIVO_OLLAMA_MODEL_IMAGEM` (vazio usa `PONTOATIVO_OLLAMA_MODEL`).
+Com o DeepSeek, ele também lê a imagem; nos demais, o modelo de visão vem de
+`PONTOATIVO_OLLAMA_MODEL_IMAGEM` (vazio usa `PONTOATIVO_OLLAMA_MODEL`).
 
 ## Novas funcionalidades
 
