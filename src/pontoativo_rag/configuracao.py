@@ -119,8 +119,11 @@ class Settings:
 
         embedding_model = os.getenv("PONTOATIVO_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
         provider = os.getenv("PONTOATIVO_LLM_PROVIDER", "ollama").strip().lower()
-        if provider not in {"ollama", "openai", "groq"}:
-            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq ou openai.")
+        if provider not in {"ollama", "openai", "groq", "gemini"}:
+            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq, openai ou gemini.")
+        # Modelo padrão de cada provedor de API; PONTOATIVO_LLM_API_MODEL substitui.
+        modelo_padrao = {"groq": "openai/gpt-oss-120b",
+                         "gemini": "gemini-3.5-flash-lite"}.get(provider, "gpt-6-luna")
         return cls(
             llm_validation_model=os.getenv("PONTOATIVO_LLM_MODELO_VALIDACAO", "").strip(),
             busca_lexical=_env_bool("PONTOATIVO_BUSCA_LEXICAL", False),
@@ -133,7 +136,7 @@ class Settings:
             llm_provider=provider,
             llm_api_url=(os.getenv("PONTOATIVO_LLM_API_URL") or ("https://api.groq.com/openai/v1" if provider == "groq" else "https://api.openai.com/v1")).rstrip("/"),
             llm_api_key=os.getenv("PONTOATIVO_LLM_API_KEY", ""),
-            llm_api_model=os.getenv("PONTOATIVO_LLM_API_MODEL") or ("openai/gpt-oss-120b" if provider == "groq" else "gpt-6-luna"),
+            llm_api_model=os.getenv("PONTOATIVO_LLM_API_MODEL") or modelo_padrao,
             llm_api_timeout=_env_float("PONTOATIVO_LLM_API_TIMEOUT", 45.0),
             llm_api_max_tokens=_env_int("PONTOATIVO_LLM_API_MAX_TOKENS", 2000),
             root=project_root,

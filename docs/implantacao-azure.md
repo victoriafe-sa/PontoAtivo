@@ -43,8 +43,7 @@ As chaves ficam **só aqui**, nunca no Git. Troque `SEU-APP` pelo nome do aplica
 | `PONTOATIVO_PROXY_CONFIAVEL` | `1` | Lê o IP real da pessoa no `X-Forwarded-For` da Azure (limites e login) |
 | `PONTOATIVO_ENCONTROS_DB` | `/home/data/encontros.sqlite3` | Banco fora do código; `/home` sobrevive a reinícios |
 | `HF_HOME` | `/home/cache/huggingface` | Guarda o modelo de embeddings entre reinícios |
-| `PONTOATIVO_LLM_PROVIDER` | `groq` | Sem Ollama na nuvem: barra do mapa e documentos usam a API |
-| `PONTOATIVO_LLM_API_KEY` | chave do Groq (plano gratuito) | |
+| `PONTOATIVO_LLM_PROVIDER` | `gemini` | Sem Ollama na nuvem: barra do mapa e documentos também usam o Gemini |
 | `GEMINI_API_KEY` | chave do Gemini | Aba Dúvidas |
 | `PONTOATIVO_ORS_API_KEY` | chave do openrouteservice | Rotas a pé e de cadeira de rodas (opcional) |
 | `PONTOATIVO_ADMIN_PASSWORD` | senha de 8 a 64 caracteres | Conta admin (opcional) |
@@ -133,7 +132,8 @@ Já definidas na Azure: `WEBSITES_PORT=8766`,
 `WEBSITES_CONTAINER_START_TIME_LIMIT=600`,
 `PONTOATIVO_ENCONTROS_DB=/home/data/encontros.sqlite3`,
 `PONTOATIVO_PUBLIC_ORIGIN=https://pontoativo.azurewebsites.net`,
-`PONTOATIVO_PROXY_CONFIAVEL=1` e `PONTOATIVO_LLM_PROVIDER=groq`. As chaves da
+`PONTOATIVO_PROXY_CONFIAVEL=1` e `PONTOATIVO_LLM_PROVIDER=gemini` (o Gemini
+responde a aba Dúvidas, a barra do mapa e os documentos, com a mesma `GEMINI_API_KEY`). As chaves da
 tabela da seção 3 entram com `./docker/azure-chaves.sh`.
 
 ### Publicar uma versão nova

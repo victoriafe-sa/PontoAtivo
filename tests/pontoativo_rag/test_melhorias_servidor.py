@@ -219,3 +219,18 @@ def test_barra_do_mapa_usa_a_api_quando_nao_ha_ollama(tmp_path, monkeypatch):
     assert chat.classify("tem vôlei perto do Gama?") == {"rota": "mapa", "busca": "quadra de vôlei no Gama"}
     assert "options" not in pedidos[0] and "schema" in pedidos[0]
     chat.close()
+
+
+def test_barra_do_mapa_usa_o_gemini_quando_ele_e_o_provedor(tmp_path, monkeypatch):
+    from pontoativo_rag import chat as chat_mod
+    from pontoativo_rag.clientes_llm import GeminiClient
+    from pontoativo_rag.configuracao import Settings
+
+    monkeypatch.setenv("PONTOATIVO_LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "chave-de-teste")
+    monkeypatch.delenv("PONTOATIVO_LLM_API_MODEL", raising=False)
+    chat = chat_mod.Chat(Settings.from_env(root=tmp_path))
+    assert isinstance(chat.model, chat_mod.ClassificadorAPI)
+    assert isinstance(chat.model.cliente.cliente, GeminiClient)
+    assert chat.model.model == "gemini-3.5-flash-lite"
+    chat.close()

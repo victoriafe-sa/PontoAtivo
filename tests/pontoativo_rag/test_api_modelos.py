@@ -150,3 +150,24 @@ def test_gemini_repete_apenas_um_503(monkeypatch, statuses):
         assert len(chamadas) == len(statuses)
     finally:
         cliente.close()
+
+
+def test_gemini_selecionado_como_provedor_dos_documentos(monkeypatch, tmp_path):
+    """Na nuvem a equipe usa o Gemini também fora da aba Dúvidas, sem o Groq."""
+    from pontoativo_rag.clientes_llm import GeminiClient
+
+    monkeypatch.setenv('PONTOATIVO_LLM_PROVIDER', 'gemini')
+    monkeypatch.setenv('GEMINI_API_KEY', 'chave-de-teste')
+    monkeypatch.delenv('PONTOATIVO_LLM_API_MODEL', raising=False)
+    config = Settings.from_env(tmp_path)
+    assert config.llm_provider == 'gemini'
+    assert config.llm_api_model == 'gemini-3.5-flash-lite'
+    client = criar_cliente(config)
+    assert isinstance(client.cliente, GeminiClient)
+    assert client.model == 'gemini-3.5-flash-lite'
+
+
+def test_gemini_aceita_outro_modelo_pela_variavel(monkeypatch, tmp_path):
+    monkeypatch.setenv('PONTOATIVO_LLM_PROVIDER', 'gemini')
+    monkeypatch.setenv('PONTOATIVO_LLM_API_MODEL', 'gemini-outro')
+    assert Settings.from_env(tmp_path).llm_api_model == 'gemini-outro'
