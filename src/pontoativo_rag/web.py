@@ -461,7 +461,7 @@ class Handler(SimpleHTTPRequestHandler):
                 salvar_contribuicao_mapa(self.accounts.db, data, self.client_ip())
                 return self.reply(201, {"success": True})
             if path == "/api/contribuicoes" and method == "POST":
-                enviar_contribuicao(self.read_json(), self.client_ip())
+                enviar_contribuicao(self.read_json(), self.client_ip(), db=self.accounts.db)
                 return self.reply(200, {"success": True})
             if path == "/api/perguntar" and method == "POST":
                 self.limit("perguntar")
