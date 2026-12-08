@@ -11,7 +11,7 @@ for (const name of ['app.js', 'chat.js', 'encontros.js', 'amigos.js']) {
   new vm.Script(read(`site/${name}`), { filename: name });
 }
 assert(html.indexOf('src="app.js') < html.indexOf('src="chat.js'));
-assert(html.includes('src="chat.js?v=refatoracao" defer'));
+assert(html.includes('src="chat.js?v=cartaz-servidor" defer'));
 // Exercita o parser extraído com o catálogo real, sem DOM ou rede.
 const scope = vm.createContext({ window: {} });
 vm.runInContext(read('site/data/locais.js'), scope);

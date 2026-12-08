@@ -234,3 +234,32 @@ def test_barra_do_mapa_usa_o_gemini_quando_ele_e_o_provedor(tmp_path, monkeypatc
     assert isinstance(chat.model.cliente.cliente, GeminiClient)
     assert chat.model.model == "gemini-3.5-flash-lite"
     chat.close()
+
+
+@pytest.mark.parametrize("modelos, esperado", [
+    (["gemma4:12b", "llama3.2:3b"], True),   # Ollama com o modelo de visão
+    (["llama3.2:3b"], False),                 # Ollama sem o modelo
+    (None, False),                            # sem Ollama (ex.: Azure)
+])
+def test_leitura_de_cartaz_so_com_ollama_e_modelo_de_visao(tmp_path, monkeypatch, modelos, esperado):
+    import httpx
+
+    from pontoativo_rag import chat as chat_mod
+    from pontoativo_rag.configuracao import Settings
+
+    monkeypatch.setenv("PONTOATIVO_OLLAMA_MODEL_IMAGEM", "gemma4:12b")
+    consultas = []
+
+    def get(url, **kwargs):
+        consultas.append(url)
+        if modelos is None:
+            raise httpx.ConnectError("sem Ollama")
+        return httpx.Response(200, json={"models": [{"name": nome} for nome in modelos]})
+
+    monkeypatch.setattr(httpx, "get", get)
+    chat = chat_mod.Chat(Settings.from_env(root=tmp_path))
+    assert chat.leitura_cartaz() is esperado
+    assert chat.leitura_cartaz() is esperado
+    assert len(consultas) == 1  # o resultado fica guardado; não consulta a cada visita
+    assert consultas[0].endswith("/api/tags")
+    chat.close()

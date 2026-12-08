@@ -645,6 +645,15 @@ fetch("/api/servicos", { headers: { Accept: "application/json" } })
     rotasDisponiveis = Boolean(d.rotas);
     const privacy = document.getElementById("duv-privacy");
     if (privacy && d.duvidas_provedor && d.duvidas_provedor !== "ollama") privacy.textContent = "As perguntas e os trechos das fontes são enviados ao provedor de IA externo. Não inclua dados pessoais ou sensíveis.";
+    // Sem modelo de visão no servidor (ex.: na nuvem), a leitura de cartazes some
+    // em vez de falhar depois do envio da imagem.
+    if (d.leitura_cartaz === false) {
+      window.PA_SEM_CARTAZ = true;
+      for (const id of ["duv-attach", "duv-img-hint"]) {
+        const el = document.getElementById(id);
+        if (el) el.hidden = true;
+      }
+    }
   })
   .catch(() => {});
 

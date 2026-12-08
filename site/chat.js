@@ -246,6 +246,7 @@ function setDuvImage(file) {
   const status = $("#duv-status");
   if (duvPending) { status.textContent = "Espere a pesquisa atual terminar ou clique em Limpar."; return; }
   if (!file) return;
+  if (window.PA_SEM_CARTAZ) { status.textContent = "A leitura de cartazes não está disponível nesta versão do site. Escreva sua dúvida em texto."; return; }
   if (!IMAGE_TYPES[file.type]) { status.textContent = "Use uma imagem PNG, JPEG ou WebP."; return; }
   if (!file.size) { status.textContent = "O arquivo está vazio. Escolha outra imagem."; return; }
   if (file.size > IMAGE_MAX_BYTES) {

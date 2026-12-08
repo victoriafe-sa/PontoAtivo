@@ -411,7 +411,9 @@ class Handler(SimpleHTTPRequestHandler):
                                  "encontros": self.meetings.encontros_do_perfil(user_id)})
             elif path == "/api/servicos":
                 self.reply(200, {"rotas": self.services.rotas_disponiveis,
-                                 "duvidas_provedor": getattr(getattr(self.chat, "settings", None), "llm_provider", "ollama")})
+                                 "duvidas_provedor": getattr(getattr(self.chat, "settings", None), "llm_provider", "ollama"),
+                                 # Sem o método (chats de teste), mantém o botão de cartaz.
+                                 "leitura_cartaz": getattr(self.chat, "leitura_cartaz", lambda: True)()})
             elif path == "/api/push-clima":
                 self.social_user()
                 self.reply(200, {"chave_publica": self.push.chave_publica if self.push else None})

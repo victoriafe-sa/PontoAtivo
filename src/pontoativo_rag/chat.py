@@ -1,6 +1,7 @@
 """Serviço de chat independente do transporte HTTP."""
 import json
 import re
+import time
 import unicodedata
 from dataclasses import replace
 from threading import Lock
@@ -134,6 +135,29 @@ class Chat:
         self.lock = Lock()
         self.poster_agents = None
         self.poster_lock = Lock()
+        self._cartaz = None  # (momento, disponível) da última verificação
+
+    def leitura_cartaz(self):
+        """True se o Ollama responde e tem o modelo de visão; guardado por 60 s.
+
+        A leitura de cartazes usa um modelo de visão no Ollama, que não existe na
+        nuvem: sem ele, o site esconde o botão de imagem em vez de falhar.
+        """
+        import httpx
+
+        agora = time.monotonic()
+        if self._cartaz is not None and agora - self._cartaz[0] < 60:
+            return self._cartaz[1]
+        modelo = self.settings.image_model
+        try:
+            resposta = httpx.get(f"{self.settings.ollama_base_url}/api/tags", timeout=1.5)
+            nomes = {m.get("name") for m in resposta.json().get("models", [])} \
+                if resposta.status_code == 200 else set()
+            disponivel = modelo in nomes or f"{modelo}:latest" in nomes
+        except (httpx.HTTPError, ValueError, AttributeError):
+            disponivel = False
+        self._cartaz = (agora, disponivel)
+        return disponivel
 
     def close(self):
         clientes = [self.model]

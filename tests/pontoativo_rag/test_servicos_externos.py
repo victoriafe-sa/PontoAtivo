@@ -157,7 +157,7 @@ def api(tmp_path):
 
 
 def test_rotas_http_de_clima_feriados_e_rota(api):
-    assert api.get("/api/servicos").json() == {"rotas": True, "duvidas_provedor": "ollama"}
+    assert api.get("/api/servicos").json() == {"rotas": True, "duvidas_provedor": "ollama", "leitura_cartaz": True}
     clima = api.get("/api/clima", params={"lat": -15.80, "lon": -47.90, "inicio": "2026-11-22T18:00"})
     assert clima.status_code == 200 and clima.json()["temperatura"] == 27.4
     assert api.get("/api/clima", params={"lat": 0, "lon": 0, "inicio": "2026-11-22T18:00"}).status_code == 400
@@ -215,7 +215,7 @@ def test_http_indisponibilidade_nao_derruba_servidor(api, monkeypatch):
 
 def test_http_sem_chave_desabilita_rotas(api):
     api.servicos_teste.ors_key = ''
-    assert api.get('/api/servicos').json() == {'rotas': False, 'duvidas_provedor': 'ollama'}
+    assert api.get('/api/servicos').json() == {'rotas': False, 'duvidas_provedor': 'ollama', 'leitura_cartaz': True}
     resposta = api.post('/api/rota', json={'de': [-15.8, -47.9], 'para': [-15.79, -47.88], 'perfil': 'a_pe'})
     assert resposta.status_code == 503
     assert 'não estão configuradas' in resposta.json()['erro']
