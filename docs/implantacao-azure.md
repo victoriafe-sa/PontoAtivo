@@ -133,17 +133,59 @@ Já definidas na Azure: `WEBSITES_PORT=8766`,
 `PONTOATIVO_ENCONTROS_DB=/home/data/encontros.sqlite3`,
 `PONTOATIVO_PUBLIC_ORIGIN=https://pontoativo.azurewebsites.net`,
 `PONTOATIVO_PROXY_CONFIAVEL=1` e `PONTOATIVO_LLM_PROVIDER=gemini` (o Gemini
-responde a aba Dúvidas, a barra do mapa e os documentos, com a mesma `GEMINI_API_KEY`). As chaves da
-tabela da seção 3 entram com `./docker/azure-chaves.sh`.
+responde a aba Dúvidas, a barra do mapa e os documentos, com a mesma `GEMINI_API_KEY`),
+`PONTOATIVO_BACKUP_DIR=/home/data/backups` e `PONTOATIVO_BACKUP_MANTER=7` (backup
+diário do banco, sete cópias). As chaves da tabela da seção 3 entram com
+`./docker/azure-chaves.sh`.
+
+A **verificação de saúde** do App Service consulta `/api/servicos`; depois de 5
+falhas seguidas (`WEBSITE_HEALTHCHECK_MAXPINGFAILURES=5`) a Azure reinicia o app.
+
+Comportamentos do servidor que importam na nuvem:
+
+- **Aquecimento:** ao subir, o servidor carrega o modelo de embeddings em segundo
+  plano (`PONTOATIVO_AQUECER=0` desliga). A primeira pergunta não espera mais o
+  carregamento, e os fluxos da aba Dúvidas e da barra do mapa usam uma única cópia
+  do modelo (~1,1 GB), o que cabe no B1.
+- **Modelo reserva do Gemini:** se o `gemini-3.5-flash-lite` responder 503 duas
+  vezes ou 429, o servidor tenta uma vez o `gemini-3.1-flash-lite`
+  (`PONTOATIVO_GEMINI_FALLBACK_MODEL`; vazio desliga).
+- **Leitura de cartazes:** o site só mostra o botão de imagem quando o servidor
+  alcança o Ollama com o modelo de visão. Na Azure ele fica escondido.
 
 ### Publicar uma versão nova
 
-Depois de um `git pull`, rode `./docker/publicar-azure.sh`. Se as fontes em
+**Pelo computador** (como está hoje): depois de um `git pull`, rode `./docker/publicar-azure.sh`. Se as fontes em
 `dados/rag/` mudaram, ele refaz a ingestão no computador antes de compilar. A
 compilação para `linux/amd64` num Mac com Apple Silicon usa emulação e leva
 alguns minutos. A imagem tem ~4,5 GB, e cada versão enviada ocupa espaço no
 registro (US$ 0,10 por GB ao mês); apague versões antigas pelo portal se
 acumularem.
+
+**Pelo GitHub** (publicação automática, registro gratuito): o workflow
+[`.github/workflows/imagem.yml`](../.github/workflows/imagem.yml) compila a imagem
+em todo pull request e, a cada merge na `main`, gera o índice e publica
+`ghcr.io/victoriafe-sa/pontoativo:latest`. Para a Azure usar essa imagem e o
+registro pago (ACR, ~US$ 5 por mês) poder ser excluído, falta configurar uma vez:
+
+1. Depois do primeiro merge na `main`, quem administra o repositório abre
+   *Packages → pontoativo → Package settings* e muda a visibilidade para
+   **Public** (a imagem só tem código, documentos públicos e o modelo E5; o `.env`
+   nunca entra nela).
+2. Apontar o app para a imagem do GitHub:
+   `az webapp config set -g pontoativo-rg -n pontoativo --linux-fx-version "DOCKER|ghcr.io/victoriafe-sa/pontoativo:latest"`
+   e remover as credenciais do ACR das configurações do app.
+3. Ativar a implantação contínua: `az webapp deployment container config -g pontoativo-rg -n pontoativo --enable-cd true`
+   devolve uma URL de webhook com credenciais. Ela vai, sem ser mostrada em
+   público, para o segredo **`AZURE_WEBHOOK_URL`** do repositório
+   (*Settings → Secrets and variables → Actions*).
+4. Confirmado que o app sobe com a imagem do GitHub, excluir o registro:
+   `az acr delete -g pontoativo-rg -n pontoativo`.
+
+O tamanho da imagem (~4,5 GB) vem do PyTorch para CPU (~1 GB), das bibliotecas
+(~0,9 GB) e do modelo E5 (~1,1 GB). Reduzir de verdade exigiria comprimir ou trocar
+o modelo de embeddings, o que muda os vetores, obriga a refazer o índice e a
+avaliação de qualidade.
 
 ## Segurança que já vem no servidor
 
@@ -168,9 +210,17 @@ acumularem.
 ## Limitações
 
 - **Leitura de cartazes:** usa um modelo de visão no Ollama, que não roda no App Service.
-  Na nuvem, o envio de cartaz termina com uma mensagem de erro. Para mostrar essa
-  função na apresentação, rode o servidor no computador com Ollama.
-- **Backup:** o SQLite fica em `/home/data`. Baixe uma cópia de vez em quando pelo
-  *Kudu* (`https://SEU-APP.scm.azurewebsites.net` → *Debug console*).
+  Na nuvem o botão de imagem fica escondido. Para mostrar essa função na
+  apresentação, rode o servidor no computador com Ollama.
+- **Backup:** o SQLite fica em `/home/data`, com cópias diárias em
+  `/home/data/backups`. Essas cópias ficam no mesmo App Service: para ter uma cópia
+  fora dele, rode `./docker/backup-azure.sh` de vez em quando.
+- **Aba Dúvidas com o Gemini:** na avaliação de 08/12/2026 (18 perguntas, fluxo de
+  agentes), 7 das 13 perguntas respondíveis receberam resposta, todas citando a
+  fonte certa e sem afirmações sem apoio; as outras 6 foram recusadas pela
+  validação e mostraram só os trechos. As 5 perguntas sem resposta nas fontes
+  tiveram abstenção correta. O portão de qualidade não passou (recusas, recall de
+  0,897 contra o mínimo de 0,90 e a métrica de cobertura de citações, que fica em
+  0 no fluxo de agentes).
 - **Notificações de clima (Web Push):** opcionais; exigem o extra `push` e uma chave
   VAPID fora de `site/` (veja `docs/rag/como-rodar.md`).
