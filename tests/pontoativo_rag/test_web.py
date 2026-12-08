@@ -483,3 +483,23 @@ def test_esclarecimento_antes_de_inicializar_indice(chat, foco, monkeypatch):
     assert resposta["fontes"] == []
     assert chat.pipeline is None
     criar.assert_not_called()
+
+
+@pytest.mark.parametrize('provedor_duvidas,esperado', [('gemini', 'gemini'), ('principal', 'azure_deepseek')])
+def test_duvidas_seleciona_provedor_sem_perder_cache(chat, monkeypatch, provedor_duvidas, esperado):
+    from dataclasses import replace
+    chat.settings = replace(chat.settings, duvidas_provider=provedor_duvidas,
+                            llm_provider='azure_deepseek', llm_api_model='deployment-teste')
+    builds = []
+    def criar_fluxo(settings):
+        builds.append(settings)
+        return SimpleNamespace(responder=lambda question: (
+            GroundedAnswer(question, 'abstencao', '', []), 0.0))
+    monkeypatch.setattr(coordenador, 'criar_fluxo_documental', criar_fluxo)
+    chat.documents('Como participar?', 'duvidas')
+    chat.documents('Como se inscrever?', 'duvidas')
+    assert len(builds) == 1
+    assert builds[0].llm_provider == esperado
+    assert builds[0].llm_simultaneas == chat.settings.duvidas_simultaneas
+    if provedor_duvidas == 'principal':
+        assert builds[0].llm_api_model == 'deployment-teste'

@@ -106,3 +106,97 @@ Acompanhe em *Monitoramento* → *Fluxo de log*. O site estará em
   *Kudu* (`https://SEU-APP.scm.azurewebsites.net` → *Debug console*).
 - **Notificações de clima (Web Push):** opcionais; exigem o extra `push` e uma chave
   VAPID fora de `site/` (veja `docs/rag/como-rodar.md`).
+
+## Avaliação experimental do DeepSeek
+
+A branch `codex/testes-deepseek-azure` oferece um perfil `azure_deepseek`
+para Chat Completions pela API v1 do Azure. Isso prepara a integração; não
+certifica a qualidade ou disponibilidade de uma versão específica do modelo.
+
+No portal Foundry, abra o deployment em **Models + endpoints** e consulte
+**Consume / View code**. Copie a URL do recurso, o nome exato do deployment e a
+chave para o `.env` local (ou para as configurações do App Service). Não versione
+chaves. Se não houver deployment, confirme primeiro disponibilidade, região,
+permissões e cota da assinatura. O perfil implementado usa autenticação por
+chave; recursos que exigem Entra ID precisam de outro fluxo de autenticação.
+
+```dotenv
+PONTOATIVO_LLM_PROVIDER=azure_deepseek
+PONTOATIVO_LLM_API_URL=https://SEU-RECURSO.openai.azure.com/openai/v1/
+PONTOATIVO_LLM_API_MODEL=NOME-EXATO-DO-DEPLOYMENT
+PONTOATIVO_LLM_API_KEY=CHAVE-DO-RECURSO
+PONTOATIVO_DUVIDAS_PROVIDER=principal
+```
+
+O endpoint deve terminar em `/openai/v1`, sem `api-version`. O nome do deployment
+não é necessariamente o nome comercial do modelo. Consulte os
+[endpoints oficiais do Azure](https://learn.microsoft.com/en-us/azure/ai-studio/ai-services/concepts/endpoints).
+O adaptador envia `max_tokens` e usa `json_object`, incluindo o esquema no prompt;
+não envia `store` nem `reasoning_effort`. JSON válido não garante aderência ao
+esquema: as validações de domínio dos agentes continuam necessárias.
+
+Para testar, no ambiente virtual do projeto:
+
+```bash
+python -m pytest -m 'not integration'
+python -m ruff check src tests
+python -m mypy
+# Requer endpoint e chave; faz chamadas reais com possível cobrança:
+PONTOATIVO_TESTAR_DEEPSEEK=1 python -m pytest tests/pontoativo_rag/test_deepseek_integration.py -q
+# Requer também índice vetorial e embeddings disponíveis:
+python -m pontoativo_rag.avaliacao --fluxo agentes --verificar-qualidade --rotulo deepseek-azure
+```
+
+Execute a mesma avaliação com o provedor anterior e compare os relatórios em
+`experimentos/avaliacao-rag`: qualidade das citações, abstenção, respostas em
+português, falhas de estrutura e latência. Teste ainda no site a busca do mapa e
+a aba Dúvidas; faça carga concorrente dentro da cota contratada. O smoke test real
+verifica texto e extração JSON, não substitui a avaliação RAG nem o teste de carga.
+
+Cartazes continuam dependendo de Ollama com visão; embeddings continuam no E5.
+Para reverter o experimento, restaure o provedor anterior e defina
+`PONTOATIVO_DUVIDAS_PROVIDER=gemini`. Nenhuma mudança de deploy é automática.
+
+### Entrega para quem finalizar o deploy — 08/12/2026
+
+Branch de trabalho: `codex/testes-deepseek-azure`. As alterações devem ser
+commitadas e enviadas antes de outra pessoa obtê-las pelo Git. Os arquivos
+`PLANO.md` e `PLANO-APRESENTACAO.md` já tinham alterações anteriores, fora deste
+experimento; revise-os separadamente ao preparar o commit.
+
+**Validação local realizada, sem Azure:**
+
+- Regressão após a adaptação: 576 testes passaram e 6 testes de integração foram
+  desmarcados; 10 subtestes passaram.
+- Rechecagem básica: 136 testes de configuração, cliente HTTP, agentes e controle
+  de execução passaram; 8 subtestes passaram.
+- Curadoria: 67 testes passaram na rechecagem local.
+- Ruff e mypy passaram (mypy cobre os três arquivos configurados no projeto).
+- O cliente Azure foi exercitado com respostas HTTP simuladas: endpoint v1,
+  autenticação, payload, listas JSON e rejeição de respostas inválidas.
+- A seleção do provedor de Dúvidas foi testada com pipeline simulado.
+- Não houve inferência real com DeepSeek. Esses resultados não medem qualidade,
+  custo ou latência do modelo. Testes JavaScript continuam pendentes nesta máquina
+  por ausência de Node.js.
+
+**Checklist para o responsável pelo Azure:**
+
+- [ ] Confirmar versão disponível, nome do deployment, região, cota e autenticação
+  por chave; configurar as cinco variáveis do exemplo acima em ambiente de teste.
+- [ ] Executar o smoke real com `PONTOATIVO_TESTAR_DEEPSEEK=1` (comando acima).
+  Um teste ignorado não conta como aprovação; erros 401/403, 404, 429 ou de
+  parâmetros precisam ser resolvidos antes de continuar.
+- [ ] Gerar/verificar o índice RAG e executar a avaliação com `--fluxo agentes
+  --verificar-qualidade --rotulo deepseek-azure`. Comparar com uma execução do
+  provedor anterior sobre as mesmas perguntas, fontes e índice.
+- [ ] Conferir manualmente português, citações, respostas sem informação suficiente
+  e extrações JSON. Registrar modelo/deployment, resultado, duração e consumo
+  informado pelo provedor, sem registrar chaves ou dados pessoais.
+- [ ] No site de teste, conferir mapa, Dúvidas, criação/login de conta e encontros;
+  testar pedidos simultâneos e tratamento de indisponibilidade/cota.
+- [ ] Executar `node --test tests/javascript/*.mjs` e os checks JavaScript do CI
+  em uma máquina com Node.js.
+- [ ] Definir a solução de visão antes de oferecer cartazes na nuvem: este perfil
+  não substitui o Ollama com visão nem o modelo E5 de embeddings.
+- [ ] Aprovar a migração somente após os testes reais; em caso de regressão,
+  restaurar o provedor anterior e `PONTOATIVO_DUVIDAS_PROVIDER=gemini`.

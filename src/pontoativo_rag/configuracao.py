@@ -89,6 +89,7 @@ class Settings:
     ollama_image_model: str = ""
     gemini_api_key: str = field(default="", repr=False)
     duvidas_simultaneas: int = 3
+    duvidas_provider: str = "gemini"
     llm_provider: str = "ollama"
     llm_api_url: str = "https://api.openai.com/v1"
     llm_api_key: str = field(default="", repr=False)
@@ -119,9 +120,23 @@ class Settings:
 
         embedding_model = os.getenv("PONTOATIVO_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
         provider = os.getenv("PONTOATIVO_LLM_PROVIDER", "ollama").strip().lower()
-        if provider not in {"ollama", "openai", "groq"}:
-            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq ou openai.")
+        if provider not in {"ollama", "openai", "groq", "azure_deepseek"}:
+            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq, openai ou azure_deepseek.")
+        duvidas_provider = os.getenv("PONTOATIVO_DUVIDAS_PROVIDER", "gemini").strip().lower()
+        if duvidas_provider not in {"gemini", "principal"}:
+            raise ValueError("PONTOATIVO_DUVIDAS_PROVIDER deve ser gemini ou principal.")
+        if provider == "azure_deepseek":
+            from urllib.parse import urlsplit
+            url = os.getenv("PONTOATIVO_LLM_API_URL", "").strip().rstrip("/")
+            parsed = urlsplit(url)
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+                    or parsed.password or parsed.query or parsed.fragment
+                    or parsed.path != "/openai/v1"):
+                raise ValueError("Azure DeepSeek exige URL HTTPS terminada em /openai/v1, sem parâmetros.")
+            if not os.getenv("PONTOATIVO_LLM_API_MODEL", "").strip():
+                raise ValueError("Informe o nome do deployment em PONTOATIVO_LLM_API_MODEL.")
         return cls(
+            duvidas_provider=duvidas_provider,
             llm_validation_model=os.getenv("PONTOATIVO_LLM_MODELO_VALIDACAO", "").strip(),
             busca_lexical=_env_bool("PONTOATIVO_BUSCA_LEXICAL", False),
             llm_simultaneas=_env_int("PONTOATIVO_LLM_SIMULTANEAS", 1),

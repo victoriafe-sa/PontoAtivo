@@ -205,9 +205,11 @@ class Chat:
         with self.lock:
             if route == "duvidas":
                 if self.pipeline is None:
-                    settings = replace(self.settings, llm_provider="gemini",
-                                       llm_api_model=MODELO_DUVIDAS, llm_validation_model="",
+                    settings = replace(self.settings,
                                        llm_simultaneas=self.settings.duvidas_simultaneas)
+                    if settings.duvidas_provider == "gemini":
+                        settings = replace(settings, llm_provider="gemini",
+                                           llm_api_model=MODELO_DUVIDAS, llm_validation_model="")
                     self.pipeline = criar_fluxo_documental(settings)
                 pipeline = self.pipeline
             else:
