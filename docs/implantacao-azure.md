@@ -155,32 +155,12 @@ Comportamentos do servidor que importam na nuvem:
 
 ### Publicar uma versão nova
 
-**Pelo computador** (como está hoje): depois de um `git pull`, rode `./docker/publicar-azure.sh`. Se as fontes em
+Depois de um `git pull`, rode `./docker/publicar-azure.sh`. Se as fontes em
 `dados/rag/` mudaram, ele refaz a ingestão no computador antes de compilar. A
 compilação para `linux/amd64` num Mac com Apple Silicon usa emulação e leva
 alguns minutos. A imagem tem ~4,5 GB, e cada versão enviada ocupa espaço no
 registro (US$ 0,10 por GB ao mês); apague versões antigas pelo portal se
 acumularem.
-
-**Pelo GitHub** (publicação automática, registro gratuito): o workflow
-[`.github/workflows/imagem.yml`](../.github/workflows/imagem.yml) compila a imagem
-em todo pull request e, a cada merge na `main`, gera o índice e publica
-`ghcr.io/victoriafe-sa/pontoativo:latest`. Para a Azure usar essa imagem e o
-registro pago (ACR, ~US$ 5 por mês) poder ser excluído, falta configurar uma vez:
-
-1. Depois do primeiro merge na `main`, quem administra o repositório abre
-   *Packages → pontoativo → Package settings* e muda a visibilidade para
-   **Public** (a imagem só tem código, documentos públicos e o modelo E5; o `.env`
-   nunca entra nela).
-2. Apontar o app para a imagem do GitHub:
-   `az webapp config set -g pontoativo-rg -n pontoativo --linux-fx-version "DOCKER|ghcr.io/victoriafe-sa/pontoativo:latest"`
-   e remover as credenciais do ACR das configurações do app.
-3. Ativar a implantação contínua: `az webapp deployment container config -g pontoativo-rg -n pontoativo --enable-cd true`
-   devolve uma URL de webhook com credenciais. Ela vai, sem ser mostrada em
-   público, para o segredo **`AZURE_WEBHOOK_URL`** do repositório
-   (*Settings → Secrets and variables → Actions*).
-4. Confirmado que o app sobe com a imagem do GitHub, excluir o registro:
-   `az acr delete -g pontoativo-rg -n pontoativo`.
 
 O tamanho da imagem (~4,5 GB) vem do PyTorch para CPU (~1 GB), das bibliotecas
 (~0,9 GB) e do modelo E5 (~1,1 GB). Reduzir de verdade exigiria comprimir ou trocar
