@@ -129,6 +129,42 @@ cartaz, o Ollama transcreve e confere a imagem e os agentes analisam e
 validam a resposta usando a transcrição como fonte `I1`. Para hospedar o
 backend, siga o [guia da Azure](docs/implantacao-azure.md).
 
+## Executar com Docker
+
+Com o Docker e o Ollama instalados (e o modelo do `.env` baixado no computador):
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose logs -f app
+```
+
+Abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/). Na primeira subida o
+container baixa o E5 e monta o índice (cerca de 4 minutos). Depois de um
+`git pull` com fontes novas em `dados/rag/`, rode `docker compose up -d --build`:
+o container refaz a ingestão sozinho. Índice, banco de contas e cache do modelo
+ficam em volumes do Docker e sobrevivem a `docker compose down`.
+
+O container usa o Ollama do próprio computador (`DOCKER_OLLAMA_URL`). No Mac
+isso é intencional: dentro do Docker o Ollama não usa a GPU. Num servidor Linux,
+use `DOCKER_OLLAMA_URL=http://ollama:11434` e `docker compose --profile ollama up -d`.
+O acesso de admin local não funciona pelo Docker.
+
+### Publicar na Azure (imagem Docker)
+
+O site público roda no **Azure App Service** (Azure for Students, Brazil South,
+plano B1) a partir da imagem Docker. A imagem já leva o índice do RAG e o modelo
+E5, então sobe em segundos. Para publicar a versão atual da pasta:
+
+```bash
+./docker/publicar-azure.sh      # publica e liga
+./docker/azure-app.sh pausar    # para e volta ao plano gratuito (economiza crédito)
+./docker/azure-app.sh ligar     # liga de novo, sem publicar
+```
+
+Recursos, custos, configurações e chaves estão em
+[implantação na Azure](docs/implantacao-azure.md#alternativa-imagem-docker).
+
 ## Serviços externos do mapa
 
 O servidor consulta três serviços públicos, com cache, e o site fala só com o

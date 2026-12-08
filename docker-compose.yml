@@ -1,0 +1,55 @@
+# PontoAtivo em containers.
+#
+#   docker compose up --build                       # app, usando o Ollama do host
+#   docker compose --profile ollama up -d           # + Ollama em container (servidor Linux)
+#   ./docker/publicar-azure.sh                      # publica no Azure App Service
+#
+# As variáveis vêm do .env (veja .env.example, seção "Docker").
+
+services:
+  app:
+    build:
+      context: .
+      target: base
+    image: pontoativo:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Dentro do container, 127.0.0.1 é o próprio container. Por padrão usa o
+      # Ollama do computador (no Mac ele usa a GPU; em container seria só CPU).
+      PONTOATIVO_OLLAMA_BASE_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
+      # Vêm do .env ou do shell.
+      PONTOATIVO_PUBLIC_ORIGIN: ${PONTOATIVO_PUBLIC_ORIGIN:-}
+      PONTOATIVO_PROXY_CONFIAVEL: ${PONTOATIVO_PROXY_CONFIAVEL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      # Só o próprio computador acessa a porta.
+      - "127.0.0.1:${PONTOATIVO_PORTA:-8766}:8766"
+    volumes:
+      - indice:/app/dados/rag/vetorial
+      - estado:/app/estado
+      - cache:/app/cache
+
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:0.32.5
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    # Para GPU NVIDIA no servidor, descomente:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+volumes:
+  indice:
+  estado:
+  cache:
+  ollama:

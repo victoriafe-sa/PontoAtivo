@@ -77,6 +77,74 @@ Acompanhe em *Monitoramento* → *Fluxo de log*. O site estará em
 - Criar conta, entrar, trocar senha e excluir conta funcionam.
 - A resposta de `/api/me` traz `strict-transport-security` (só aparece com a origem HTTPS).
 
+## Alternativa: imagem Docker
+
+É o caminho em uso desde 08/12/2026. A imagem já leva o índice do RAG e o modelo
+E5, então o app sobe em segundos, sem instalar dependências nem gerar o índice na
+Azure. Os scripts ficam em [`docker/`](../docker/).
+
+### Recursos criados (Brazil South)
+
+| Recurso | Nome | Custo (crédito do Azure for Students) |
+|---|---|---|
+| Grupo de recursos | `pontoativo-rg` | — |
+| Registro de imagens (ACR Basic) | `pontoativo` | ~US$ 0,17 por dia, sempre |
+| Plano do App Service | `pontoativo-plano` | B1: ~US$ 0,02 por hora; F1: gratuito |
+| Aplicativo Web (contêiner) | `pontoativo` → https://pontoativo.azurewebsites.net | incluído no plano |
+
+O Azure for Students não tem cartão: quando o crédito acaba, os serviços param e
+nada é cobrado. O saldo aparece em
+https://www.microsoftazuresponsorships.com/balance.
+
+### Azure CLI
+
+O login por código (`az login --use-device-code`) é recusado pelos padrões de
+segurança da conta (erro `AADSTS530035`). Use o login pelo navegador. Sem
+permissão para o Homebrew, instale o CLI só para o seu usuário:
+
+```bash
+python3 -m venv ~/.azure-cli-venv
+~/.azure-cli-venv/bin/pip install azure-cli
+~/.azure-cli-venv/bin/az login --tenant <ID-DO-DIRETORIO>
+```
+
+O ID do diretório aparece no portal em *Microsoft Entra ID* → *Visão geral* ("ID do locatário") ou na mensagem de erro do login por código.
+Os scripts usam o `az` do sistema ou, se não houver, o de `~/.azure-cli-venv`.
+
+### Uso do dia a dia
+
+| Comando | O que faz |
+|---|---|
+| `./docker/azure-app.sh ligar` | Plano B1 e app ligado; espera o site responder |
+| `./docker/azure-app.sh pausar` | App parado e plano F1 (gratuito) |
+| `./docker/azure-app.sh estado` | Mostra o estado do app e do plano |
+| `./docker/publicar-azure.sh` | Compila a versão atual da pasta, envia e liga o app |
+| `./docker/azure-chaves.sh` | Envia as chaves preenchidas no `.env` local, sem mostrá-las |
+| `./docker/backup-azure.sh` | Baixa o banco de contas para `backups/` (app ligado) |
+
+**Parar o app não economiza crédito:** o plano B1 cobra enquanto existir. Use
+`pausar`, que também rebaixa o plano para o F1. O F1 não comporta o app (1 GB de
+memória; o app usa ~1,2 GB), por isso `ligar` volta para o B1.
+
+### Configurações do app
+
+Já definidas na Azure: `WEBSITES_PORT=8766`,
+`WEBSITES_ENABLE_APP_SERVICE_STORAGE=true` (mantém `/home`),
+`WEBSITES_CONTAINER_START_TIME_LIMIT=600`,
+`PONTOATIVO_ENCONTROS_DB=/home/data/encontros.sqlite3`,
+`PONTOATIVO_PUBLIC_ORIGIN=https://pontoativo.azurewebsites.net`,
+`PONTOATIVO_PROXY_CONFIAVEL=1` e `PONTOATIVO_LLM_PROVIDER=groq`. As chaves da
+tabela da seção 3 entram com `./docker/azure-chaves.sh`.
+
+### Publicar uma versão nova
+
+Depois de um `git pull`, rode `./docker/publicar-azure.sh`. Se as fontes em
+`dados/rag/` mudaram, ele refaz a ingestão no computador antes de compilar. A
+compilação para `linux/amd64` num Mac com Apple Silicon usa emulação e leva
+alguns minutos. A imagem tem ~4,5 GB, e cada versão enviada ocupa espaço no
+registro (US$ 0,10 por GB ao mês); apague versões antigas pelo portal se
+acumularem.
+
 ## Segurança que já vem no servidor
 
 - **Compressão gzip** dos arquivos do site: o primeiro acesso cai de ~9,5 MB para ~0,9 MB.
