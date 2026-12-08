@@ -255,7 +255,9 @@ def test_falha_de_geracao_nao_expoe_diagnostico_ou_trechos(chat, monkeypatch, fo
 
     if foco == "duvidas":
         assert [f["trecho"] for f in result["fontes"]] == [c.text[:600] for c in retrieved]
-        assert "consultar" in result["resposta"]
+        # Diz por que não há resposta e aponta para os trechos, sem parecer erro do site.
+        assert result["resposta"] == ("Não encontrei uma resposta segura para essa pergunta. "
+                                      "Veja abaixo os trechos das fontes oficiais que mais se aproximam.")
     else:
         assert result["fontes"] == []
         assert result["resposta"] == "Não consegui responder agora. Tente novamente em instantes."

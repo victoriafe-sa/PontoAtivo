@@ -247,7 +247,9 @@ class Chat:
         if answer.mode == "recuperacao_sem_geracao":
             text = "Não consegui responder agora. Tente novamente em instantes."
             if sources:
-                text = "Não consegui concluir a resposta. Você pode consultar os trechos abaixo."
+                # A validação recusou o rascunho: os trechos oficiais ainda ajudam.
+                text = ("Não encontrei uma resposta segura para essa pergunta. "
+                        "Veja abaixo os trechos das fontes oficiais que mais se aproximam.")
         elif answer.mode == "abstencao":
             text = "Não encontrei informações suficientes nas fontes disponíveis para responder à sua pergunta."
         return {
