@@ -1233,3 +1233,10 @@ body { overflow-wrap: break-word; }
   .meetings-section .meetings-tabs button { padding: .7rem .45rem; font-size: .9rem; }
   .meetings-section .meetings-tabs button:not(.meetings-refresh) { flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.2; }
 }
+
+/* Celular: aviso ao tentar mover o mapa com um dedo (um dedo rola a página). */
+#map.map-aviso-dois-dedos::after {
+  content: "Use dois dedos para mover o mapa"; position: absolute; inset: 0; z-index: 1000;
+  display: grid; place-items: center; padding: 1rem; text-align: center; pointer-events: none;
+  background: rgba(23, 38, 73, .55); color: #fff; font-weight: 700; font-size: 1.05rem;
+}

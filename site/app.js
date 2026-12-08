@@ -386,6 +386,19 @@ function initMap() {
   // a rolagem volta para a página; um novo clique no mapa religa o zoom.
   map.on("mouseout", () => map.scrollWheelZoom.disable());
   map.on("mousedown", () => map.scrollWheelZoom.enable());
+  // No celular o mapa ocupa quase a tela: com um dedo, a página rola; com dois,
+  // o mapa se move e aproxima (o Leaflet desloca o mapa durante a pinça).
+  if (L.Browser.mobile) {
+    map.dragging.disable();
+    const container = map.getContainer();
+    let avisoTimer = null;
+    container.addEventListener("touchmove", (e) => {
+      if (e.touches.length !== 1) return;
+      container.classList.add("map-aviso-dois-dedos");
+      clearTimeout(avisoTimer);
+      avisoTimer = setTimeout(() => container.classList.remove("map-aviso-dois-dedos"), 1500);
+    }, { passive: true });
+  }
   cluster = L.markerClusterGroup
     ? L.markerClusterGroup({ chunkedLoading: true, showCoverageOnHover: false, maxClusterRadius: 45, disableClusteringAtZoom: 16 })
     : L.layerGroup();
