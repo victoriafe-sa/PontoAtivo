@@ -145,6 +145,8 @@ class Chat:
         """
         import httpx
 
+        if self.settings.llm_provider == "deepseek":
+            return bool(self.settings.llm_api_key)
         agora = time.monotonic()
         if self._cartaz is not None and agora - self._cartaz[0] < 60:
             return self._cartaz[1]
@@ -229,9 +231,10 @@ class Chat:
         with self.lock:
             if route == "duvidas":
                 if self.pipeline is None:
-                    settings = replace(self.settings, llm_provider="gemini",
-                                       llm_api_model=MODELO_DUVIDAS, llm_validation_model="",
-                                       llm_simultaneas=self.settings.duvidas_simultaneas)
+                    settings = replace(self.settings, llm_simultaneas=self.settings.duvidas_simultaneas)
+                    if settings.llm_provider != "deepseek":
+                        settings = replace(settings, llm_provider="gemini",
+                                           llm_api_model=MODELO_DUVIDAS, llm_validation_model="")
                     self.pipeline = criar_fluxo_documental(settings)
                 pipeline = self.pipeline
             else:
@@ -280,13 +283,17 @@ class Chat:
 
         with self.poster_lock:
             if self.poster_agents is None:
-                visual = OllamaClient(
-                    self.settings.ollama_base_url, self.settings.image_model,
-                    self.settings.ollama_timeout_seconds, num_predict=4096,
-                    num_ctx=self.settings.ollama_num_ctx,
-                    keep_alive=self.settings.ollama_keep_alive,
-                )
-                self.poster_agents = (AgenteImagem(controlar_cliente(visual, self.settings)), criar_cliente(self.settings, num_predict=2400))
+                if self.settings.llm_provider == "deepseek":
+                    visual = criar_cliente(replace(
+                        self.settings, llm_api_max_tokens=max(4096, self.settings.llm_api_max_tokens)))
+                else:
+                    visual = controlar_cliente(OllamaClient(
+                        self.settings.ollama_base_url, self.settings.image_model,
+                        self.settings.ollama_timeout_seconds, num_predict=4096,
+                        num_ctx=self.settings.ollama_num_ctx,
+                        keep_alive=self.settings.ollama_keep_alive,
+                    ), self.settings)
+                self.poster_agents = (AgenteImagem(visual), criar_cliente(self.settings, num_predict=2400))
             agent, text_client = self.poster_agents
         result = responder_imagem(
             question, content, agente=agent, cliente_texto=text_client,

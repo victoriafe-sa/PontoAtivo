@@ -226,6 +226,8 @@ def criar_fluxo_documental(
         criar_agente(settings, buscador=recuperador), cliente,
         provenance=rastreabilidade(settings),
         orcamento_segundos=settings.ollama_timeout_seconds,
+        # Na API rápida cabe uma segunda correção; no modelo local ela estouraria o prazo.
+        max_correcoes=2 if settings.llm_provider == "deepseek" else 1,
         max_chamadas=settings.llm_max_chamadas, max_caracteres=settings.llm_max_caracteres,
         validacao=AgenteValidacao(revisor) if validar and revisor is not None else None,
     )

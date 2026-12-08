@@ -677,7 +677,9 @@ fetch("/api/servicos", { headers: { Accept: "application/json" } })
   .then((d) => {
     rotasDisponiveis = Boolean(d.rotas);
     const privacy = document.getElementById("duv-privacy");
-    if (privacy && d.duvidas_provedor && d.duvidas_provedor !== "ollama") privacy.textContent = "As perguntas e os trechos das fontes são enviados ao provedor de IA externo. Não inclua dados pessoais ou sensíveis.";
+    if (privacy && d.duvidas_provedor && d.duvidas_provedor !== "ollama") privacy.textContent = d.duvidas_provedor === "deepseek"
+      ? "As perguntas, os trechos das fontes e as imagens de cartazes são enviados ao DeepSeek, um serviço de IA da China. Não inclua dados pessoais ou sensíveis."
+      : "As perguntas e os trechos das fontes são enviados ao provedor de IA externo. Não inclua dados pessoais ou sensíveis.";
     // Sem modelo de visão no servidor (ex.: na nuvem), a leitura de cartazes some
     // em vez de falhar depois do envio da imagem.
     if (d.leitura_cartaz === false) {

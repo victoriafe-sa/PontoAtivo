@@ -683,8 +683,10 @@ def main():
     )
     with ThreadingHTTPServer((args.host, args.porta), handler) as server:
         print(f"PontoAtivo: http://{args.host}:{args.porta}/", flush=True)
-        print(f"Modelo do mapa: {chat.model.model} · modelo das dúvidas: {MODELO_DUVIDAS}"
-              f" · modelo de visão: {settings.image_model}", flush=True)
+        deepseek = settings.llm_provider == "deepseek"
+        print(f"Modelo do mapa: {chat.model.model} · modelo das dúvidas: "
+              f"{settings.llm_api_model if deepseek else MODELO_DUVIDAS} · modelo de visão: "
+              f"{settings.llm_api_model if deepseek else settings.image_model}", flush=True)
         parar = Event()
         worker = Thread(target=monitorar_clima, args=(database, coordenadas, services, parar, push), daemon=True)
         worker.start()

@@ -119,24 +119,33 @@ class Settings:
 
         embedding_model = os.getenv("PONTOATIVO_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
         provider = os.getenv("PONTOATIVO_LLM_PROVIDER", "ollama").strip().lower()
-        if provider not in {"ollama", "openai", "groq", "gemini"}:
-            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq, openai ou gemini.")
+        if provider not in {"ollama", "openai", "groq", "gemini", "deepseek"}:
+            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq, openai, gemini ou deepseek.")
         # Modelo padrão de cada provedor de API; PONTOATIVO_LLM_API_MODEL substitui.
         modelo_padrao = {"groq": "openai/gpt-oss-120b",
                          "gemini": "gemini-3.5-flash-lite"}.get(provider, "gpt-6-luna")
+        # O DeepSeek tem variáveis próprias: a chave nunca vai para outro provedor,
+        # nem a chave de outro provedor para ele.
+        deepseek = provider == "deepseek"
+        api_url = (os.getenv("PONTOATIVO_LLM_API_URL") or (
+            "https://api.groq.com/openai/v1" if provider == "groq" else "https://api.openai.com/v1")).rstrip("/")
         return cls(
             llm_validation_model=os.getenv("PONTOATIVO_LLM_MODELO_VALIDACAO", "").strip(),
             busca_lexical=_env_bool("PONTOATIVO_BUSCA_LEXICAL", False),
             llm_simultaneas=_env_int("PONTOATIVO_LLM_SIMULTANEAS", 1),
             llm_fila=_env_int("PONTOATIVO_LLM_FILA", 4, minimum=0),
             llm_max_chamadas=_env_int("PONTOATIVO_LLM_MAX_CHAMADAS", 8),
-            llm_max_caracteres=_env_int("PONTOATIVO_LLM_MAX_CARACTERES", 24000),
+            # O limite padrão protege os 8 mil tokens do Ollama; no DeepSeek (1 milhão), ele
+            # barrava a busca complementar pedida pela Validação.
+            llm_max_caracteres=_env_int("DEEPSEEK_MAX_CARACTERES", 60000) if deepseek
+            else _env_int("PONTOATIVO_LLM_MAX_CARACTERES", 24000),
             gemini_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY", ""),
             duvidas_simultaneas=_env_int("PONTOATIVO_DUVIDAS_SIMULTANEAS", 3),
             llm_provider=provider,
-            llm_api_url=(os.getenv("PONTOATIVO_LLM_API_URL") or ("https://api.groq.com/openai/v1" if provider == "groq" else "https://api.openai.com/v1")).rstrip("/"),
-            llm_api_key=os.getenv("PONTOATIVO_LLM_API_KEY", ""),
-            llm_api_model=os.getenv("PONTOATIVO_LLM_API_MODEL") or modelo_padrao,
+            llm_api_url="https://api.deepseek.com" if deepseek else api_url,
+            llm_api_key=os.getenv("DEEPSEEK_API_KEY" if deepseek else "PONTOATIVO_LLM_API_KEY", "").strip(),
+            llm_api_model=(os.getenv("DEEPSEEK_MODEL") or "deepseek-flash") if deepseek
+            else os.getenv("PONTOATIVO_LLM_API_MODEL") or modelo_padrao,
             llm_api_timeout=_env_float("PONTOATIVO_LLM_API_TIMEOUT", 45.0),
             llm_api_max_tokens=_env_int("PONTOATIVO_LLM_API_MAX_TOKENS", 2000),
             root=project_root,
