@@ -27,6 +27,7 @@ COPY src ./src
 COPY site ./site
 COPY dados ./dados
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY docker/backup_diario.py /usr/local/bin/backup_diario.py
 
 # Instalação editável: o servidor encontra site/ e dados/ a partir de src/.
 RUN pip install --no-deps -e . \

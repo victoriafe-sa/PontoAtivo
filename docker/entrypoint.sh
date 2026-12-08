@@ -17,4 +17,9 @@ if [ "${PONTOATIVO_AUTO_INGEST:-1}" = "1" ]; then
     fi
 fi
 
+# Backup diário do banco (na Azure, PONTOATIVO_BACKUP_DIR=/home/data/backups).
+if [ -n "${PONTOATIVO_BACKUP_DIR:-}" ]; then
+    python /usr/local/bin/backup_diario.py &
+fi
+
 exec "$@"
