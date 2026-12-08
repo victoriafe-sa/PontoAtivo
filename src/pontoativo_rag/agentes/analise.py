@@ -197,7 +197,9 @@ def validar_analise(
             ref, passagem = evidencia["id"], evidencia["passagem"]
             exigir(isinstance(ref, str) and ref in refs, prefixo + "evidência sem ID citado válido.")
             exigir(isinstance(passagem, str) and bool(passagem.strip()), prefixo + "passagem vazia.")
-            exigir(" ".join(passagem.split()) in " ".join(por_id[ref]["texto"].split()),
+            # Compara sem espaços: a extração de PDF cria e apaga espaços ("7. 3.1",
+            # "comoqualquer") que o modelo corrige ao copiar. As letras precisam ser iguais.
+            exigir("".join(passagem.split()) in "".join(por_id[ref]["texto"].split()),
                    prefixo + f"passagem de {ref} não é literal; copie o texto da fonte.")
             citados.add(ref)
         exigir(citados == set(refs), prefixo + "cada ID citado precisa de uma passagem literal.")

@@ -46,6 +46,28 @@ class TestAnalise(unittest.TestCase):
             self.assertEqual(analisar_duvidas("Entrada gratuita?", [
                 {"id": "F1", "texto": "Entrada\n gratuita.", "metadados": {}}]), [item])
 
+    def test_passagem_literal_ignora_espacos_soltos_da_extracao_do_pdf(self):
+        # Caso real do regimento dos COPs: o PDF vira "7. 3.1" e "comoqualquer";
+        # o modelo copia "7.3.1" e "como qualquer". As letras são as mesmas.
+        item = {"duvida": "Quais faltas são graves?", "estado": "sustentada",
+                "conclusao": "Agredir funcionários é falta grave.", "trechos": ["T1"],
+                "evidencias": [{"id": "T1", "passagem":
+                                "7.3.1 Agredir fisicamente funcionários bem como qualquer usuário;"}]}
+        with patch("pontoativo_rag.agentes.analise.OllamaClient.complete", return_value=json.dumps([item])):
+            self.assertEqual(analisar_duvidas("Quais faltas são graves?", [
+                {"id": "T1", "texto": "7. 3.1 Agredir fisicamente funcionários bem comoqualquer usuário;",
+                 "metadados": {}}]), [item])
+
+    def test_passagem_com_outras_palavras_continua_rejeitada(self):
+        item = {"duvida": "Quais faltas são graves?", "estado": "sustentada",
+                "conclusao": "Agredir funcionários é falta grave.", "trechos": ["T1"],
+                "evidencias": [{"id": "T1", "passagem": "7.3.1 Agredir funcionários ou visitantes;"}]}
+        with patch("pontoativo_rag.agentes.analise.OllamaClient.complete", return_value=json.dumps([item])):
+            with self.assertRaises(RuntimeError):
+                analisar_duvidas("Quais faltas são graves?", [
+                    {"id": "T1", "texto": "7. 3.1 Agredir fisicamente funcionários bem comoqualquer usuário;",
+                     "metadados": {}}])
+
     def test_corrige_saida_invalida_para_modalidade_sem_evidencias(self):
         item = {"duvida": "Quadribol gratuito?", "estado": "lacuna",
                 "conclusao": "Os trechos não permitem confirmar quadribol gratuito.",

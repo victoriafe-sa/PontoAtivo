@@ -145,10 +145,9 @@ container baixa o E5 e monta o índice (cerca de 4 minutos). Depois de um
 o container refaz a ingestão sozinho. Índice, banco de contas e cache do modelo
 ficam em volumes do Docker e sobrevivem a `docker compose down`.
 
-O container usa o Ollama do próprio computador (`DOCKER_OLLAMA_URL`). No Mac
-isso é intencional: dentro do Docker o Ollama não usa a GPU. Num servidor Linux,
-use `DOCKER_OLLAMA_URL=http://ollama:11434` e `docker compose --profile ollama up -d`.
-O acesso de admin local não funciona pelo Docker.
+O container usa o Ollama do próprio computador (`DOCKER_OLLAMA_URL`): dentro do
+Docker o Ollama não usaria a GPU do Mac. Na Azure não há Ollama; lá o assistente
+usa o Gemini. O acesso de admin local não funciona pelo Docker.
 
 ### Publicar na Azure (imagem Docker)
 
