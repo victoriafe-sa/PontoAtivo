@@ -27,13 +27,13 @@ python -m pontoativo_rag.ingestao
 python -m pontoativo_rag.consulta --pergunta "Onde há atividades para pessoas com deficiência?" --sem-geracao
 ```
 
-Para executar as perguntas de avaliação sem depender do Ollama:
+Para executar as perguntas de avaliação sem chamar o modelo:
 
 ```bash
 python -m pontoativo_rag.avaliacao --sem-geracao --verificar-qualidade
 ```
 
-Para comparar o mesmo modelo respondendo com e sem a base (precisa do Ollama):
+Para comparar o mesmo modelo respondendo com e sem a base (usa o modelo do `.env`; no DeepSeek, gasta saldo):
 
 ```bash
 python -m pontoativo_rag.comparacao
@@ -86,7 +86,8 @@ coincidentes entre a afirmação e o texto citado, além de ignorar termos
 genéricos de metadados. Uma única palavra compartilhada não é considerada
 prova de suporte.
 
-O modelo padrão é `gemma4:12b`. O `gemma4:26b` também seguiu o contrato de
+O modelo do sistema é o DeepSeek ([modelos](../modelos.md)). O restante desta parte
+vale para quem usa `PONTOATIVO_LLM_PROVIDER=ollama`, cujo padrão é `gemma4:12b`. O `gemma4:26b` também seguiu o contrato de
 citação com mais consistência que `llama3.2:3b`. Ele exige mais memória e é mais
 lento.
 
@@ -173,8 +174,8 @@ ou entidade associado ao trecho. O reranking pode ser comparado com
 ## Abrir o chat no mapa
 
 Após instalar as dependências, execute a ingestão para preparar o índice e
-inicie o servidor na raiz do projeto. O Ollama deve estar em execução com
-o modelo configurado em `PONTOATIVO_OLLAMA_MODEL`.
+inicie o servidor na raiz do projeto. O `.env` precisa da
+`DEEPSEEK_API_KEY` ([modelos](../modelos.md)).
 
 ```powershell
 python -m pontoativo_rag.ingestao
@@ -182,8 +183,7 @@ python -m pontoativo_rag.web
 ```
 
 Abra http://127.0.0.1:8766/. Use `--porta 8767` se a porta padrão estiver
-ocupada. Se você tiver apenas o modelo `llama3.2:3b` instalado, execute
-`$env:PONTOATIVO_OLLAMA_MODEL = 'llama3.2:3b'` antes de iniciar o servidor. O servidor interpreta a pergunta completa no Ollama. Pedidos de
+ocupada. O servidor interpreta a pergunta completa com o DeepSeek. Pedidos de
 localização consultam o mapa. Perguntas sobre documentos usam o RAG e exibem
 as fontes encontradas.
 
@@ -219,9 +219,9 @@ O comando cria os diretórios operacionais e informa separadamente:
 - versão do Python;
 - diretórios de fontes, dados, banco vetorial, documentação e evidências;
 - presença das dependências;
-- disponibilidade do serviço e do modelo configurado no Ollama.
+- chave do DeepSeek ou, com o Ollama, o serviço e o modelo instalados.
 
-Uma pendência do Ollama não impede as futuras etapas de ingestão e recuperação;
+Uma pendência do modelo não impede as futuras etapas de ingestão e recuperação;
 ela apenas impedirá a geração textual até que o serviço e o modelo estejam
 disponíveis.
 

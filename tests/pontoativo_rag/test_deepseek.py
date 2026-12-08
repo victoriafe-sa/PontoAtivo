@@ -164,3 +164,27 @@ def test_ressalvas_passam_e_fatos_sem_fonte_continuam_reprovados(conclusao, apro
     problemas = conferir_apoio([{"duvida": "d", "estado": "sustentada", "conclusao": conclusao,
                                  "trechos": ["T1"], "evidencias": []}], trechos)
     assert (problemas == []) is aprovada
+
+
+@pytest.mark.parametrize("valor", [None, ""])
+def test_deepseek_e_o_modelo_padrao_do_sistema(monkeypatch, tmp_path, valor):
+    if valor is None:
+        monkeypatch.delenv("PONTOATIVO_LLM_PROVIDER", raising=False)
+    else:
+        monkeypatch.setenv("PONTOATIVO_LLM_PROVIDER", valor)
+    config = Settings.from_env(tmp_path)
+    assert config.llm_provider == "deepseek"
+    assert config.llm_api_url == "https://api.deepseek.com"
+    assert config.text_model == "deepseek-flash"
+
+
+def test_diagnostico_pede_a_chave_do_deepseek(monkeypatch, tmp_path):
+    from pontoativo_rag.diagnostico import run_diagnostics
+
+    monkeypatch.setenv("PONTOATIVO_LLM_PROVIDER", "deepseek")
+    for chave, pronto in (("", False), ("segredo-teste", True)):
+        monkeypatch.setenv("DEEPSEEK_API_KEY", chave)
+        relatorio = run_diagnostics(Settings.from_env(tmp_path), dependency_names=())
+        checagem = relatorio.checks[-1]
+        assert (checagem.name, checagem.ok) == ("deepseek", pronto)
+        assert "segredo-teste" not in relatorio.to_text()

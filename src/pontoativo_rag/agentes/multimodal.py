@@ -7,6 +7,7 @@ import os
 import re
 import unicodedata
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from ..configuracao import Settings
@@ -174,14 +175,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("imagem", type=Path)
     parser.add_argument("pergunta")
-    parser.add_argument("--modelo-imagem", default=os.getenv("PONTOATIVO_OLLAMA_MODEL_IMAGEM"))
+    parser.add_argument("--modelo-imagem", default=os.getenv("PONTOATIVO_OLLAMA_MODEL_IMAGEM"),
+                        help="modelo de visão do Ollama; o DeepSeek não usa")
     args = parser.parse_args()
     config = Settings.from_env()
-    modelo = args.modelo_imagem or os.getenv("PONTOATIVO_OLLAMA_MODEL_IMAGEM")
-    if not modelo:
+    if config.llm_provider == "deepseek":
+        visual = criar_cliente(replace(config, llm_api_max_tokens=max(4096, config.llm_api_max_tokens)))
+    elif not args.modelo_imagem:
         parser.error("Defina --modelo-imagem com um modelo instalado que suporte visão.")
-    visual = OllamaClient(config.ollama_base_url, modelo, config.ollama_timeout_seconds,
-                          num_predict=4096, num_ctx=config.ollama_num_ctx)
+    else:
+        visual = OllamaClient(config.ollama_base_url, args.modelo_imagem, config.ollama_timeout_seconds,
+                              num_predict=4096, num_ctx=config.ollama_num_ctx)
     try:
         with args.imagem.open("rb") as arquivo:
             conteudo = arquivo.read(MAX_BYTES + 1)

@@ -5,7 +5,8 @@ from collections.abc import Callable, Sequence
 from typing import TypedDict
 
 from pontoativo_rag.configuracao import Settings
-from pontoativo_rag.geracao import LLMClient, OllamaClient
+from pontoativo_rag.geracao import LLMClient
+from pontoativo_rag.recursos import criar_cliente
 from pontoativo_rag.moderacao import termo_improprio
 from .contratos import ItemAnalise, Trecho
 
@@ -112,12 +113,7 @@ def analisar_duvidas(
     }}
     if cliente is None:
         config = Settings.from_env()
-        cliente = OllamaClient(
-            config.ollama_base_url, config.ollama_model, config.ollama_timeout_seconds,
-            num_ctx=config.ollama_num_ctx,
-            num_predict=max(1600, config.ollama_num_predict),
-            keep_alive=config.ollama_keep_alive,
-        )
+        cliente = criar_cliente(config, num_predict=max(1600, config.ollama_num_predict))
     documentos = []
     for trecho in resultados:
         documento = {"id": trecho["id"], "texto": trecho["texto"]}

@@ -2,8 +2,7 @@
 
 Guia para subir o servidor (`pontoativo_rag.web`) no **Azure App Service para Linux**,
 usando o crédito do Azure for Students. O site, o mapa, as contas, os encontros e a
-aba Dúvidas funcionam na nuvem. A leitura de cartazes continua só no computador com
-Ollama (veja [Limitações](#limitações)).
+aba Dúvidas funcionam na nuvem. Com o DeepSeek, a leitura de cartazes também.
 
 ## 1. Escolha do plano
 
@@ -43,9 +42,8 @@ As chaves ficam **só aqui**, nunca no Git. Troque `SEU-APP` pelo nome do aplica
 | `PONTOATIVO_PROXY_CONFIAVEL` | `1` | Lê o IP real da pessoa no `X-Forwarded-For` da Azure (limites e login) |
 | `PONTOATIVO_ENCONTROS_DB` | `/home/data/encontros.sqlite3` | Banco fora do código; `/home` sobrevive a reinícios |
 | `HF_HOME` | `/home/cache/huggingface` | Guarda o modelo de embeddings entre reinícios |
-| `PONTOATIVO_LLM_PROVIDER` | `gemini` | Sem Ollama na nuvem: barra do mapa e documentos também usam o Gemini |
-| `GEMINI_API_KEY` | chave do Gemini | Aba Dúvidas |
-| `DEEPSEEK_API_KEY` | chave do DeepSeek | Só com `PONTOATIVO_LLM_PROVIDER=deepseek`, que substitui o Gemini ([modelos](modelos.md)) |
+| `PONTOATIVO_LLM_PROVIDER` | `deepseek` | Modelo de todo o sistema ([modelos](modelos.md)) |
+| `DEEPSEEK_API_KEY` | chave do DeepSeek | Mapa, documentos, Dúvidas e cartazes |
 | `PONTOATIVO_ORS_API_KEY` | chave do openrouteservice | Rotas a pé e de cadeira de rodas (opcional) |
 | `PONTOATIVO_ADMIN_PASSWORD` | senha de 8 a 64 caracteres | Conta admin (opcional) |
 | `PIP_EXTRA_INDEX_URL` | `https://download.pytorch.org/whl/cpu` | Instala o PyTorch só para CPU (bem menor) |
@@ -133,8 +131,8 @@ Já definidas na Azure: `WEBSITES_PORT=8766`,
 `WEBSITES_CONTAINER_START_TIME_LIMIT=600`,
 `PONTOATIVO_ENCONTROS_DB=/home/data/encontros.sqlite3`,
 `PONTOATIVO_PUBLIC_ORIGIN=https://pontoativo.azurewebsites.net`,
-`PONTOATIVO_PROXY_CONFIAVEL=1` e `PONTOATIVO_LLM_PROVIDER=gemini` (o Gemini
-responde a aba Dúvidas, a barra do mapa e os documentos, com a mesma `GEMINI_API_KEY`),
+`PONTOATIVO_PROXY_CONFIAVEL=1`, `PONTOATIVO_LLM_PROVIDER=gemini` (**ainda do modelo
+antigo**: para o DeepSeek, envie a `DEEPSEEK_API_KEY` e troque o valor para `deepseek`),
 `PONTOATIVO_BACKUP_DIR=/home/data/backups` e `PONTOATIVO_BACKUP_MANTER=7` (backup
 diário do banco, sete cópias). As chaves da tabela da seção 3 entram com
 `./docker/azure-chaves.sh`.
@@ -152,7 +150,7 @@ Comportamentos do servidor que importam na nuvem:
   vezes ou 429, o servidor tenta uma vez o `gemini-3.1-flash-lite`
   (`PONTOATIVO_GEMINI_FALLBACK_MODEL`; vazio desliga).
 - **Leitura de cartazes:** o site só mostra o botão de imagem quando o servidor
-  alcança o Ollama com o modelo de visão. Na Azure ele fica escondido, exceto com o DeepSeek.
+  alcança o Ollama com o modelo de visão. Com o DeepSeek, basta a chave.
 
 ### Publicar uma versão nova
 

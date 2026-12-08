@@ -723,6 +723,9 @@ def main():
         print(f"Modelo do mapa: {chat.model.model} · modelo das dúvidas: "
               f"{settings.llm_api_model if deepseek else MODELO_DUVIDAS} · modelo de visão: "
               f"{settings.llm_api_model if deepseek else settings.image_model}", flush=True)
+        if deepseek and not settings.llm_api_key:
+            print("ATENÇÃO: preencha DEEPSEEK_API_KEY no .env para o assistente responder "
+                  "(ou escolha outro modelo em PONTOATIVO_LLM_PROVIDER).", flush=True)
         parar = Event()
         worker = Thread(target=monitorar_clima, args=(database, coordenadas, services, parar, push), daemon=True)
         worker.start()

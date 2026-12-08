@@ -11,6 +11,9 @@ DEFAULT_EMBEDDING_MODEL = (
     "intfloat/multilingual-e5-base"
 )
 
+# Modelo de todo o sistema: mapa, documentos, Dúvidas e cartazes.
+PROVEDOR_PADRAO = "deepseek"
+
 # Limiar de abstenção (distância cosseno) calibrado para cada modelo de embeddings.
 # Cada modelo espalha as distâncias numa escala própria: no MiniLM, perguntas com
 # resposta ficam até 0,38 e sem resposta a partir de 0,46; no E5, entre 0,06 e 0,21.
@@ -89,10 +92,10 @@ class Settings:
     ollama_image_model: str = ""
     gemini_api_key: str = field(default="", repr=False)
     duvidas_simultaneas: int = 3
-    llm_provider: str = "ollama"
-    llm_api_url: str = "https://api.openai.com/v1"
+    llm_provider: str = PROVEDOR_PADRAO
+    llm_api_url: str = "https://api.deepseek.com"
     llm_api_key: str = field(default="", repr=False)
-    llm_api_model: str = "gpt-6-luna"
+    llm_api_model: str = "deepseek-flash"
     llm_api_timeout: float = 45.0
     llm_api_max_tokens: int = 2000
 
@@ -118,7 +121,7 @@ class Settings:
             )
 
         embedding_model = os.getenv("PONTOATIVO_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
-        provider = os.getenv("PONTOATIVO_LLM_PROVIDER", "ollama").strip().lower()
+        provider = (os.getenv("PONTOATIVO_LLM_PROVIDER") or PROVEDOR_PADRAO).strip().lower()
         if provider not in {"ollama", "openai", "groq", "gemini", "deepseek"}:
             raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq, openai, gemini ou deepseek.")
         # Modelo padrão de cada provedor de API; PONTOATIVO_LLM_API_MODEL substitui.
@@ -207,6 +210,11 @@ class Settings:
     def generated_dir(self) -> Path:
         """Documentos normalizados, trechos e relatório da ingestão (fora do Git)."""
         return self.rag_dir / "gerado"
+
+    @property
+    def text_model(self) -> str:
+        """Modelo que responde às perguntas no provedor escolhido."""
+        return self.ollama_model if self.llm_provider == "ollama" else self.llm_api_model
 
     @property
     def map_model(self) -> str:

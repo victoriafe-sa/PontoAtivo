@@ -128,8 +128,8 @@ class Chat:
                 keep_alive=settings.ollama_keep_alive,
             ), settings)
         else:
-            # Na nuvem (ex.: Azure) não há Ollama: a barra do mapa usa o mesmo
-            # provedor de API dos documentos (Groq ou OpenAI), já com fila e limites.
+            # A barra do mapa usa o mesmo provedor de API dos documentos (por padrão,
+            # o DeepSeek), já com fila e limites.
             self.model = ClassificadorAPI(settings)
         self.pipeline = None
         self.pipeline_mapa = None

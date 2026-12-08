@@ -1,20 +1,13 @@
 # Modelos de IA
 
-O PontoAtivo funciona com vários modelos. Escolha um em `PONTOATIVO_LLM_PROVIDER`,
-no `.env`, e reinicie o servidor. As chaves ficam **só no `.env`**, nunca no Git.
+O **DeepSeek** é o modelo de todo o PontoAtivo: mapa, documentos, aba Dúvidas e leitura
+de cartazes. Ele substituiu o Gemma 4 (Ollama) e o Gemini em 08/12/2026, porque o Gemma
+demorava minutos no computador. A busca nos documentos continua com o multilingual-E5,
+no próprio servidor.
 
-## Qual modelo faz o quê
+As chaves ficam **só no `.env`**, nunca no Git.
 
-| `PONTOATIVO_LLM_PROVIDER` | Mapa e documentos | Aba Dúvidas | Cartazes | Chave |
-|---|---|---|---|---|
-| `deepseek` | DeepSeek | DeepSeek | DeepSeek | `DEEPSEEK_API_KEY` (pago) |
-| `gemini` | Gemini | Gemini | Ollama lê, Gemini responde | `GEMINI_API_KEY` |
-| `groq` ou `openai` | Groq ou OpenAI | Gemini | Ollama lê, a API responde | `PONTOATIVO_LLM_API_KEY` e `GEMINI_API_KEY` |
-| `ollama` (padrão) | Gemma 4, no computador | Gemini | Gemma 4 | `GEMINI_API_KEY` |
-
-A busca nos documentos usa sempre o multilingual-E5, no próprio servidor.
-
-## Usar o DeepSeek
+## Configurar
 
 1. Crie a chave em <https://platform.deepseek.com/api_keys>. O uso desconta de um saldo pré-pago.
 2. No `.env`:
@@ -28,6 +21,17 @@ A busca nos documentos usa sempre o multilingual-E5, no próprio servidor.
 
 O modelo padrão é o `deepseek-flash`; `DEEPSEEK_MODEL` troca. Nunca cole a chave em
 `DEEPSEEK_MODEL` ou `PONTOATIVO_LLM_API_MODEL`: o nome do modelo aparece nas respostas.
+
+## Alternativas
+
+Para usar outro modelo, mude `PONTOATIVO_LLM_PROVIDER` no `.env` e reinicie o servidor.
+
+| `PONTOATIVO_LLM_PROVIDER` | Mapa e documentos | Aba Dúvidas | Cartazes | Chave |
+|---|---|---|---|---|
+| `deepseek` (padrão) | DeepSeek | DeepSeek | DeepSeek | `DEEPSEEK_API_KEY` (pago) |
+| `gemini` | Gemini | Gemini | Ollama lê, Gemini responde | `GEMINI_API_KEY` |
+| `groq` ou `openai` | Groq ou OpenAI | Gemini | Ollama lê, a API responde | `PONTOATIVO_LLM_API_KEY` e `GEMINI_API_KEY` |
+| `ollama` | Gemma 4, no computador | Gemini | Gemma 4 | `GEMINI_API_KEY` |
 
 ## Privacidade
 
