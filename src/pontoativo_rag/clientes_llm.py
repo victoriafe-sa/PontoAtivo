@@ -210,7 +210,8 @@ class GeminiClient(TransporteHTTP):
         import httpx
         if not self.http.headers.get("x-goog-api-key"):
             raise LLMUnavailable("Configure GEMINI_API_KEY no servidor.")
-        geracao = {"temperature": 0, "maxOutputTokens": self.max_tokens}
+        geracao = {"temperature": 0, "maxOutputTokens": self.max_tokens,
+                   "thinkingConfig": {"thinkingLevel": "MINIMAL"}}
         if schema:
             geracao.update(responseMimeType="application/json", responseJsonSchema=schema)
         try:

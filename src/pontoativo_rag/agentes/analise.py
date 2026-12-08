@@ -29,8 +29,10 @@ Em uma lacuna, diga exatamente o que falta. Não transforme ausência de
 informação em uma resposta negativa. Liste somente IDs pertinentes, ou []
 quando não houver trecho pertinente. Preserve datas e ressalvas. Se a fonte
 trouxer uma data para um evento, inclua essa data na conclusão sobre ele;
-não apresente seus horários como uma programação recorrente. Prefira frases
-curtas usando as palavras da fonte. Escreva a conclusão como uma resposta direta
+não apresente seus horários como uma programação recorrente. Escreva frases
+curtas usando EXCLUSIVAMENTE palavras e termos que aparecem nos trechos citados
+(evite sinônimos, abreviações novas ou termos ausentes da fonte, pois a validação
+exige correspondência lexical com os trechos). Escreva a conclusão como uma resposta direta
 à pessoa, em linguagem natural, sem títulos de relatório nem jargão de análise.
 Comece pela informação ou ação que responde à pergunta. Em perguntas sobre como
 começar ou participar, priorize os passos de ingresso informados na fonte.
