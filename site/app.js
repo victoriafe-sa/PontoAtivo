@@ -381,6 +381,11 @@ function initMap() {
   map.createPane(SAFETY_PANE).style.zIndex = "450";
   map.on("focus", () => map.scrollWheelZoom.enable());
   map.on("blur", () => map.scrollWheelZoom.disable());
+  // O mapa ocupa quase a janela: depois de um clique nele, a rodinha daria zoom
+  // até a pessoa clicar fora, e a página parecia travada. Ao sair com o mouse,
+  // a rolagem volta para a página; um novo clique no mapa religa o zoom.
+  map.on("mouseout", () => map.scrollWheelZoom.disable());
+  map.on("mousedown", () => map.scrollWheelZoom.enable());
   cluster = L.markerClusterGroup
     ? L.markerClusterGroup({ chunkedLoading: true, showCoverageOnHover: false, maxClusterRadius: 45, disableClusteringAtZoom: 16 })
     : L.layerGroup();
