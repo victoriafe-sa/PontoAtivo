@@ -8,6 +8,7 @@ dados/*.sqlite3*
 dados/persona_*.txt
 dados/rag/vetorial/
 dados/rag/gerado/
+dados/registros-agentes/
 
 # O servidor só usa src/, site/ e dados/.
 .git/
