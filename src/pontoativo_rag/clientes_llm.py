@@ -1,6 +1,7 @@
 """Adaptadores de transporte dos provedores de linguagem."""
 import json
 import logging
+import os
 import time
 from typing import Any, Protocol, Sequence
 
@@ -192,11 +193,13 @@ class OpenAIClient(TransporteHTTP):
 
 class GeminiClient(TransporteHTTP):
     model = "gemini-3.5-flash-lite"
+    fallback_model = "gemini-3.1-flash-lite"
     base_url = "https://generativelanguage.googleapis.com/v1beta"
 
     def __init__(self, chave, config, *, retry_503=True, registrar_retry=None):
         self.retry_503 = retry_503
         self.model = config.llm_api_model
+        self.fallback_model = os.getenv("PONTOATIVO_GEMINI_FALLBACK_MODEL", self.fallback_model).strip()
         self.registrar_retry = registrar_retry
         import httpx
         self.http = httpx.Client(headers={"x-goog-api-key": chave})
@@ -235,6 +238,26 @@ class GeminiClient(TransporteHTTP):
                 finally:
                     if self.registrar_retry:
                         self.registrar_retry({"http": status, "tempo_s": round(time.monotonic() - inicio_retry, 2)})
+            # Modelo sobrecarregado (503) ou cota esgotada (429): tenta uma vez o
+            # modelo reserva, que tem cota própria. A chamada entra no orçamento
+            # da consulta e no registro de repetições, como a repetição acima.
+            if (resposta.status_code in (429, 503) and self.fallback_model
+                    and self.fallback_model != self.model and prazo - time.monotonic() > 1):
+                from .execucao import _atual
+                orcamento = _atual.get()
+                if orcamento is not None:
+                    orcamento.reservar(system, user)
+                inicio_reserva = time.monotonic()
+                fallback_url = f"{self.base_url}/models/{self.fallback_model}:generateContent"
+                status = None
+                try:
+                    resposta = self.http.post(fallback_url, json=payload,
+                                              timeout=prazo - time.monotonic())
+                    status = resposta.status_code
+                finally:
+                    if self.registrar_retry:
+                        self.registrar_retry({"http": status, "modelo": self.fallback_model,
+                                              "tempo_s": round(time.monotonic() - inicio_reserva, 2)})
             resposta.raise_for_status()
             candidato = resposta.json()["candidates"][0]
             if candidato["finishReason"] != "STOP":
