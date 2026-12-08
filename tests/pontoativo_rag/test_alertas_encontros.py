@@ -6,7 +6,7 @@ from pontoativo_rag.contas import Accounts
 from pontoativo_rag.encontros import Meetings
 from pontoativo_rag.persistencia import Database
 
-PLACES = [{"id": "campo-1", "nome": "Campo 1", "regiao": "Ceilândia"}]
+PLACES = [{"ownership": "public", "id": "campo-1", "nome": "Campo 1", "regiao": "Ceilândia"}]
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def mundo(tmp_path):
 
 def grupo(meetings, quem, capacidade=6, dias=1):
     return meetings.criar_encontro(quem, {
-        "local_id": "campo-1", "esporte": "Futebol", "nivel": "todos", "idade": "todos",
+        "confirma_local_publico": True, "local_id": "campo-1", "esporte": "Futebol", "nivel": "todos", "idade": "todos",
         "formato": "grupo", "capacidade": capacidade,
         "inicio": (datetime.now(timezone.utc) + timedelta(days=dias)).isoformat(),
     })["id"]
@@ -92,15 +92,15 @@ SEGURANCA = {"ano": 2025, "regioes": {
 def test_alerta_de_regiao_usa_a_tabela_da_ssp(tmp_path):
     db = Database(tmp_path / "db.sqlite3")
     quem = Accounts(db).register({"login": "ana", "senha": "senha-12345", "apelido": "Ana", "idade": "25-34", "genero": "nao_informar"})["id"]
-    lugares = [{"id": "a", "nome": "COP Ceilândia", "regiao": "Ceilândia"},
-               {"id": "b", "nome": "Lago", "regiao": "Lago Sul"},
-               {"id": "c", "nome": "PEC", "regiao": "Sol Nascente"},
-               {"id": "d", "nome": "Novo", "regiao": "Arapoanga"}]
+    lugares = [{"ownership": "public", "id": "a", "nome": "COP Ceilândia", "regiao": "Ceilândia"},
+               {"ownership": "public", "id": "b", "nome": "Lago", "regiao": "Lago Sul"},
+               {"ownership": "public", "id": "c", "nome": "PEC", "regiao": "Sol Nascente"},
+               {"ownership": "public", "id": "d", "nome": "Novo", "regiao": "Arapoanga"}]
     meetings = Meetings(db, lugares, seguranca=SEGURANCA)
     inicio = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
     alerta = {}
     for lugar in lugares:
-        e = meetings.criar_encontro(quem, {"local_id": lugar["id"], "esporte": "Corrida", "inicio": inicio,
+        e = meetings.criar_encontro(quem, {"confirma_local_publico": True, "local_id": lugar["id"], "esporte": "Corrida", "inicio": inicio,
                                            "nivel": "todos", "idade": "todos", "formato": "dupla"})
         alerta[lugar["regiao"]] = e["alerta_regiao"]
     assert alerta["Ceilândia"] == {"vezes_media_df": 2.13, "ano": 2025, "regiao": "Ceilândia"}
@@ -112,8 +112,8 @@ def test_alerta_de_regiao_usa_a_tabela_da_ssp(tmp_path):
 def test_sem_tabela_nao_ha_alerta_de_regiao(tmp_path):
     db = Database(tmp_path / "db.sqlite3")
     quem = Accounts(db).register({"login": "ana", "senha": "senha-12345", "apelido": "Ana", "idade": "25-34", "genero": "nao_informar"})["id"]
-    meetings = Meetings(db, [{"id": "a", "nome": "COP", "regiao": "Ceilândia"}])
-    e = meetings.criar_encontro(quem, {"local_id": "a", "esporte": "Corrida", "nivel": "todos", "idade": "todos",
+    meetings = Meetings(db, [{"ownership": "public", "id": "a", "nome": "COP", "regiao": "Ceilândia"}])
+    e = meetings.criar_encontro(quem, {"confirma_local_publico": True, "local_id": "a", "esporte": "Corrida", "nivel": "todos", "idade": "todos",
                                        "formato": "dupla", "inicio": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()})
     assert e["alerta_regiao"] is None
 

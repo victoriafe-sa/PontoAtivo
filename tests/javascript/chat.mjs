@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {norm} from '../../site/mapa-util.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = path => fs.readFileSync(new URL(path, root), 'utf8');
-const app = read('site/app.js');
 const chat = read('site/chat.js');
 const html = read('site/index.html');
-for (const name of ['app.js', 'chat.js', 'encontros.js', 'amigos.js']) {
-  new vm.Script(read(`site/${name}`), { filename: name });
-}
-assert(html.indexOf('src="app.js') < html.indexOf('src="chat.js'));
-assert(html.includes('src="chat.js?v=refatoracao" defer'));
+const start = read('site/iniciar.mjs');
+new vm.Script(read('site/amigos.js'), { filename: 'amigos.js' });
+assert(html.includes('type="module" src="iniciar.mjs"'));
+assert(html.indexOf('src="amigos.js') < html.indexOf('src="iniciar.mjs"'));
+assert(start.indexOf('./app.js') < start.indexOf('./chat.js'));
+assert(start.indexOf('./contribuicoes.js') < start.indexOf('./encontros.js'));
 // Exercita o parser extraído com o catálogo real, sem DOM ou rede.
-const scope = vm.createContext({ window: {} });
+const scope = vm.createContext({ window: {}, norm });
 vm.runInContext(read('site/data/locais.js'), scope);
 vm.runInContext(`
-  const norm = s => (s || '').normalize('NFD').replace(/\\p{Diacritic}/gu, '').toLowerCase();
   const LOCAIS = window.PA_LOCAIS;
   const RAS = [...new Set(LOCAIS.map(r => r.ra).filter(Boolean))];
 `, scope);

@@ -12,7 +12,7 @@ from pontoativo_rag.encontros import Meetings
 from pontoativo_rag.persistencia import ApiError, Database
 from pontoativo_rag.web import Handler
 
-PLACES = [{"id": "campo-1", "nome": "Campo 1", "regiao": "Ceilândia"}]
+PLACES = [{"ownership": "public", "id": "campo-1", "nome": "Campo 1", "regiao": "Ceilândia"}]
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ def mundo(tmp_path):
 def encontro(meetings, organizador, inicio=None):
     inicio = inicio or datetime.now(timezone.utc) + timedelta(days=1)
     return meetings.criar_encontro(organizador, {
-        "local_id": "campo-1", "esporte": "Futebol", "inicio": inicio.isoformat(),
+        "confirma_local_publico": True, "local_id": "campo-1", "esporte": "Futebol", "inicio": inicio.isoformat(),
         "nivel": "todos", "idade": "todos", "formato": "grupo", "capacidade": 6,
     })["id"]
 

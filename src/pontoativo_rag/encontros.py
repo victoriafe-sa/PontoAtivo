@@ -6,6 +6,7 @@ import re
 import unicodedata
 
 from .contas import AGES
+from .denuncias import estado_relato, marcar_cancelado
 from .persistencia import ApiError
 
 LEVELS = ("iniciante", "intermediario", "avancado", "todos")
@@ -134,7 +135,10 @@ class Meetings:
         state = "cancelado" if row["cancelled"] else "passado" if row["start"] <= now() else "lotado" if count >= row["capacity"] else "aberto"
         aviso_clima = db.execute('SELECT atualizado_em FROM avisos_clima WHERE event_id=? AND user_id=?',
                                  (row['id'], user_id)).fetchone() if joined and not row['cancelled'] else None
+        posso_denunciar, ja_denunciei = estado_relato(db, row, user_id)
         return {
+            "posso_denunciar": posso_denunciar, "ja_denunciei": ja_denunciei,
+            "local_publico_confirmado": bool(row["local_publico_confirmado"]),
             "funcionamento": self._funcionamento(row),
             "previsao_alterada_em": aviso_clima['atualizado_em'] if aviso_clima else None,
             "id": row["id"], "local": place, "esporte": row["sport"], "inicio": row["start"],
@@ -168,8 +172,6 @@ class Meetings:
         audience = dados.get("publico", "misto")
         if audience not in AUDIENCES:
             raise ApiError(400, "Escolha se o encontro é misto, só para mulheres ou só para homens.")
-        if not isinstance(place, str) or place not in self.places:
-            raise ApiError(400, "Selecione um local do mapa.")
         if not isinstance(sport, str) or not 2 <= len(sport.strip()) <= 60:
             raise ApiError(400, "Informe um esporte de 2 a 60 caracteres.")
         if not all(isinstance(value, str) for value in (level, age, form)) or level not in LEVELS or age not in (*AGES, "todos") or form not in FORMATS:
@@ -194,6 +196,12 @@ class Meetings:
                     if existing["payload"] != payload:
                         raise ApiError(409, "Essa publicação já foi usada com outros dados.")
                     return self._view(db, self._event(db, existing["event_id"]), usuario_id)
+            if not isinstance(place, str) or place not in self.places:
+                raise ApiError(400, "Selecione um local do mapa.")
+            if self.places[place].get("ownership") != "public":
+                raise ApiError(400, "Só é possível marcar encontros em locais classificados como públicos.")
+            if dados.get("confirma_local_publico") is not True:
+                raise ApiError(400, "Confirme que o local público estará acessível no horário do encontro.")
             if start <= now():
                 raise ApiError(400, "Escolha uma data e hora futuras, no horário de Brasília.")
             if age != "todos" and age != user["age"]:
@@ -202,7 +210,7 @@ class Meetings:
                 raise ApiError(400, f"Para marcar um encontro {AUDIENCE_LABEL[audience]}, informe o gênero "
                                     f"\"{AUDIENCE_GENDER[audience]}\" em Minhas preferências.")
             db.execute("""INSERT INTO events(id, organizer, place_id, sport, start, level, age, format,
-                                             capacity, cancelled, audience) VALUES(?,?,?,?,?,?,?,?,?,0,?)""",
+                                             capacity, cancelled, audience, local_publico_confirmado) VALUES(?,?,?,?,?,?,?,?,?,0,?,1)""",
                        (event_id, usuario_id, place, sport.strip(), start, level, age, form, capacity, audience))
             db.execute("INSERT INTO members VALUES(?,?)", (event_id, usuario_id))
             if request_id:
@@ -229,7 +237,10 @@ class Meetings:
             if filtros.get("meus"):
                 self._user(db, usuario_id)
                 rows = db.execute("""SELECT events.* FROM events JOIN members ON events.id=members.event_id
-                                     WHERE members.user_id=? ORDER BY start""", (usuario_id,)).fetchall()
+                                     WHERE members.user_id=?
+                                     UNION SELECT events.* FROM events JOIN former_members ON events.id=former_members.event_id
+                                     WHERE former_members.user_id=? AND events.start>=? ORDER BY start""",
+                                  (usuario_id, usuario_id, (datetime.now(timezone.utc) - timedelta(days=30)).isoformat())).fetchall()
             else:
                 rows = db.execute("SELECT * FROM events WHERE cancelled=0 AND start>? ORDER BY start", (now(),)).fetchall()
                 if usuario_id:
@@ -276,7 +287,8 @@ class Meetings:
             self._available(row)
             if row["organizer"] == usuario_id:
                 raise ApiError(409, "Quem organizou deve cancelar o encontro para sair.")
-            db.execute("DELETE FROM members WHERE event_id=? AND user_id=?", (encontro_id, usuario_id))
+            if db.execute("DELETE FROM members WHERE event_id=? AND user_id=?", (encontro_id, usuario_id)).rowcount:
+                db.execute("INSERT OR IGNORE INTO former_members VALUES (?,?)", (encontro_id, usuario_id))
             return self._view(db, row, usuario_id)
 
     def cancelar(self, encontro_id, usuario_id):
@@ -285,5 +297,5 @@ class Meetings:
             row = self._event(db, encontro_id)
             if row["organizer"] != usuario_id:
                 raise ApiError(403, "Somente quem organizou pode cancelar o encontro.")
-            db.execute("UPDATE events SET cancelled=1 WHERE id=?", (encontro_id,))
+            marcar_cancelado(db, encontro_id)
             return self._view(db, self._event(db, encontro_id), usuario_id)

@@ -94,6 +94,30 @@ class Database:
                     created TEXT NOT NULL,
                     PRIMARY KEY(blocker, blocked)
                 );
+                CREATE TABLE IF NOT EXISTS former_members (
+                    event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+                    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    PRIMARY KEY(event_id, user_id)
+                );
+                CREATE INDEX IF NOT EXISTS former_members_user ON former_members(user_id);
+                CREATE TABLE IF NOT EXISTS event_reports (
+                    id TEXT PRIMARY KEY,
+                    event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+                    reporter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    target_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+                    reason TEXT NOT NULL CHECK(reason IN ('conduta', 'local', 'spam', 'outro')),
+                    details TEXT NOT NULL DEFAULT '',
+                    created_at INTEGER NOT NULL,
+                    UNIQUE(event_id, reporter_id)
+                );
+                CREATE INDEX IF NOT EXISTS event_reports_created ON event_reports(created_at);
+                CREATE TABLE IF NOT EXISTS event_report_reviews (
+                    event_id TEXT PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+                    decision TEXT NOT NULL CHECK(decision IN ('arquivar', 'cancelar')),
+                    reviewer_id TEXT NOT NULL REFERENCES users(id),
+                    reason TEXT NOT NULL,
+                    reviewed_at INTEGER NOT NULL
+                );
                 CREATE INDEX IF NOT EXISTS notas_rated ON notas(rated);
                 CREATE INDEX IF NOT EXISTS events_start ON events(start);
                 CREATE INDEX IF NOT EXISTS members_user ON members(user_id);
@@ -106,6 +130,8 @@ class Database:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
             ensure_column("users", "gender", "gender TEXT NOT NULL DEFAULT ''")
             ensure_column("users", "gender_visible", "gender_visible INTEGER NOT NULL DEFAULT 0")
+            ensure_column("events", "local_publico_confirmado",
+                          "local_publico_confirmado INTEGER NOT NULL DEFAULT 0 CHECK(local_publico_confirmado IN (0, 1))")
             ensure_column("events", "audience", "audience TEXT NOT NULL DEFAULT 'misto'")
 
     @contextmanager

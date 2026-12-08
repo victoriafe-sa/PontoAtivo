@@ -31,7 +31,7 @@ def servidor(tmp_path):
 
     limits = {"perguntar": Limite(2, 60, "Muitas perguntas."), "conta": Limite(5, 3600, "Muitas contas.")}
     factory = partial(Handler, chat=Chat(), accounts=Accounts(db),
-                      meetings=Meetings(db, [{"id": "campo-1", "nome": "Campo 1", "regiao": "Ceilândia"}]),
+                      meetings=Meetings(db, [{"ownership": "public", "id": "campo-1", "nome": "Campo 1", "regiao": "Ceilândia"}]),
                       friends=Amigos(db), limits=limits, directory=str(public))
     server = ThreadingHTTPServer(("127.0.0.1", 0), factory)
     thread = Thread(target=server.serve_forever, daemon=True)
@@ -152,7 +152,7 @@ def test_excluir_conta_apaga_tudo_da_pessoa(servidor):
     pessoa = cadastrar(a, "pessoa-sai")
     amiga = cadastrar(b, "pessoa-fica")
     evento = a.post("/api/encontros", json={
-        "local_id": "campo-1", "esporte": "Futebol",
+        "confirma_local_publico": True, "local_id": "campo-1", "esporte": "Futebol",
         "inicio": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
         "nivel": "todos", "idade": "todos", "formato": "dupla",
     })

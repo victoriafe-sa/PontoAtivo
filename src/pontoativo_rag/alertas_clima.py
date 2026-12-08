@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 import json
 import logging
 
+from .denuncias import expurgar
+from .logs import contexto_erro
 from .persistencia import ApiError
 from .servicos_externos import ServicoIndisponivel, ler_data_hora
 
@@ -66,6 +68,10 @@ def monitorar_clima(database, lugares, servicos, parar, push=None):
     while not parar.is_set():
         try:
             atualizar_alertas(database, lugares, servicos, parar=parar, push=push)
-        except Exception:
-            logger.exception('Falha ao atualizar avisos de clima da agenda')
+        except Exception as error:
+            logger.error("Falha: operacao=avisos_clima tipo=%s origem=%s", *contexto_erro(error))
+        try:
+            expurgar(database)
+        except Exception as error:
+            logger.error("Falha: operacao=expurgo_relato tipo=%s origem=%s", *contexto_erro(error))
         parar.wait(1800)

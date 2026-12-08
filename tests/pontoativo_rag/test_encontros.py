@@ -17,13 +17,13 @@ def app(tmp_path):
         accounts.register({"login": f"pessoa{i}", "senha": "senha-12345", "apelido": f"Pessoa {i}", "idade": age, "genero": "nao_informar"})
         for i, age in enumerate(["25-34", "25-34", "25-34", "60+"])
     ]
-    meetings = Meetings(db, [{"id": "campo-1", "nome": "Campo 1", "regiao": "Ceilândia"}])
+    meetings = Meetings(db, [{"ownership": "public", "id": "campo-1", "nome": "Campo 1", "regiao": "Ceilândia"}])
     return db, accounts, meetings, users
 
 
 def event(**extra):
     return {
-        "local_id": "campo-1", "esporte": "Futebol",
+        "confirma_local_publico": True, "local_id": "campo-1", "esporte": "Futebol",
         "inicio": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
         "nivel": "iniciante", "idade": "todos", "formato": "dupla", **extra,
     }
@@ -311,3 +311,21 @@ def test_push_envia_apenas_a_participante_inscrito_e_sem_payload(app, tmp_path, 
     mensagens.clear()
     push.avisar(evento['id'], aviso)
     assert not mensagens
+
+
+def test_repeticao_em_local_removido_e_publicacoes_novas_rejeitadas(app):
+    db, _, meetings, users = app
+    payload = event(request_id="local-removido-123")
+    event_id = meetings.criar_encontro(users[0]["id"], payload)["id"]
+    sem_local = Meetings(db, [])
+    assert sem_local.criar_encontro(users[0]["id"], payload)["id"] == event_id
+    with pytest.raises(ApiError) as conflict:
+        sem_local.criar_encontro(users[0]["id"], {**payload, "esporte": "Basquete"})
+    assert conflict.value.status == 409
+    with pytest.raises(ApiError) as missing:
+        sem_local.criar_encontro(users[0]["id"], {**payload, "request_id": "novo-removido-123"})
+    assert missing.value.status == 400
+    privado = Meetings(db, [{"id": "campo-1", "nome": "Campo 1", "ownership": "private"}])
+    with pytest.raises(ApiError) as forbidden:
+        privado.criar_encontro(users[0]["id"], {**payload, "request_id": "novo-privado-123"})
+    assert forbidden.value.status == 400

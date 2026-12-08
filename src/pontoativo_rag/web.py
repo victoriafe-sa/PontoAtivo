@@ -19,7 +19,9 @@ from threading import Event, Lock, Thread
 from .persistencia import Database, ApiError
 from .contribuicoes import enviar_contribuicao, listar_contribuicoes_mapa, salvar_contribuicao_mapa
 from .contas import Accounts, SESSION_SECONDS
+from . import denuncias
 from .limites import limites_padrao
+from .logs import contexto_erro
 from .encontros import Meetings
 from .amigos import Amigos
 from .alertas_clima import monitorar_clima
@@ -49,11 +51,14 @@ from .chat import (
 )
 
 # Só o site é público; ferramentas, documentos internos e pastas ocultas não.
-PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.js", "/chat.js", "/encontros.js", "/telas.js", "/amigos.js", "/push-clima.js", "/contribuicoes.js"}
+PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.js", "/chat.js", "/encontros.js", "/telas.js", "/amigos.js", "/push-clima.js", "/contribuicoes.js", "/privacidade.html", "/iniciar.mjs", "/mapa-util.mjs", "/encontros-util.mjs"}
 PUBLIC_DIRS = ("/assets/", "/data/")
-EVENT_ROUTE = re.compile(r"/api/encontros/([a-f0-9]{32})/(participacao|cancelamento)")
+EVENT_ROUTE = re.compile(r"/api/encontros/([a-f0-9]{32})/(participacao|cancelamento|denuncias)")
 FRIEND_ROUTE = re.compile(r"/api/amigos/([a-f0-9]{32})(?:/(pedido|aceite|nota|bloqueio))?")
 PROFILE_ROUTE = re.compile(r"/api/amigos/([a-f0-9]{32})/perfil")
+REPORT_PEOPLE_ROUTE = re.compile(r"/api/encontros/([a-f0-9]{32})/denuncias/pessoas")
+ADMIN_REPORT_ROUTE = re.compile(r"/api/admin/denuncias/([a-f0-9]{32})")
+ADMIN_REVIEW_ROUTE = re.compile(r"/api/admin/denuncias/([a-f0-9]{32})/resolucao")
 ADMIN_PROFILE_ROUTE = re.compile(r"/api/admin/usuarios/([a-f0-9]{32})")
 
 
@@ -167,6 +172,9 @@ class Handler(SimpleHTTPRequestHandler):
         if name in self.limits:
             self.limits[name].conferir(self.client_ip())
 
+    def log_failure(self, operacao, error):
+        self.log_error("Falha: operacao=%s tipo=%s origem=%s", operacao, *contexto_erro(error))
+
     def reply_error(self, error):
         retry = getattr(error, "retry_after", None)
         self.reply(error.status, {"erro": str(error)},
@@ -212,7 +220,7 @@ class Handler(SimpleHTTPRequestHandler):
         except (LLMUnavailable, ValueError):
             self.reply(503, {"erro": "Não consegui interpretar a pergunta agora. Tente novamente."})
         except Exception as error:
-            self.log_error("Falha na consulta: %s", type(error).__name__)
+            self.log_failure("consulta", error)
             self.reply(500, {"erro": "A consulta não pôde ser concluída. Tente novamente."})
         else:
             self.reply(200, answer)
@@ -288,7 +296,7 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError as error:
                 emit({"etapa": "erro", "erro": str(error)})
             except Exception as error:
-                self.log_error("Falha na leitura do cartaz: %s", type(error).__name__)
+                self.log_failure("cartaz", error)
                 emit({"etapa": "erro", "erro": "A consulta não pôde ser concluída. Tente novamente."})
             else:
                 emit({"etapa": "resposta", **result})
@@ -317,8 +325,10 @@ class Handler(SimpleHTTPRequestHandler):
         return user
 
     def require_admin(self):
-        if not self.user(required=True)["admin"]:
+        user = self.user(required=True)
+        if not user["admin"]:
             raise ApiError(403, "Acesso restrito à administração.")
+        return user
 
     def cookie(self, token, expires=SESSION_SECONDS):
         secure = "; Secure" if (self.public_origin or "").startswith("https://") else ""
@@ -397,6 +407,30 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             if path == "/api/me":
                 self.reply(200, {"usuario": self.user()})
+            elif path == "/api/admin/denuncias":
+                self.require_admin()
+                query = parse_qs(urlsplit(self.path).query)
+                raw = query.get("pagina", ["1"])[0]
+                estado = query.get("estado", ["pendentes"])[0]
+                if estado not in ("pendentes", "decididos"):
+                    raise ApiError(400, "Filtro de relatos inválido.")
+                if not raw or len(raw) > 6 or not raw.isascii() or not raw.isdecimal() or int(raw) < 1:
+                    raise ApiError(400, "Página inválida.")
+                result = denuncias.fila(self.meetings.db, int(raw), estado == "decididos")
+                for event in result["encontros"]:
+                    event["local"] = self.meetings.places.get(event["place_id"], {}).get("nome", event["place_id"])
+                self.reply(200, result)
+            elif report := ADMIN_REPORT_ROUTE.fullmatch(path):
+                self.require_admin()
+                result = denuncias.detalhe(self.meetings.db, report[1])
+                event = result["encontro"]
+                event["local"] = self.meetings.places.get(event["place_id"], {}).get("nome", event["place_id"])
+                self.reply(200, result)
+            elif people := REPORT_PEOPLE_ROUTE.fullmatch(path):
+                user = self.social_user()
+                self.reply(200, denuncias.pessoas(self.meetings.db, people[1], user["id"]))
+            elif path == "/api/encontros/avisos":
+                self.reply(200, denuncias.avisos(self.meetings.db, self.social_user()["id"]))
             elif path == "/api/admin/usuarios":
                 self.require_admin()
                 self.reply(200, {"usuarios": self.accounts.list_profiles()})
@@ -448,7 +482,7 @@ class Handler(SimpleHTTPRequestHandler):
         except ApiError as error:
             self.reply_error(error)
         except Exception as error:
-            self.log_error("Falha na consulta da agenda: %s", type(error).__name__)
+            self.log_failure("consulta_api", error)
             self.reply(500, {"erro": "Não foi possível carregar agora. Tente novamente."})
 
     def mutate(self, method):
@@ -537,6 +571,10 @@ class Handler(SimpleHTTPRequestHandler):
                 if method != "DELETE":
                     self.read_json()
                 return self.reply(200, operation(user["id"], other))
+            if method == "POST" and (review := ADMIN_REVIEW_ROUTE.fullmatch(path)):
+                admin = self.require_admin()
+                return self.reply(200, denuncias.resolver(self.meetings.db, review[1], admin["id"],
+                                                         self.read_json(8192)))
             match = EVENT_ROUTE.fullmatch(path)
             if not (path == "/api/encontros" or match):
                 raise ApiError(404, "Rota inexistente.")
@@ -545,6 +583,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(201, self.meetings.criar_encontro(user["id"], self.read_json()))
             if match:
                 event_id, action = match.groups()
+                if action == "denuncias" and method == "POST":
+                    return self.reply(201, denuncias.receber(self.meetings.db, event_id, user["id"],
+                                                             self.read_json(8192)))
                 operation = {
                     ("participacao", "PUT"): self.meetings.entrar,
                     ("participacao", "DELETE"): self.meetings.sair,
@@ -558,7 +599,7 @@ class Handler(SimpleHTTPRequestHandler):
         except ApiError as error:
             self.reply_error(error)
         except Exception as error:
-            self.log_error("Falha na agenda: %s", type(error).__name__)
+            self.log_failure("mutacao_api", error)
             self.reply(500, {"erro": "Não foi possível concluir. Tente novamente."})
 
     def do_POST(self):

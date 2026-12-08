@@ -61,10 +61,11 @@ jobs:
 
       - name: Sintaxe dos scripts
         run: |
-          node --check site/app.js
-          node --check site/chat.js
-          node tests/javascript/chat.mjs
-          node --check site/encontros.js
+          for arquivo in site/app.js site/chat.js site/contribuicoes.js site/encontros.js; do
+            node --input-type=module --check < "$arquivo"
+          done
+          node --check site/iniciar.mjs
+          node --test tests/javascript/*.mjs
           node --check site/data/locais.js
           node --check curadoria/ferramentas/exportar-locais-encontros.mjs
 

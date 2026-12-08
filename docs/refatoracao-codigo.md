@@ -104,3 +104,52 @@ perguntas e fontes em múltiplas rodadas, incluindo falsos positivos/negativos d
 validador, ambiguidades, negações, elegibilidade, datas antigas, conflitos e
 cartazes com múltiplas colunas. Nenhuma melhoria de latência ou acurácia com
 modelos reais é alegada apenas pelos testes automatizados desta refatoração.
+
+### Quando coordenar limites entre processos
+
+Antes de um deploy com múltiplos processos ou instâncias, ou se a cota de um
+provedor compartilhado começar a ser atingida, reavalie os limites do piloto.
+`limites.py` conta requisições por rota e IP, com janela global para trajetos.
+`contribuicoes.py` mantém contadores próprios por IP e globais. `execucao.py`
+administra vagas e fila de inferência por endpoint e configuração em cada
+processo. O orçamento de tempo, volume de texto e chamadas de uma consulta
+continua local à requisição. `contas.py` grava tentativas de autenticação no
+SQLite. A topologia do banco para várias instâncias é uma decisão separada.
+
+Uma opção futura é um armazenamento compartilhado com contadores atômicos de
+janela, tempo fornecido pelo serviço, TTL e uma chave por rota e escopo.
+Uma recusa deve preservar 429 e o mesmo cálculo de `Retry-After` entre
+processos. A fila de inferência exige vagas com expiração e liberação idempotente,
+além do limite de espera atual. Se a coordenação falhar, a proposta é retornar
+503 nas rotas sujeitas a custo ou cota, sem voltar a contar por processo.
+
+Antes de migrar, ensaie com dois processos e o mesmo backend: concorrência no
+limite, renovação da janela, cota global, expiração e liberação das vagas após
+erro e indisponibilidade do armazenamento. O piloto mantém a configuração atual.
+
+### Verificação de interface após mudanças em módulos
+
+Com o servidor local e banco de teste, abrir Mapa, filtrar esporte e região e
+focar um local pelo assistente. Criar um encontro público pelo mapa. Em outra
+sessão, participar, sair e conferir a atualização no mapa e na agenda. Denunciar
+como ex-participante, abrir a fila como ADM e cancelar. A conta organizadora
+deve ver o aviso; a conta que saiu não deve recebê-lo. Repetir a entrada com
+bloqueio entre as contas para confirmar que continua indisponível.
+
+A execução anterior à migração não ocorreu. Em 08/12/2026 a matriz abaixo foi
+verificada no estado atual por HTTP, com servidor e contas fictícias:
+
+| Ação | Resultado observado | Verificação |
+| --- | --- | --- |
+| Abrir mapa e filtrar região e tipo | Brazlândia passou de 64 a 35 locais ao retirar campos de futebol. | Navegador |
+| Buscar quadra no Guará e focar local | O assistente retornou oito opções e o comando de foco abriu o local no mapa. | Navegador |
+| Publicar encontro pelo resultado do mapa | O encontro apareceu na agenda com comando de cancelamento para a organizadora. | Navegador |
+| Entrar e sair com outra conta | Vagas passaram de uma a zero e voltaram a uma. | Navegador |
+| Sincronização com o mapa | O encontro de amanhã apareceu no painel do mapa após a saída. | Navegador |
+| Cancelar pela organizadora | A agenda informou o cancelamento. | Navegador |
+| Impedir participação após bloqueio | Encontro é filtrado e nova entrada recusada. | Teste automatizado de API e serviço |
+| Excluir conta com senha incorreta e correta | Senha incorreta preserva sessão; correta invalida sessão e remove o evento organizado, mantendo o alheio. | Teste automatizado HTTP |
+
+A interação de bloqueio pela interface ainda precisa ser verificada com duas
+contas que tenham praticado juntas. A repetição de publicação por HTTP também
+é testada automaticamente e preserva o identificador.

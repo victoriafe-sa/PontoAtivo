@@ -1,3 +1,5 @@
+import {ACC_KEYS_EXT} from "./app.js";
+
 async function submitContribution(e) {
   e.preventDefault();
   const form = e.currentTarget, msg = form.querySelector("[data-contribution-status]"), button = form.querySelector('button[type="submit"]');
