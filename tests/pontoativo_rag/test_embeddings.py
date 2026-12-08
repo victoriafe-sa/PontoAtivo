@@ -36,3 +36,32 @@ def test_e5_prefixos_para_documento_e_consulta():
     provider.encode(["edital"])
     provider.encode_query(["como participar?"])
     assert entradas == ["passage: edital", "query: como participar?"]
+
+
+def test_provedores_do_mesmo_modelo_compartilham_uma_copia(monkeypatch) -> None:
+    """Dúvidas e barra do mapa têm fluxos separados; o E5 (~1,1 GB) carrega uma vez só."""
+    from pontoativo_rag import embeddings
+
+    carregados = []
+    monkeypatch.setattr(embeddings, "_MODELOS", {})
+    monkeypatch.setattr(embeddings, "_default_factory",
+                        lambda nome: carregados.append(nome) or FakeModel())
+    primeiro = EmbeddingProvider("modelo-compartilhado")
+    segundo = EmbeddingProvider("modelo-compartilhado")
+
+    assert primeiro.encode(["a"]) == segundo.encode(["a"])
+    assert carregados == ["modelo-compartilhado"]
+    assert primeiro._lock is segundo._lock
+
+
+def test_aquecer_carrega_o_modelo_antes_da_primeira_pergunta(monkeypatch) -> None:
+    from pontoativo_rag import embeddings
+
+    carregados = []
+    monkeypatch.setattr(embeddings, "_MODELOS", {})
+    monkeypatch.setattr(embeddings, "_default_factory",
+                        lambda nome: carregados.append(nome) or FakeModel())
+    embeddings.aquecer("modelo-aquecido")
+    EmbeddingProvider("modelo-aquecido").encode_query(["pergunta"])
+
+    assert carregados == ["modelo-aquecido"]

@@ -620,6 +620,12 @@ def main():
     if admin_password := os.getenv("PONTOATIVO_ADMIN_PASSWORD"):
         accounts.ensure_admin(admin_password)
     chat = Chat(settings)
+    # Carrega o modelo de embeddings em segundo plano: sem isso, a primeira
+    # pergunta esperava o carregamento (cerca de 1 minuto num servidor pequeno).
+    if os.getenv("PONTOATIVO_AQUECER", "1").strip() not in {"0", "nao", "não", "false"}:
+        from .embeddings import aquecer
+        Thread(target=aquecer, args=(settings.embedding_model,), daemon=True,
+               name="aquecer-embeddings").start()
     handler = partial(
         Handler, chat=chat, accounts=accounts,
         meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root), horarios=horarios),
