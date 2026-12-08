@@ -42,6 +42,13 @@ case "$1" in
     estado)
         echo "App:   $(az webapp show -g "$GRUPO" -n "$APP" --query state -o tsv)"
         echo "Plano: $(az appservice plan show -g "$GRUPO" -n "$PLANO" --query sku.name -o tsv)"
+        # Crédito do Azure for Students (conta do tipo Microsoft Customer Agreement).
+        conta=$(az rest --method get --url "https://management.azure.com/providers/Microsoft.Billing/billingAccounts?api-version=2020-05-01" --query "value[0].name" -o tsv 2>/dev/null) || true
+        perfil=$(az rest --method get --url "https://management.azure.com/providers/Microsoft.Billing/billingAccounts/$conta/billingProfiles?api-version=2020-05-01" --query "value[0].name" -o tsv 2>/dev/null) || true
+        az rest --method get --url "https://management.azure.com/providers/Microsoft.Billing/billingAccounts/$conta/billingProfiles/$perfil/providers/Microsoft.Consumption/credits/balanceSummary?api-version=2023-05-01" \
+            --query "properties.{saldo:balanceSummary.currentBalance.value, estimado:balanceSummary.estimatedBalance.value, pendente:pendingEligibleCharges.value}" \
+            -o tsv 2>/dev/null | awk '{printf "Crédito: US$ %s (estimado após gastos pendentes: US$ %s; pendente: US$ %s)\n", $1, $2, $3}' \
+            || echo "Crédito: consulte no portal (Gerenciamento de Custos + Cobrança)."
         ;;
     *)
         echo "Uso: $0 ligar|pausar|estado" >&2
