@@ -1,0 +1,39 @@
+# Painel local do PontoAtivo. Uso: docs/monitoramento.md
+name: pontoativo-monitoramento
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.4.0
+    # Só neste computador, somente leitura e sem senha: o painel é editado no JSON.
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_USERS_DEFAULT_LANGUAGE: pt-BR
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/paineis/pontoativo.json
+    volumes:
+      - ./grafana/fontes:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/paineis.yml:/etc/grafana/provisioning/dashboards/paineis.yml:ro
+      - ./grafana/paineis:/etc/grafana/paineis:ro
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+volumes:
+  prometheus:
