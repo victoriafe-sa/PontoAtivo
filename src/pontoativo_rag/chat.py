@@ -5,6 +5,7 @@ import time
 import unicodedata
 from dataclasses import replace
 from threading import Lock
+from . import metricas
 from .agentes.imagem import MAX_BYTES
 from .agentes.interpretacao import AgenteInterpretacao
 from .execucao import limitar_consulta
@@ -242,6 +243,9 @@ class Chat:
                     self.pipeline_mapa = criar_fluxo_documental(self.settings)
                 pipeline = self.pipeline_mapa
         answer, _ = pipeline.responder(question)
+        metricas.RESPOSTAS.contar(
+            "sem_resposta" if answer.mode == "abstencao" or getattr(answer, "model_abstained", False)
+            else {"rag": "respondida", "esclarecimento": "esclarecimento"}.get(answer.mode, "falha_ia"))
         sources = answer.cited if answer.mode == "rag" else []
         consulta = route == "duvidas" and answer.mode == "recuperacao_sem_geracao"
         if consulta:

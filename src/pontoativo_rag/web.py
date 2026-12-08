@@ -19,7 +19,7 @@ from threading import Event, Lock, Thread
 from .persistencia import Database, ApiError
 from .contribuicoes import enviar_contribuicao, listar_contribuicoes_mapa, salvar_contribuicao_mapa
 from .contas import Accounts, SESSION_SECONDS
-from . import denuncias
+from . import denuncias, metricas
 from .limites import limites_padrao
 from .logs import contexto_erro
 from .encontros import Meetings
@@ -172,6 +172,15 @@ class Handler(SimpleHTTPRequestHandler):
         if name in self.limits:
             self.limits[name].conferir(self.client_ip())
 
+    def log_request(self, code="-", size="-"):
+        # Chamado uma vez por resposta, inclusive nos erros e arquivos do site.
+        try:
+            metricas.ACESSOS.contar(metricas.area_do_site(getattr(self, "path", "")),
+                                    metricas.situacao_http(int(code)))
+        except (TypeError, ValueError):
+            pass
+        super().log_request(code, size)
+
     def log_failure(self, operacao, error):
         self.log_error("Falha: operacao=%s tipo=%s origem=%s", operacao, *contexto_erro(error))
 
@@ -213,17 +222,23 @@ class Handler(SimpleHTTPRequestHandler):
             self.reply(400, {"erro": "Digite uma pergunta de até 1.000 caracteres."})
             return
 
+        resultado = "indisponivel"
         try:
-            answer = self.chat.answer(question.strip(), foco)
+            with metricas.PERGUNTA_TEMPO.medir(foco):
+                answer = self.chat.answer(question.strip(), foco)
         except SystemExit:
             self.reply(503, {"erro": "O índice de documentos ainda não está disponível."})
         except (LLMUnavailable, ValueError):
             self.reply(503, {"erro": "Não consegui interpretar a pergunta agora. Tente novamente."})
         except Exception as error:
+            resultado = "erro"
             self.log_failure("consulta", error)
             self.reply(500, {"erro": "A consulta não pôde ser concluída. Tente novamente."})
         else:
+            resultado = "ok"
             self.reply(200, answer)
+        finally:
+            metricas.PERGUNTAS.contar(foco, resultado)
 
 
 
@@ -283,26 +298,40 @@ class Handler(SimpleHTTPRequestHandler):
             if extraction["legibilidade"] != "ilegivel":
                 emit({"etapa": "analisando"})
 
+        resultado = "desistencia"
         try:
             emit({"etapa": "lendo"})
             try:
-                result = self.chat.poster(question, content, on_extract=extracted)
+                with metricas.CARTAZ_TEMPO.medir():
+                    result = self.chat.poster(question, content, on_extract=extracted)
             except ExtracaoInvalida:
+                resultado = "nao_lido"
                 emit({"etapa": "erro", "erro": "Não consegui ler o cartaz com segurança. "
                       "Tente uma foto mais nítida, reta e com o cartaz inteiro."})
             except LLMUnavailable:
+                resultado = "indisponivel"
                 emit({"etapa": "erro", "erro": "O modelo que lê imagens está indisponível agora. "
                       "Tente de novo em instantes."})
             except ValueError as error:
+                resultado = "erro"
                 emit({"etapa": "erro", "erro": str(error)})
             except Exception as error:
+                if not isinstance(error, (BrokenPipeError, ConnectionResetError)):
+                    resultado = "erro"
                 self.log_failure("cartaz", error)
                 emit({"etapa": "erro", "erro": "A consulta não pôde ser concluída. Tente novamente."})
             else:
+                if result.get("extracao", {}).get("legibilidade") == "ilegivel":
+                    resultado = "nao_lido"
+                else:
+                    resultado = {"multimodal": "respondido", "abstencao": "sem_resposta"}.get(
+                        result.get("modo"), "erro")
                 emit({"etapa": "resposta", **result})
         except (BrokenPipeError, ConnectionResetError):
             # A pessoa limpou o envio ou fechou a página no meio da leitura.
             return
+        finally:
+            metricas.CARTAZES.contar(resultado)
 
     def token(self):
         cookie = SimpleCookie()
@@ -681,6 +710,13 @@ def main():
         trust_proxy=os.getenv("PONTOATIVO_PROXY_CONFIAVEL", "").strip() in {"1", "sim", "true"},
         directory=static_dir,
     )
+    if porta_metricas := os.getenv("PONTOATIVO_METRICAS_PORTA", "").strip():
+        try:
+            metricas.iniciar_servidor(int(porta_metricas))
+            print(f"Métricas: http://127.0.0.1:{porta_metricas}/metrics", flush=True)
+        except (OSError, OverflowError, ValueError) as error:
+            # O monitoramento é opcional: sem ele, o site continua no ar.
+            print(f"Métricas desligadas (porta {porta_metricas}): {error}", flush=True)
     with ThreadingHTTPServer((args.host, args.porta), handler) as server:
         print(f"PontoAtivo: http://{args.host}:{args.porta}/", flush=True)
         deepseek = settings.llm_provider == "deepseek"
