@@ -40,6 +40,7 @@ import time
 from pathlib import Path
 from typing import Any, Protocol, Sequence, cast
 
+from .. import metricas
 from ..geracao import trecho_relevante
 from ..recuperacao import RetrievedChunk
 from .contratos import AcaoPesquisa, Fonte, ResultadoPesquisa, Trecho
@@ -109,9 +110,10 @@ class AgentePesquisa:
         filtros = dict(filtros or {})
         if regiao := acao.get("regiao"):
             filtros["administrative_region"] = regiao
-        recuperados: Sequence[RetrievedChunk] = self.buscador.search(
-            acao["consulta"], top_k=top_k if top_k is not None else self.top_k, filters=filtros or None
-        )
+        with metricas.BUSCA_TEMPO.medir():
+            recuperados: Sequence[RetrievedChunk] = self.buscador.search(
+                acao["consulta"], top_k=top_k if top_k is not None else self.top_k, filters=filtros or None
+            )
         aceitos = [c for c in recuperados if trecho_relevante(c, self.max_distance, self.distance_scale)]
         trechos: list[Trecho] = [
             {

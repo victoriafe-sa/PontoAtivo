@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from threading import BoundedSemaphore, Lock
 from time import monotonic
 
+from . import metricas
 from .clientes_llm import LLMUnavailable
 
 
@@ -106,20 +107,37 @@ class ClienteControlado:
         self.model = cliente.model
         self.limite = admissao(cliente.base_url, simultaneas, fila)
         self.max_caracteres = max_caracteres
+        self.provedor = metricas.provedor_de(cliente)
+        for resultado in ("ok", "erro"):
+            metricas.IA_CHAMADAS.iniciar(self.provedor, resultado)
+        metricas.IA_TEMPO.iniciar(self.provedor)
+        metricas.FILA_TEMPO.iniciar(self.provedor)
 
     def close(self):
         self.cliente.close()
 
     def complete(self, system, user, **kwargs):
+        resultado = "erro"
+        try:
+            resposta = self._completar(system, user, **kwargs)
+            resultado = "ok"
+            return resposta
+        finally:
+            metricas.IA_CHAMADAS.contar(self.provedor, resultado)
+
+    def _completar(self, system, user, **kwargs):
         with consulta(segundos=self.cliente.timeout_seconds,
                       max_caracteres=self.max_caracteres) as orcamento:
             orcamento.reservar(system, user)
+            espera_anterior = orcamento.espera_segundos
             with self.limite.entrar(orcamento):
+                metricas.FILA_TEMPO.observar(orcamento.espera_segundos - espera_anterior, self.provedor)
                 kwargs['timeout_seconds'] = min(
                     kwargs.get('timeout_seconds') or orcamento.restante(),
                     orcamento.restante(),
                 )
-                resposta = self.cliente.complete(system, user, **kwargs)
+                with metricas.IA_TEMPO.medir(self.provedor):
+                    resposta = self.cliente.complete(system, user, **kwargs)
                 orcamento.restante()
                 return resposta
 
