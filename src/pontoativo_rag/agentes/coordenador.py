@@ -142,7 +142,7 @@ class FluxoDocumental:
                     source_refs=referencias, provenance=self.provenance,
                 ), tempo_busca
 
-        registrar_web({"etapa": "recuperacao_sem_geracao", "erro": motivo})
+        registrar_web({"etapa": "recuperacao_sem_geracao", "erro": motivo, "motivo": motivo})
         por_id = {chunk.chunk_id: chunk for chunk in recuperados}
         relevantes = [por_id[trecho["chunk_id"]] for trecho in trechos]
         return GroundedAnswer(
@@ -160,6 +160,7 @@ class FluxoDocumental:
         pede uma consulta complementar à Pesquisa.
         """
         pesquisou_de_novo = False
+        correcoes_pedidas = []
         # A Validação usa o próprio cliente (ou só regras), sob o mesmo prazo da consulta.
         revisor = (_ClienteComPrazo(self.validacao.cliente, cliente.prazo)
                    if self.validacao.cliente is not None else None)
@@ -167,7 +168,9 @@ class FluxoDocumental:
             try:
                 parecer = self.validacao.revisar(
                     pergunta, itens, trechos, pode_pesquisar=not pesquisou_de_novo, cliente=revisor,
-                    ao_tentar=ao_tentar,
+                    ao_tentar=ao_tentar, correcoes_pedidas=correcoes_pedidas,
+                    # Só depois de ao menos uma chance de completar a resposta.
+                    ultima_rodada=0 < rodada == self.max_correcoes,
                 )
             except ParecerInvalido as erro:
                 self._registrar({"etapa": "validacao", "rodada": rodada + 1, "erro": str(erro),
@@ -187,6 +190,10 @@ class FluxoDocumental:
                 self._registrar({"etapa": "pesquisa_para_analise", "resultado": resultado})
                 _acrescentar_trechos(trechos, recuperados, resultado["trechos"], novos)
             feedback = feedback_para_analise(parecer, itens)
+            correcoes_pedidas += [
+                {"rodada": rodada + 1, **{k: p[k] for k in ("trecho_rascunho", "criterio", "correcao")}}
+                for p in parecer["problemas"]
+            ]
             self._registrar({"etapa": "validacao_para_analise", "feedback": feedback,
                              "trechos_para_corrigir": parecer["problemas"]})
             itens = analisar_duvidas(

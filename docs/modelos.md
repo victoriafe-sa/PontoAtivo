@@ -57,7 +57,8 @@ espaço com o Docker. Cada pergunta ainda exige duas ou mais chamadas ao modelo.
 Toda resposta com documentos passa pela [Validação](agentes/validacao.md) antes de
 aparecer. Ela confere números, horários e acessibilidade na fonte, recebe a data de
 hoje e aceita ressalvas como "as fontes divergem" ou "documento antigo". Com o DeepSeek,
-a Análise tem duas chances de corrigir; com os outros, uma.
+a Análise tem duas chances de corrigir; com os outros, uma. O revisor recebe o que já pediu,
+para não se contradizer, e na última revisão a falta de um detalhe não impede mais a resposta.
 
 Pendente: repetir a avaliação completa do RAG com o DeepSeek e conferir o efeito do
 ajuste do revisor no Gemma e no Gemini.
