@@ -264,8 +264,18 @@
       "como_reverter": "Reverter os novos casos e a matriz sem alterar a execução do aplicativo.",
       "modelo_sugerido": "medio",
       "observacao": "A matriz será verificada por HTTP no estado atual. Não foi possível executá-la antes da migração, já realizada. O suporte a file:// foi dispensado pelo usuário.",
-      "status": "parcial",
-      "verificacao": "51 testes de API e amigos e teste Node passaram. Matriz por HTTP registrada em docs/refatoracao-codigo.md; filtros, foco via chat, publicação, entrada, saída, mapa e cancelamento verificados no navegador. Bloqueio foi verificado por teste automatizado, ainda falta interação pela interface com duas contas que praticaram juntas."
+      "status": "concluido",
+      "verificacao": "Os testes HTTP, amizades e Node passaram. Matriz por HTTP executada e registrada em docs/refatoracao-codigo.md; por decisão do usuário, apenas a célula de bloqueio visual fica aguardando humano, enquanto os testes automatizados de bloqueio passaram.",
+      "data_conclusao": "2026-12-08",
+      "celula_bloqueio_visual": {
+        "status": "aguardando humano",
+        "passos": [
+          "Em ambiente de teste com duas contas fictícias que praticaram juntas, bloquear a outra conta na tela Amigos e confirmar o diálogo.",
+          "Conferir que o encontro futuro da pessoa bloqueada deixa de aparecer na agenda.",
+          "Tentar nova participação pelo fluxo de teste e conferir que é recusada."
+        ],
+        "observacao": "A automação não conseguiu capturar o confirm() com o handler disponível; diálogo do aplicativo não foi alterado."
+      }
     },
     {
       "id": "F2",
@@ -284,13 +294,16 @@
       ],
       "instrucoes_exatas": [
         "Mover para encontros-util.mjs a montagem de inicio com offset -03:00, a conversão opcional de capacidade e a montagem do booleano de confirmação se E6 já existir. Preservar ordem e nomes das propriedades usadas no JSON de idempotência. Exportar montarPublicacao(campos, confirmaLocalPublico) com saída de objeto sem request_id. Manter o estado de publicação e UUID no controlador.",
-        "Carregar via import() uma vez na agenda somente pelo servidor, antes de habilitar publicação. Preservar o ramo inicial file:// e o aviso local. Em falha de carregamento manter publicação indisponível e mostrar erro no status do formulário. Incluir o arquivo na lista pública explícita e servir .mjs com MIME JavaScript, caso o servidor atual não o faça.",
+        "Manter importação estática do módulo na agenda, servida por HTTP/HTTPS, conforme decisão posterior. Não exigir modo file://. Incluir o módulo na lista pública explícita e servir .mjs com MIME JavaScript.",
         "Usar node:assert/strict e node --test nos testes de transformação e registrar o comando na CI. Cobrir dupla sem capacidade, grupo com capacidade e confirmação quando ativa. Não alterar eventos pa:* nem dependências do mapa."
       ],
       "criterio_de_sucesso": "Node 20 importa o módulo e passa node --test tests/javascript/encontros.mjs. Servidor retorna MIME JavaScript, a agenda publica com o mesmo formato e a matriz de F1 passa.",
       "risco": "baixo",
       "como_reverter": "Voltar a função ao script clássico, retirar import, arquivo público e testes específicos dessa extração.",
-      "modelo_sugerido": "medio"
+      "modelo_sugerido": "medio",
+      "status": "concluido",
+      "data_conclusao": "2026-12-08",
+      "verificacao": "Dois testes Node de montagem, teste HTTP de publicação repetida e teste HTTP de MIME de módulo passaram. Matriz F1 verificada por HTTP, com célula de bloqueio visual aguardando humano por autorização do usuário."
     },
     {
       "id": "F3",
@@ -312,15 +325,18 @@
         "F2"
       ],
       "instrucoes_exatas": [
-        "Executar só após decisão sobre file://. A proposta desta etapa é tornar HTTP local/público necessário, documentar o comando existente de inicialização no README e mostrar instrução estática no index quando aberto por file://. Se o modo arquivo precisar manter mapa e chat funcionais, aguardar escolha de estratégia de distribuição antes de converter os pontos de entrada.",
+        "Interface servida por HTTP/HTTPS; manter instruções de servidor local no README. Não exigir modo file://.",
         "Mover norm e km para mapa-util.mjs e importar em app e chat no commit de conversão dos dois. Criar testes diretos de normalização com acentos e distâncias, com tolerância. Antes de converter, inventariar cada referência livre de chat.js que vem do mapa. Exportar de app.js apenas catálogo, tipos, formatadores e ações efetivamente consumidos pelo chat. Para valores mutáveis como o mapa, usar função de leitura ou ação exportada em vez de duplicar estado. Acessar dependências externas e dados gerados por window explicitamente.",
-        "Trocar as duas tags por um ponto de entrada iniciar.mjs. Aguardar DOMContentLoaded se document.readyState for loading; caso contrário, confirmar que o catálogo está disponível antes de importar. Iniciar app e depois chat com imports sequenciais, depois dos scripts clássicos deferidos. Aguardar a resolução desses imports para iniciar a agenda ainda clássica, criando sua tag de script no ponto de entrada e removendo a tag original. Preservar window.PontoAtivoTelas, window.PontoAtivoFocus e eventos pa:* consumidos pela agenda e amigos. Expor caminhos exatos para os novos módulos no servidor.",
+        "Manter ponto de entrada iniciar.mjs com importações estáticas na ordem mapa, chat, contribuições e agenda, após os scripts clássicos deferidos. Preservar window.PontoAtivoTelas, window.PontoAtivoFocus e eventos pa:* consumidos pela agenda e amigos. Expor caminhos exatos para módulos no servidor.",
         "Atualizar vm.Script e verificações de ordem do teste do chat, além do node --check da CI: scripts convertidos devem ser validados como módulo, por exemplo com node --input-type=module --check lendo a fonte da entrada padrão. No teste de parser, carregar a lógica e suas dependências explicitamente mantendo as asserções atuais. Registrar os testes novos na mesma etapa de CI."
       ],
       "criterio_de_sucesso": "Executar os testes Node e a matriz F1 pelo servidor. Verificar ordem de inicialização, ausência de ReferenceError, filtros, foco pelo chat, sincronização da agenda e comportamento file:// conforme decisão aprovada.",
       "risco": "medio",
       "como_reverter": "Reverter a conversão conjunta de mapa e chat, restaurando as tags e verificações correspondentes. A extração independente em F2 continua utilizável.",
-      "modelo_sugerido": "medio"
+      "modelo_sugerido": "medio",
+      "status": "concluido",
+      "data_conclusao": "2026-12-08",
+      "verificacao": "Seis testes Node passaram e a sintaxe dos módulos foi validada. A matriz HTTP do F1 verificou filtros, foco pelo chat, criação pelo mapa e sincronização; célula de bloqueio visual aguardando humano conforme decisão do usuário."
     },
     {
       "id": "F4",
@@ -336,14 +352,17 @@
         "F3"
       ],
       "instrucoes_exatas": [
-        "Em encontros.js trocar import() de encontros-util por import estático e manter o estado no próprio módulo, sem expor novas variáveis em window. Retirar a IIFE e a diretiva use strict, já implícita em módulos.",
-        "No iniciador, trocar a injeção da tag clássica da agenda por await import de encontros.js após mapa e chat. Garantir que amigos e contribuições já tenham registrado os ouvintes antes de initialize da agenda, preservando ordem dos clássicos deferidos antes do ponto de entrada. Manter navegação e escutar/emitir os mesmos eventos pa:* com o mesmo detail.",
+        "Manter import estático de encontros-util, IIFE e estado interno da agenda sem expor novas variáveis em window, conforme decisão do usuário.",
+        "Manter imports estáticos no iniciador com mapa, chat, contribuições e agenda em ordem, e scripts clássicos deferidos antes do ponto de entrada. Preservar eventos pa:* e seus dados.",
         "Trocar as verificações de sintaxe da agenda em vm.Script e na CI pelo mesmo modo módulo usado em F3. Manter o teste funcional de encontros-util e executar novamente a matriz F1."
       ],
       "criterio_de_sucesso": "Testes Node passam. Sessão existente inicializa uma vez, amigos recebe pa:conta, bloqueio atualiza a agenda e os mesmos encontros aparecem na lista e no mapa após publicar, sair e recarregar.",
       "risco": "medio",
       "como_reverter": "Restaurar a carga clássica da agenda e o import dinâmico de F2, preservando módulos do mapa e chat.",
-      "modelo_sugerido": "medio"
+      "modelo_sugerido": "medio",
+      "status": "concluido",
+      "data_conclusao": "2026-12-08",
+      "verificacao": "Seis testes Node e 53 testes de amigos e agenda passaram. Em navegador HTTP, sessão persistiu após recarga, agenda exibiu encontro e a tela Amigos inicializou. Matriz F1 confirmou publicação, entrada, saída e mapa; bloqueio em API passou e célula visual permanece aguardando humano por decisão expressa."
     },
     {
       "id": "D1",
@@ -416,6 +435,13 @@
     "F2–F4 preservam importações estáticas e IIFE da agenda; sem exigência file://. Validar inicialização, sincronização e fluxos por HTTP.",
     "D1 mantém módulo auxiliar de logs; testar ausência de dados de denunciantes e relatos.",
     "S1 será avaliado pela seção específica, sem desfazer as demais alterações."
+  ],
+  "antes_do_deploy": [
+    "Executar manualmente uma vez os cinco testes de integração de tests/pontoativo_rag/test_servicos_externos_integration.py: feriados do ano atual e seguinte, clima e qualidade do ar, rotas a pé e para cadeira de rodas. As rotas exigem PONTOATIVO_ORS_API_KEY.",
+    "Deploy com usuários reais permanece bloqueado enquanto o P1 estiver aguardando os dados e a revisão humana."
+  ],
+  "melhorias_futuras_fora_do_plano": [
+    "Hospedar localmente as fontes e bibliotecas hoje carregadas de Google Fonts, unpkg e jsDelivr para reduzir o repasse de IP a terceiros e simplificar a política."
   ]
 }
 ```

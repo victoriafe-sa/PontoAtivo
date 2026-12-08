@@ -1926,6 +1926,7 @@ dependencies = [
 dev = [
     { name = "mypy" },
     { name = "pytest" },
+    { name = "pywebpush" },
     { name = "ruff" },
 ]
 push = [
@@ -1942,6 +1943,7 @@ requires-dist = [
     { name = "pypdf", specifier = ">=5,<7" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8,<10" },
     { name = "python-dotenv", specifier = ">=1,<2" },
+    { name = "pywebpush", marker = "extra == 'dev'", specifier = ">=2.5,<3" },
     { name = "pywebpush", marker = "extra == 'push'", specifier = ">=2.5,<3" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.11,<1" },
     { name = "sentence-transformers", specifier = ">=3.3,<6" },

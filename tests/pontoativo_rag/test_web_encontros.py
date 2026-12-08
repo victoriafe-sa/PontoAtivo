@@ -513,3 +513,17 @@ def test_publicacao_http_repetida_preserva_identificacao(api):
     assert first.status_code == second.status_code == 201
     assert first.json()["id"] == second.json()["id"]
     assert len(a.get("/api/encontros").json()["encontros"]) == 1
+
+
+def test_servidor_entrega_modulo_es_com_mime_javascript(api):
+    from pathlib import Path
+
+    client, _, db = api
+    public = db.path.parent.parent / "public"
+    public.mkdir(exist_ok=True)
+    source = Path(__file__).resolve().parents[2] / "site" / "encontros-util.mjs"
+    (public / source.name).write_bytes(source.read_bytes())
+    response = client.get("/encontros-util.mjs")
+    assert response.status_code == 200
+    assert response.headers["content-type"].split(";")[0] in ("text/javascript", "application/javascript")
+    assert "montarPublicacao" in response.text

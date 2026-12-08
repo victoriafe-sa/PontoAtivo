@@ -2,6 +2,26 @@
 
 Planejamento para aprovação. Nenhuma implementação autorizada por este documento. As divergências verificadas abrem o JSON; os demais artefatos citados são entregas futuras.
 
+## Decisões tomadas — 08/12/2026
+
+**Atualização posterior da pessoa usuária:**
+
+- **Atualização:** deploy será na Azure. A remoção do Gemini e uso exclusivo de Gemma são possibilidade, ainda sem decisão final; não alterar provedores até confirmação.
+
+- **D02:** é necessário fazer deploy. A proposta anterior de implantação apenas local para demonstração não satisfaz essa decisão; plataforma, destino e acesso do deploy ao Ollama ainda não foram definidos.
+- **D04:** não há número exato para o teto de chamadas Gemini. O plano exige um valor para a execução; definição pendente.
+- **D03:** a princípio, duas pessoas apresentam e duas respondem às perguntas; nomes e atribuições individuais pendentes.
+- **D05:** perguntas ocorrem separadamente dos 15 minutos de apresentação. Haverá máquina e internet na sala.
+
+
+- **D01/D02:** Ollama nativo no Mac da equipe, acessado pelo container via `host.docker.internal`; implantação local para a demonstração. A confirmação de que o professor/enunciado aceita entrega local está **pendente**: o campo sim/não foi deixado como placeholder.
+- **A04:** preparar e testar localmente; parar com arquivos revisáveis, sem commit nem push. A pessoa usuária fará commit e push após revisão. Se possível, permitir execução por `workflow_dispatch` ou em branch, com publicação no GHCR restrita à `main`. A execução remota real continua necessária para concluir A04.
+- **A07:** A03 é pré-requisito adicional.
+- **A08:** A09 é pré-requisito da validação e da conclusão da evidência, não da implementação; implementar após A07 e aguardar a revisão humana de A09 antes de concluir.
+- **D04:** metas propostas aprovadas. O teto de chamadas Gemini está **pendente**: `[N]` é placeholder, não valor numérico; não executar chamadas até sua definição.
+- **D03:** nomes e divisão da fala **pendentes**; texto recebido é placeholder.
+- **D05:** tempo para perguntas, internet e máquina na sala **pendentes**; texto recebido é placeholder.
+
 ```json
 {
   "divergencias_encontradas": [
@@ -410,7 +430,8 @@ Planejamento para aprovação. Nenhuma implementação autorizada por este docum
         "compose.yaml"
       ],
       "dependencias": [
-        "A06"
+        "A06",
+        "A03"
       ],
       "instrucoes_exatas": [
         "Criar CLI --eventos --saida --referencia opcional e --watch 60; gerar resumo.json e painel.html fora de site público, contendo contagem, p50 mediana, p95 nearest-rank, taxa de falhas e abstenções por fluxo/modelo/configuração.",
@@ -469,7 +490,10 @@ Planejamento para aprovação. Nenhuma implementação autorizada por este docum
       },
       "modelo_sugerido": "forte",
       "tipo": "codigo",
-      "responsavel": "Pessoa 4"
+      "responsavel": "Pessoa 4",
+      "dependencias_validacao": [
+        "A09"
+      ]
     },
     {
       "id": "A09",

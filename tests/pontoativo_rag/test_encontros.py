@@ -272,7 +272,7 @@ def test_horario_regular_compara_hora_de_brasilia_e_limite_de_fechamento(app):
 
 def test_push_envia_apenas_a_participante_inscrito_e_sem_payload(app, tmp_path, monkeypatch):
     import base64
-    pywebpush = pytest.importorskip('pywebpush')
+    import pywebpush
     from py_vapid import Vapid
     from pontoativo_rag.push_clima import PushClima
 
