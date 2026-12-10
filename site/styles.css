@@ -1245,3 +1245,65 @@ body { overflow-wrap: break-word; }
   display: grid; place-items: center; padding: 1rem; text-align: center; pointer-events: none;
   background: rgba(23, 38, 73, .55); color: #fff; font-weight: 700; font-size: 1.05rem;
 }
+
+/* ---------- Espera lúdica (aba Dúvidas, cartaz e barra do mapa) ----------
+   Três pessoas atravessam a faixa no lugar de um contador de segundos. Com
+   "menos movimento" (sistema ou painel de acessibilidade) as animações são
+   desligadas pelas regras gerais acima e cada pessoa fica parada no seu lugar. */
+.caminhada { position: relative; height: 40px; margin: .4rem 0 0; overflow: hidden;
+  border-bottom: 3px dashed var(--line); }
+.caminhada .pessoa { position: absolute; bottom: 0; width: 34px; height: 34px;
+  animation: atravessar 10s linear infinite; }
+.caminhada .jovem { left: 12%; color: var(--navy); animation-delay: -1s; }
+.caminhada .idoso { left: 45%; color: var(--green-d); animation-duration: 14s; animation-delay: -7s; }
+.caminhada .cadeirante { left: 75%; color: var(--blue); animation-duration: 11s; animation-delay: -4s; }
+@keyframes atravessar { from { left: -40px; } to { left: 100%; } }
+
+.caminhada .perna-a, .caminhada .perna-b, .caminhada .braco-a, .caminhada .braco-b {
+  transform-box: view-box; animation: passo .7s ease-in-out infinite alternate; }
+.caminhada .perna-a, .caminhada .perna-b { transform-origin: 30px 36px; }
+.caminhada .idoso .perna-a, .caminhada .idoso .perna-b { transform-origin: 31px 38px; animation-duration: 1s; }
+.caminhada .braco-a, .caminhada .braco-b { transform-origin: 30px 21px; }
+.caminhada .perna-b, .caminhada .braco-a { animation-direction: alternate-reverse; }
+@keyframes passo { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
+
+.caminhada .bengala { transform-box: view-box; transform-origin: 41px 30px;
+  animation: bengala 1s ease-in-out infinite alternate; }
+@keyframes bengala { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+
+.caminhada .roda { transform-box: view-box; transform-origin: 26px 44px;
+  animation: girar 1.2s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* Sem animação, as pernas ficam afastadas, como num passo parado. */
+body.no-motion .caminhada .perna-a { transform: rotate(18deg); }
+body.no-motion .caminhada .perna-b { transform: rotate(-18deg); }
+body.no-motion .caminhada .braco-a { transform: rotate(-28deg); }
+body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
+@media (prefers-reduced-motion: reduce) {
+  .caminhada .perna-a { transform: rotate(18deg); }
+  .caminhada .perna-b { transform: rotate(-18deg); }
+  .caminhada .braco-a { transform: rotate(-28deg); }
+  .caminhada .braco-b { transform: rotate(28deg); }
+}
+
+/* A pergunta sobre locais fica abaixo do mapa: espaço entre os dois. */
+#pergunte { margin: 1.5rem 0; }
+
+/* Exemplos de dúvidas (botões abaixo da descrição da aba Dúvidas). */
+.duv-exemplos { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .3rem 0 .9rem; }
+.duv-exemplos span { font-size: .85rem; font-weight: 700; color: var(--navy); margin-right: .2rem; }
+@media (max-width: 760px) { .duv-ex { min-height: 44px; } }
+
+/* Lista dos programas que a aba Dúvidas cobre. */
+.duv-programas { margin: .2rem 0 .7rem; font-size: .88rem; color: var(--navy); }
+.duv-programas summary { cursor: pointer; font-weight: 700; }
+.duv-programas ul { margin: .4rem 0 0; padding-left: 1.2rem; }
+.duv-programas li { margin: .15rem 0; }
+
+/* Barra de filtros do mapa: o realce de foco fica dentro do campo (não cobre o
+   rótulo "Buscar no mapa") e o texto digitado não encosta na borda. */
+.map-filterbar .fb-item input, .map-filterbar .fb-item select { padding-left: .6rem; padding-right: .6rem; border-radius: .5rem; }
+.map-filterbar .fb-search .fb-label { padding-left: .6rem; margin-bottom: .2rem; }
+.map-filterbar .fb-item input:focus-visible, .map-filterbar .fb-item select:focus-visible {
+  outline: 3px solid var(--orange); outline-offset: -3px; }

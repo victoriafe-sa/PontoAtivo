@@ -24,4 +24,7 @@ vm.runInContext(chat.slice(chat.indexOf('const ASK_TYPES'), chat.indexOf('const 
 const result = vm.runInContext('parseQuestion("campo de futebol em Taguatinga")', scope);
 assert.deepEqual(Array.from(result.tipos), ['campo']);
 assert.equal(result.raNome, 'Taguatinga');
+// A aba Dúvidas mostra exemplos clicáveis ligados à pesquisa.
+assert((html.match(/class="duv-ex"/g) || []).length >= 3);
+assert(chat.includes('$$(".duv-ex")'));
 console.log('JavaScript: sintaxe, ordem de carregamento e parser com catálogo real OK');

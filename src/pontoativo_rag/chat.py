@@ -1,8 +1,11 @@
 """Serviço de chat independente do transporte HTTP."""
+import copy
 import json
+import os
 import re
 import time
 import unicodedata
+from collections import OrderedDict
 from dataclasses import replace
 from threading import Lock
 from . import metricas
@@ -94,6 +97,51 @@ def simple_map_question(question):
     return SIMPLE_MAP_QUESTION.fullmatch(text) is not None
 
 
+class CacheRespostas:
+    """Respostas recentes da aba Dúvidas e dos documentos, por pergunta normalizada.
+
+    Na apresentação as mesmas perguntas se repetem: a segunda vez volta na hora e
+    sem custo de API. Fica na memória do processo (um servidor B1 basta).
+    """
+
+    def __init__(self, validade_s=None, maximo=256, relogio=time.monotonic):
+        if validade_s is None:
+            validade_s = int(os.getenv("PONTOATIVO_CACHE_RESPOSTAS_S", "21600"))
+        self.validade_s = validade_s
+        self.maximo = maximo
+        self.relogio = relogio
+        self.itens = OrderedDict()
+        self.lock = Lock()
+
+    def obter(self, chave):
+        if self.validade_s <= 0:
+            return None
+        with self.lock:
+            item = self.itens.get(chave)
+            if item is None:
+                return None
+            if self.relogio() - item[0] > self.validade_s:
+                del self.itens[chave]
+                return None
+            return copy.deepcopy(item[1])
+
+    def guardar(self, chave, valor):
+        if self.validade_s <= 0:
+            return
+        with self.lock:
+            self.itens[chave] = (self.relogio(), copy.deepcopy(valor))
+            self.itens.move_to_end(chave)
+            while len(self.itens) > self.maximo:
+                self.itens.popitem(last=False)
+
+
+def chave_da_pergunta(rota, pergunta):
+    """Ignora maiúsculas, acentos, pontuação e espaços repetidos."""
+    texto = unicodedata.normalize("NFKD", pergunta.casefold())
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    return rota, " ".join(re.sub(r"[^\w\s]", " ", texto).split())
+
+
 class ClassificadorAPI:
     """Cliente de API (já controlado) para a barra do mapa; as opções de amostragem
     da classificação são do Ollama e ficam de fora."""
@@ -137,6 +185,7 @@ class Chat:
         self.poster_agents = None
         self.poster_lock = Lock()
         self._cartaz = None  # (momento, disponível) da última verificação
+        self._respostas = CacheRespostas()
 
     def leitura_cartaz(self):
         """True se o Ollama responde e tem o modelo de visão; guardado por 60 s.
@@ -225,8 +274,19 @@ class Chat:
             return {"rota": route, "busca": query.strip()}
         return {"rota": route}
 
-    @registrar_web("documental")
     def documents(self, question, route):
+        chave = chave_da_pergunta(route, question)
+        guardada = self._respostas.obter(chave)
+        if guardada is not None:
+            return guardada
+        resultado = self._documents(question, route)
+        # Só respostas boas ou abstenções: quem caiu nos trechos merece nova tentativa.
+        if resultado.get("modo") in ("rag", "abstencao"):
+            self._respostas.guardar(chave, resultado)
+        return resultado
+
+    @registrar_web("documental")
+    def _documents(self, question, route):
         from .agentes.coordenador import criar_fluxo_documental
 
         with self.lock:
