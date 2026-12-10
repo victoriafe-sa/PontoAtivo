@@ -1294,3 +1294,9 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
 .duv-exemplos { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .3rem 0 .9rem; }
 .duv-exemplos span { font-size: .85rem; font-weight: 700; color: var(--navy); margin-right: .2rem; }
 @media (max-width: 760px) { .duv-ex { min-height: 44px; } }
+
+/* Lista dos programas que a aba Dúvidas cobre. */
+.duv-programas { margin: .2rem 0 .7rem; font-size: .88rem; color: var(--navy); }
+.duv-programas summary { cursor: pointer; font-weight: 700; }
+.duv-programas ul { margin: .4rem 0 0; padding-left: 1.2rem; }
+.duv-programas li { margin: .15rem 0; }

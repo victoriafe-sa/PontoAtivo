@@ -6,7 +6,7 @@ Big Idea "Qualidade de Vida"**.
 
 - **Mapa:** 3.898 locais (PECs, quadras, campos, parques, 798 parquinhos, Centros Olímpicos e
   espaços comunitários), com filtros e informações de acessibilidade.
-- **Assistente:** busca em 28 documentos oficiais com embeddings
+- **Assistente:** busca em 39 documentos oficiais com embeddings
   multilingual-E5 no Chroma e usa um fluxo de interpretação, pesquisa, análise
   e validação para responder com fontes. Todo o sistema usa o
   **DeepSeek** ([modelos](docs/modelos.md)).
