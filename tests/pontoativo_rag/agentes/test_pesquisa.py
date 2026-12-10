@@ -91,3 +91,23 @@ def test_linha_de_comando_grava_o_resultado(tmp_path, monkeypatch):
 
     assert main(["--acao", str(acao), "--saida", str(saida)]) == 0
     assert json.loads(saida.read_text(encoding="utf-8"))["trechos"][0]["fonte"]["id"] == "DOC-003"
+
+
+def test_termos_acrescentados_na_busca_nao_derrubam_trecho_da_pergunta_original():
+    """A consulta ampliada acha mais trechos, mas as palavras em comum com a
+    pergunta original continuam valendo para aceitar um trecho perto do limiar."""
+    trecho = RetrievedChunk(
+        chunk_id="c1", source_id="DOC-010", title="Edital de Matrícula dos COPs", institution="SEL-DF",
+        location="https://www.esporte.df.gov.br/edital", text="Levar documento para inscrever o aluno.",
+        distance=0.15, matched_segments=1, page_number=3, section="13. Documentação",
+        lexical_overlap=0.2,  # medido contra a consulta ampliada, que tem mais palavras
+    )
+    agente, buscador = _agente([trecho])
+    acao = {"consulta": "levar documento para inscrever? matrícula documentação",
+            "pergunta_original": "levar documento para inscrever?"}
+    saida = agente.executar(acao)
+    assert buscador.chamadas[0][0] == acao["consulta"]  # a busca usa a consulta ampliada
+    assert [t["chunk_id"] for t in saida["trechos"]] == ["c1"]
+
+    agente, _ = _agente([trecho])
+    assert agente.executar({"consulta": acao["consulta"]})["trechos"] == []  # sem a original, fica de fora

@@ -5,6 +5,7 @@ from pontoativo_rag.agentes.analise import analisar_duvidas
 from pontoativo_rag.agentes.pesquisa import AgentePesquisa
 from pontoativo_rag.agentes.validacao import AgenteValidacao
 from pontoativo_rag.recuperacao import RetrievedChunk
+from pontoativo_rag.agentes.interpretacao import ampliar_consulta
 
 
 def test_analise_aceita_trechos_da_pesquisa_sem_converter_a_fonte():
@@ -155,7 +156,8 @@ def test_coordenador_preserva_resposta_parcial_e_nao_cita_outro_local():
         resposta, _ = FluxoDocumental(pesquisa, cliente).responder(pergunta)
 
     assert pesquisar.call_args.args[0] == {
-        "consulta": pergunta,
+        # A busca recebe a pergunta inteira mais os termos oficiais ("COP" por extenso).
+        "consulta": ampliar_consulta(pergunta),
         "pergunta_original": pergunta,
         "tipo": "pesquisar_esportes",
     }

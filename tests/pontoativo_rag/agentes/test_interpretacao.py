@@ -26,8 +26,29 @@ class TestInterpretacao(unittest.TestCase):
 
     def test_preserva_condicoes_ao_preparar_a_pesquisa(self):
         pergunta = "  Como faço inscrição para esportes inclusivos?  "
-        self.assertEqual(AgenteInterpretacao().preparar_pesquisa(pergunta), {
-            "consulta": pergunta.strip(),
-            "pergunta_original": pergunta,
-            "tipo": "pesquisar_esportes",
-        })
+        acao = AgenteInterpretacao().preparar_pesquisa(pergunta)
+        # A pergunta inteira vem primeiro; os termos oficiais só são acrescentados.
+        self.assertTrue(acao["consulta"].startswith(pergunta.strip()))
+        self.assertEqual(acao["pergunta_original"], pergunta)
+        self.assertEqual(acao["tipo"], "pesquisar_esportes")
+
+    def test_acrescenta_os_termos_dos_documentos_oficiais_a_busca(self):
+        agente = AgenteInterpretacao()
+        casos = {
+            "preciso levar documento para me inscrever?": ["matrícula"],
+            "quais esportes tem no centro olímpico?": ["modalidades", "COP"],
+            "tem natação no COP?": ["Centro Olímpico e Paralímpico"],
+            "como renovo a matrícula?": ["inscrição"],
+        }
+        for pergunta, termos in casos.items():
+            with self.subTest(pergunta=pergunta):
+                consulta = agente.preparar_pesquisa(pergunta)["consulta"]
+                self.assertTrue(consulta.startswith(pergunta))
+                for termo in termos:
+                    self.assertIn(termo, consulta)
+
+    def test_nao_repete_termo_que_ja_esta_na_pergunta(self):
+        consulta = AgenteInterpretacao().preparar_pesquisa("modalidades e esportes do COP")["consulta"]
+        self.assertEqual(consulta.count("modalidades"), 1)
+        self.assertEqual(AgenteInterpretacao().preparar_pesquisa("horário do parque")["consulta"],
+                         "horário do parque")
