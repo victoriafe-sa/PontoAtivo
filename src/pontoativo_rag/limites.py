@@ -4,6 +4,7 @@ Fica na memória do processo: basta para um único servidor (como um App Service
 B1 da Azure). Com várias instâncias, cada uma conta os seus pedidos.
 """
 import math
+import os
 import time
 from threading import Lock
 
@@ -14,10 +15,13 @@ class Limite:
     """No máximo `maximo` pedidos por IP a cada `janela` segundos e `global_max` no total
     a cada `global_janela` segundos."""
 
-    def __init__(self, maximo, janela, mensagem, global_max=None, global_janela=None, relogio=time.monotonic):
+    def __init__(self, maximo, janela, mensagem, global_max=None, global_janela=None, relogio=time.monotonic,
+                 mensagem_global=None):
         self.maximo = maximo
         self.janela = janela
         self.mensagem = mensagem
+        # Quando o total do servidor acaba, a culpa não é da rede da pessoa.
+        self.mensagem_global = mensagem_global or mensagem
         self.global_max = global_max
         self.global_janela = global_janela or janela
         self.relogio = relogio
@@ -35,27 +39,49 @@ class Limite:
             lista = [t for t in self.pedidos.get(ip, []) if t > corte]
             corte_global = agora - self.global_janela
             self.todos = [t for t in self.todos if t > corte_global]
+            mensagem = self.mensagem
             if len(lista) >= self.maximo:
                 espera = lista[0] - corte
             elif self.global_max is not None and len(self.todos) >= self.global_max:
                 espera = self.todos[0] - corte_global
+                mensagem = self.mensagem_global
             else:
                 lista.append(agora)
                 self.todos.append(agora)
                 self.pedidos[ip] = lista
                 return
             self.pedidos[ip] = lista
-        erro = ApiError(429, self.mensagem)
+        erro = ApiError(429, mensagem)
         erro.retry_after = max(1, math.ceil(espera))
         raise erro
 
 
+def _teto_diario(nome, padrao):
+    """Total de pedidos por dia no servidor todo; 0 desliga."""
+    valor = int(os.getenv(nome, str(padrao)))
+    return valor if valor > 0 else None
+
+
+DIA = 24 * 3600
+TETO_DIARIO = ("O assistente atingiu o limite de uso de hoje, que protege o crédito do modelo "
+               "pago. Tente de novo amanhã; o mapa e a busca continuam funcionando.")
+
+
 def limites_padrao():
     """Valores do piloto: folgados para uma sala de aula inteira atrás do mesmo Wi-Fi
-    (mesmo IP), apertados para um script que repete pedidos sem parar."""
+    (mesmo IP), apertados para um script que repete pedidos sem parar.
+
+    Perguntas e cartazes usam o modelo pago (DeepSeek): além do limite por IP, há um
+    teto diário para o servidor todo (PONTOATIVO_LIMITE_DIARIO_PERGUNTAS e
+    PONTOATIVO_LIMITE_DIARIO_CARTAZES; 0 desliga).
+    """
     return {
-        "perguntar": Limite(40, 60, "Muitas perguntas seguidas desta rede. Aguarde um minuto e tente de novo."),
-        "imagem": Limite(20, 600, "Muitos cartazes enviados desta rede. Aguarde alguns minutos e tente de novo."),
+        "perguntar": Limite(40, 60, "Muitas perguntas seguidas desta rede. Aguarde um minuto e tente de novo.",
+                            global_max=_teto_diario("PONTOATIVO_LIMITE_DIARIO_PERGUNTAS", 600),
+                            global_janela=DIA, mensagem_global=TETO_DIARIO),
+        "imagem": Limite(20, 600, "Muitos cartazes enviados desta rede. Aguarde alguns minutos e tente de novo.",
+                         global_max=_teto_diario("PONTOATIVO_LIMITE_DIARIO_CARTAZES", 100),
+                         global_janela=DIA, mensagem_global=TETO_DIARIO),
         # A chave gratuita do openrouteservice tem cota de 2.000 rotas por dia: o total do
         # servidor para em 1.800 em 24 horas, com folga.
         "rota": Limite(60, 600, "Muitas rotas pedidas desta rede. Aguarde alguns minutos e tente de novo.",
