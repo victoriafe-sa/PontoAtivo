@@ -330,3 +330,52 @@ def test_nao_aprova_inversao_literal_de_negacao():
     assert any('negação' in p['correcao'] for p in problemas)
     item['conclusao'] = 'Não possui acesso'
     assert conferir_apoio([item], trechos) == []
+
+
+def _reprovacao(criterio):
+    return json.dumps({
+        "aprovado": False, "criterios": {**TODOS_OK, criterio: False},
+        "problemas": [{"item": 1, "trecho_rascunho": "a entrada no Parque da Cidade",
+                       "criterio": criterio, "correcao": "Teste."}],
+        "consulta_complementar": "",
+    })
+
+
+@pytest.mark.parametrize("criterio, aprovado", [
+    ("completude", True), ("sustentacao", False), ("condicoes", False),
+    ("temporalidade", False), ("lacunas_conflitos", False),
+])
+def test_na_ultima_rodada_so_a_falta_de_detalhe_deixa_de_bloquear(criterio, aprovado):
+    cliente = Mock(model="teste")
+    cliente.complete.return_value = _reprovacao(criterio)
+    parecer = AgenteValidacao(cliente).revisar(PERGUNTA, CORRETO["itens"], TRECHOS, ultima_rodada=True)
+    assert parecer["aprovado"] is aprovado
+    assert parecer["criterios"][criterio] is aprovado
+
+
+def test_ultima_rodada_nao_libera_afirmacao_sem_apoio():
+    cliente = Mock(model="teste")
+    cliente.complete.return_value = _reprovacao("completude")
+    parecer = AgenteValidacao(cliente).revisar(PERGUNTA, INVENTADO["itens"], TRECHOS, ultima_rodada=True)
+    assert parecer["aprovado"] is False
+
+
+def test_revisor_recebe_o_que_ja_pediu():
+    cliente = Mock(model="teste")
+    cliente.complete.side_effect = [
+        json.dumps(CORRETO["itens"]), _reprovacao("condicoes"),
+        json.dumps(CORRETO["itens"]), _aprovacao(),
+    ]
+    trechos = copy.deepcopy(TRECHOS)
+    pesquisa = Mock()
+    pesquisa.pesquisar.return_value = (
+        {"trechos": trechos, "segundos": 0},
+        [RetrievedChunk(t["chunk_id"], "DOC", "Fonte", "", "", t["texto"], 0.03, 1) for t in trechos],
+    )
+    resposta, _ = FluxoDocumental(pesquisa, cliente, validacao=AgenteValidacao(cliente)).responder(PERGUNTA)
+    assert resposta.mode == "rag"
+    revisoes = [json.loads(c.args[1]) for c in cliente.complete.call_args_list if "data_atual" in c.args[1]]
+    assert "correcoes_pedidas" not in revisoes[0]
+    assert revisoes[1]["correcoes_pedidas"] == [{
+        "rodada": 1, "trecho_rascunho": "a entrada no Parque da Cidade",
+        "criterio": "condicoes", "correcao": "Teste."}]

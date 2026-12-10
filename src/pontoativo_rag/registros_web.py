@@ -18,13 +18,17 @@ def registrar(evento):
         return
     registro, inicio = atual
     etapa = {"etapa": evento["etapa"], "apos_segundos": round(perf_counter() - inicio, 3)}
-    for chave in ("modelo", "modo", "rodada", "aprovado", "segundos"):
+    for chave in ("modelo", "modo", "rodada", "aprovado", "segundos", "motivo"):
         if chave in evento:
             etapa[chave] = evento[chave]
     if "erro" in evento:
         etapa["falha"] = True
     if "parecer" in evento:
         etapa["aprovado"] = evento["parecer"].get("aprovado")
+        # Só os nomes dos critérios: o texto da resposta fica fora do registro.
+        reprovados = sorted({p["criterio"] for p in evento["parecer"].get("problemas", [])})
+        if reprovados:
+            etapa["criterios_reprovados"] = reprovados
     if "resultado" in evento:
         resultado = evento["resultado"]
         etapa["segundos"] = resultado["segundos"]
