@@ -1300,3 +1300,10 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
 .duv-programas summary { cursor: pointer; font-weight: 700; }
 .duv-programas ul { margin: .4rem 0 0; padding-left: 1.2rem; }
 .duv-programas li { margin: .15rem 0; }
+
+/* Barra de filtros do mapa: o realce de foco fica dentro do campo (não cobre o
+   rótulo "Buscar no mapa") e o texto digitado não encosta na borda. */
+.map-filterbar .fb-item input, .map-filterbar .fb-item select { padding-left: .6rem; padding-right: .6rem; border-radius: .5rem; }
+.map-filterbar .fb-search .fb-label { padding-left: .6rem; margin-bottom: .2rem; }
+.map-filterbar .fb-item input:focus-visible, .map-filterbar .fb-item select:focus-visible {
+  outline: 3px solid var(--orange); outline-offset: -3px; }
