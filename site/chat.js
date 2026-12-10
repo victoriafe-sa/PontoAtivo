@@ -236,6 +236,74 @@ function clearDuvida() {
   $("#duv-q").focus({ preventScroll: true });
 }
 
+// ---- Espera lúdica: três pessoas atravessam a faixa enquanto o assistente responde ----
+// Um jovem, um senhor de bengala e uma pessoa em cadeira de rodas, no lugar de um
+// contador de segundos. Os desenhos são decorativos (aria-hidden); o texto de status
+// continua anunciando o que acontece, sem repetir a cada segundo. Com "menos
+// movimento" (sistema ou painel de acessibilidade), eles ficam parados na faixa.
+const CAMINHADA_SVG = `
+  <svg class="pessoa jovem" viewBox="0 0 60 60" focusable="false">
+    <circle cx="30" cy="10" r="6" fill="currentColor"/>
+    <g stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none">
+      <line x1="30" y1="16" x2="30" y2="36"/>
+      <line class="braco-a" x1="30" y1="21" x2="30" y2="33"/>
+      <line class="braco-b" x1="30" y1="21" x2="30" y2="33"/>
+      <line class="perna-a" x1="30" y1="36" x2="30" y2="56"/>
+      <line class="perna-b" x1="30" y1="36" x2="30" y2="56"/>
+    </g>
+  </svg>
+  <svg class="pessoa idoso" viewBox="0 0 60 60" focusable="false">
+    <circle cx="27" cy="12" r="6" fill="currentColor"/>
+    <g stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none">
+      <line x1="28" y1="18" x2="31" y2="38"/>
+      <line x1="29" y1="24" x2="40" y2="31"/>
+      <line class="bengala" x1="41" y1="30" x2="44" y2="56"/>
+      <line class="perna-a" x1="31" y1="38" x2="31" y2="56"/>
+      <line class="perna-b" x1="31" y1="38" x2="31" y2="56"/>
+    </g>
+  </svg>
+  <svg class="pessoa cadeirante" viewBox="0 0 60 60" focusable="false">
+    <circle cx="27" cy="9" r="6" fill="currentColor"/>
+    <g stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none">
+      <line x1="27" y1="15" x2="27" y2="33"/>
+      <line x1="27" y1="33" x2="41" y2="33"/>
+      <line x1="41" y1="33" x2="43" y2="45"/>
+      <line x1="27" y1="20" x2="33" y2="31"/>
+      <line x1="20" y1="22" x2="20" y2="36"/>
+    </g>
+    <g class="roda" stroke="currentColor" stroke-width="3" fill="none">
+      <circle cx="26" cy="44" r="12"/>
+      <line x1="26" y1="32" x2="26" y2="56"/>
+      <line x1="14" y1="44" x2="38" y2="44"/>
+    </g>
+    <circle cx="46" cy="53" r="3.5" fill="currentColor"/>
+  </svg>`;
+
+function iniciarEspera(status, frases) {
+  const faixa = document.createElement("div");
+  faixa.className = "caminhada";
+  faixa.setAttribute("aria-hidden", "true");
+  faixa.innerHTML = CAMINHADA_SVG;
+  status.after(faixa);
+  let i = 0;
+  status.textContent = frases[0];
+  // Troca a frase a cada 7 s: o leitor de tela ouve o andamento sem ser inundado.
+  const troca = frases.length > 1
+    ? setInterval(() => { i = (i + 1) % frases.length; status.textContent = frases[i]; }, 7000)
+    : null;
+  return {
+    texto(novo) { status.textContent = novo; },
+    parar() { if (troca) clearInterval(troca); faixa.remove(); },
+  };
+}
+
+const FRASES_DUVIDAS = [
+  "Procurando nas fontes oficiais…",
+  "Lendo os documentos com calma…",
+  "Conferindo cada informação nas fontes…",
+  "Quase lá: revisando a resposta…",
+];
+
 // ---- Cartaz: imagem enviada junto da pergunta (agente de imagem -> Análise -> Validação) ----
 const IMAGE_TYPES = { "image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WebP" };
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -434,13 +502,10 @@ async function askCartaz(question) {
   syncDuvClear();
   let stage = "envio";
   let label = "Enviando a imagem";
-  const started = Date.now();
-  const tick = () => {
-    status.textContent = `${label}… ${Math.round((Date.now() - started) / 1000)} s (pode levar até 3 minutos)`;
-  };
+  const espera = iniciarEspera(status, [`${label}…`]);
+  const tick = () => { espera.texto(`${label}… pode levar até 3 minutos.`); };
   setCartazStep("envio", "atual");
   tick();
-  const timer = setInterval(tick, 1000);
   let finished = false;
   const handle = (event) => {
     if (event.etapa === "lendo") {
@@ -505,7 +570,7 @@ async function askCartaz(question) {
       showCartazError("A leitura do cartaz foi interrompida ou está indisponível agora. Tente de novo em instantes.");
     }
   } finally {
-    clearInterval(timer);
+    espera.parar();
     duvPending = false;
     duvController = null;
     $("#duv-answer").removeAttribute("aria-busy");
@@ -528,13 +593,7 @@ async function askDuvida(raw) {
   const { signal } = duvController;
   $(target).hidden = true;
   syncDuvClear();
-  const started = Date.now();
-  const tick = () => {
-    const seconds = Math.round((Date.now() - started) / 1000);
-    status.textContent = `Pesquisando nos documentos oficiais… ${seconds} s`;
-  };
-  tick();
-  const timer = setInterval(tick, 1000);
+  const espera = iniciarEspera(status, FRASES_DUVIDAS);
   try {
     const response = await fetch("/api/perguntar", {
       method: "POST",
@@ -558,7 +617,7 @@ async function askDuvida(raw) {
   } catch {
     if (!signal.aborted) showChatMessage("A pesquisa de dúvidas está indisponível agora. Tente de novo em instantes.", target);
   } finally {
-    clearInterval(timer);
+    espera.parar();
     duvPending = false;
     duvController = null;
     if (!signal.aborted) status.textContent = "";
@@ -574,7 +633,8 @@ async function ask(raw) {
   askPending = true;
   const seq = ++askSeq;
   $("#ask-answer").hidden = true;
-  status.textContent = "Interpretando sua pergunta…";
+  const espera = iniciarEspera(status, ["Interpretando sua pergunta…", "Procurando nas fontes oficiais…",
+    "Conferindo as informações…"]);
   const outsideScope = "Esse pedido está fora do escopo do PontoAtivo. Posso ajudar a encontrar espaços e atividades esportivas, de lazer ou de acessibilidade.";
   try {
     const response = await fetch("/api/perguntar", {
@@ -601,12 +661,13 @@ async function ask(raw) {
     } else if (result.rota === "documentos") {
       showDocumentAnswer(result);
     } else if (result.rota === "mapa") {
-      status.textContent = "Buscando no mapa…";
+      espera.texto("Buscando no mapa…");
       await searchMap(result.busca);
     }
   } catch {
     if (seq === askSeq) showChatMessage("A consulta está indisponível agora. Você pode procurar espaços usando os filtros do mapa.");
   } finally {
+    espera.parar();
     if (seq === askSeq) {
       askPending = false;
       status.textContent = "";

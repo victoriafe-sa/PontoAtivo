@@ -1245,3 +1245,44 @@ body { overflow-wrap: break-word; }
   display: grid; place-items: center; padding: 1rem; text-align: center; pointer-events: none;
   background: rgba(23, 38, 73, .55); color: #fff; font-weight: 700; font-size: 1.05rem;
 }
+
+/* ---------- Espera lúdica (aba Dúvidas, cartaz e barra do mapa) ----------
+   Três pessoas atravessam a faixa no lugar de um contador de segundos. Com
+   "menos movimento" (sistema ou painel de acessibilidade) as animações são
+   desligadas pelas regras gerais acima e cada pessoa fica parada no seu lugar. */
+.caminhada { position: relative; height: 84px; margin: .4rem 0 0; overflow: hidden;
+  border-bottom: 3px dashed var(--line); }
+.caminhada .pessoa { position: absolute; bottom: 0; width: 72px; height: 72px;
+  animation: atravessar 10s linear infinite; }
+.caminhada .jovem { left: 12%; color: var(--navy); animation-delay: -1s; }
+.caminhada .idoso { left: 45%; color: var(--green-d); animation-duration: 14s; animation-delay: -7s; }
+.caminhada .cadeirante { left: 75%; color: var(--blue); animation-duration: 11s; animation-delay: -4s; }
+@keyframes atravessar { from { left: -80px; } to { left: 100%; } }
+
+.caminhada .perna-a, .caminhada .perna-b, .caminhada .braco-a, .caminhada .braco-b {
+  transform-box: view-box; animation: passo .7s ease-in-out infinite alternate; }
+.caminhada .perna-a, .caminhada .perna-b { transform-origin: 30px 36px; }
+.caminhada .idoso .perna-a, .caminhada .idoso .perna-b { transform-origin: 31px 38px; animation-duration: 1s; }
+.caminhada .braco-a, .caminhada .braco-b { transform-origin: 30px 21px; }
+.caminhada .perna-b, .caminhada .braco-a { animation-direction: alternate-reverse; }
+@keyframes passo { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
+
+.caminhada .bengala { transform-box: view-box; transform-origin: 41px 30px;
+  animation: bengala 1s ease-in-out infinite alternate; }
+@keyframes bengala { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+
+.caminhada .roda { transform-box: view-box; transform-origin: 26px 44px;
+  animation: girar 1.2s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* Sem animação, as pernas ficam afastadas, como num passo parado. */
+body.no-motion .caminhada .perna-a { transform: rotate(18deg); }
+body.no-motion .caminhada .perna-b { transform: rotate(-18deg); }
+body.no-motion .caminhada .braco-a { transform: rotate(-28deg); }
+body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
+@media (prefers-reduced-motion: reduce) {
+  .caminhada .perna-a { transform: rotate(18deg); }
+  .caminhada .perna-b { transform: rotate(-18deg); }
+  .caminhada .braco-a { transform: rotate(-28deg); }
+  .caminhada .braco-b { transform: rotate(28deg); }
+}
