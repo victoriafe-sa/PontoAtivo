@@ -11,6 +11,9 @@ DEFAULT_EMBEDDING_MODEL = (
     "intfloat/multilingual-e5-base"
 )
 
+# Modelo de todo o sistema: mapa, documentos, Dúvidas e cartazes.
+PROVEDOR_PADRAO = "deepseek"
+
 # Limiar de abstenção (distância cosseno) calibrado para cada modelo de embeddings.
 # Cada modelo espalha as distâncias numa escala própria: no MiniLM, perguntas com
 # resposta ficam até 0,38 e sem resposta a partir de 0,46; no E5, entre 0,06 e 0,21.
@@ -89,11 +92,10 @@ class Settings:
     ollama_image_model: str = ""
     gemini_api_key: str = field(default="", repr=False)
     duvidas_simultaneas: int = 3
-    duvidas_provider: str = "principal"
-    llm_provider: str = "azure_deepseek"
-    llm_api_url: str = ""
+    llm_provider: str = PROVEDOR_PADRAO
+    llm_api_url: str = "https://api.deepseek.com"
     llm_api_key: str = field(default="", repr=False)
-    llm_api_model: str = ""
+    llm_api_model: str = "deepseek-flash"
     llm_api_timeout: float = 45.0
     llm_api_max_tokens: int = 2000
 
@@ -119,36 +121,42 @@ class Settings:
             )
 
         embedding_model = os.getenv("PONTOATIVO_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
-        provider = os.getenv("PONTOATIVO_LLM_PROVIDER", "azure_deepseek").strip().lower()
-        if provider != "azure_deepseek":
-            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser azure_deepseek.")
-        duvidas_provider = os.getenv("PONTOATIVO_DUVIDAS_PROVIDER", "principal").strip().lower()
-        if duvidas_provider != "principal":
-            raise ValueError("PONTOATIVO_DUVIDAS_PROVIDER deve ser principal.")
+        provider = (os.getenv("PONTOATIVO_LLM_PROVIDER") or PROVEDOR_PADRAO).strip().lower()
+        if provider not in {"ollama", "openai", "groq", "gemini", "deepseek", "azure_deepseek"}:
+            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq, openai, gemini, deepseek ou azure_deepseek.")
+        # Modelo padrão de cada provedor de API; PONTOATIVO_LLM_API_MODEL substitui.
+        modelo_padrao = {"groq": "openai/gpt-oss-120b",
+                         "gemini": "gemini-3.5-flash-lite"}.get(provider, "gpt-6-luna")
+        # O DeepSeek tem variáveis próprias: a chave nunca vai para outro provedor,
+        # nem a chave de outro provedor para ele.
+        deepseek = provider == "deepseek"
+        api_url = (os.getenv("PONTOATIVO_LLM_API_URL") or (
+            "https://api.groq.com/openai/v1" if provider == "groq" else "https://api.openai.com/v1")).rstrip("/")
         if provider == "azure_deepseek":
             from urllib.parse import urlsplit
-            url = os.getenv("PONTOATIVO_LLM_API_URL", "").strip().rstrip("/")
-            parsed = urlsplit(url)
-            if (parsed.scheme != "https" or not parsed.hostname or parsed.username
-                    or parsed.password or parsed.query or parsed.fragment
-                    or parsed.path != "/openai/v1"):
+            parsed = urlsplit(api_url)
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+                    or parsed.query or parsed.fragment or parsed.path != "/openai/v1"):
                 raise ValueError("Azure DeepSeek exige URL HTTPS terminada em /openai/v1, sem parâmetros.")
             if not os.getenv("PONTOATIVO_LLM_API_MODEL", "").strip():
                 raise ValueError("Informe o nome do deployment em PONTOATIVO_LLM_API_MODEL.")
         return cls(
-            duvidas_provider=duvidas_provider,
             llm_validation_model=os.getenv("PONTOATIVO_LLM_MODELO_VALIDACAO", "").strip(),
             busca_lexical=_env_bool("PONTOATIVO_BUSCA_LEXICAL", False),
             llm_simultaneas=_env_int("PONTOATIVO_LLM_SIMULTANEAS", 1),
             llm_fila=_env_int("PONTOATIVO_LLM_FILA", 4, minimum=0),
             llm_max_chamadas=_env_int("PONTOATIVO_LLM_MAX_CHAMADAS", 8),
-            llm_max_caracteres=_env_int("PONTOATIVO_LLM_MAX_CARACTERES", 24000),
+            # O limite padrão protege os 8 mil tokens do Ollama; no DeepSeek (1 milhão), ele
+            # barrava a busca complementar pedida pela Validação.
+            llm_max_caracteres=_env_int("DEEPSEEK_MAX_CARACTERES", 60000) if deepseek
+            else _env_int("PONTOATIVO_LLM_MAX_CARACTERES", 24000),
             gemini_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY", ""),
             duvidas_simultaneas=_env_int("PONTOATIVO_DUVIDAS_SIMULTANEAS", 3),
             llm_provider=provider,
-            llm_api_url=os.getenv("PONTOATIVO_LLM_API_URL", "").strip().rstrip("/"),
-            llm_api_key=os.getenv("PONTOATIVO_LLM_API_KEY", ""),
-            llm_api_model=os.getenv("PONTOATIVO_LLM_API_MODEL", "").strip(),
+            llm_api_url="https://api.deepseek.com" if deepseek else api_url,
+            llm_api_key=os.getenv("DEEPSEEK_API_KEY" if deepseek else "PONTOATIVO_LLM_API_KEY", "").strip(),
+            llm_api_model=(os.getenv("DEEPSEEK_MODEL") or "deepseek-flash") if deepseek
+            else os.getenv("PONTOATIVO_LLM_API_MODEL") or modelo_padrao,
             llm_api_timeout=_env_float("PONTOATIVO_LLM_API_TIMEOUT", 45.0),
             llm_api_max_tokens=_env_int("PONTOATIVO_LLM_API_MAX_TOKENS", 2000),
             root=project_root,
@@ -210,6 +218,11 @@ class Settings:
     def generated_dir(self) -> Path:
         """Documentos normalizados, trechos e relatório da ingestão (fora do Git)."""
         return self.rag_dir / "gerado"
+
+    @property
+    def text_model(self) -> str:
+        """Modelo que responde às perguntas no provedor escolhido."""
+        return self.ollama_model if self.llm_provider == "ollama" else self.llm_api_model
 
     @property
     def map_model(self) -> str:

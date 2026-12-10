@@ -112,3 +112,9 @@ experimentos/avaliacao-rag/comparacao_avaliacao_*.md
 experimentos/avaliacao-rag/comparacao_sem_rag_20*.md
 experimentos/avaliacao-rag/rotas_20*.md
 curadoria/data/locais.candidato.js
+
+# Índice e modelo copiados para a imagem da nuvem (docker/publicar-azure.sh).
+docker/nuvem/
+
+# Cópias do banco baixadas da Azure (dados pessoais).
+backups/

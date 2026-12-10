@@ -177,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     print("PONTOATIVO — CONSULTA INTELIGENTE")
-    mode = "recuperação sem geração" if args.sem_geracao else f"RAG com {settings.llm_api_model}"
+    mode = "recuperação sem geração" if args.sem_geracao else f"RAG com {settings.text_model}"
     print(f"Modo: {mode}. Digite 'sair' (ou Ctrl+C) para encerrar.\n")
     while True:
         try:

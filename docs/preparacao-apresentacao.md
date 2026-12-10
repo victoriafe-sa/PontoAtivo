@@ -37,7 +37,7 @@ Para comparar com um baseline, usar as mesmas perguntas e fontes, com condiçõe
 
 ## Slide 3 — Custos e decisões de arquitetura
 
-**Cenário de referência proposto:** uma instância Linux no Azure App Service, SQLite e Chroma persistentes, embeddings E5 locais e chamadas de geração ao deployment configurado. Plano B1/B2 deve ser validado por medição de memória. O [guia de implantação](implantacao-azure.md) descreve publicação de código; o [Docker Compose](docker.md) é uma alternativa de execução, não prova de deploy com contêiner.
+**Cenário de referência proposto:** uma instância Linux no Azure App Service, SQLite e Chroma persistentes, embeddings E5 locais e chamadas de geração ao deployment configurado. Plano B1/B2 deve ser validado por medição de memória. O [guia de implantação](implantacao-azure.md) descreve publicação de código; o [Docker Compose](../docker-compose.yml) é uma alternativa de execução, não prova de deploy com contêiner.
 
 | Componente | Como estimar o custo mensal | Situação |
 |---|---|---|

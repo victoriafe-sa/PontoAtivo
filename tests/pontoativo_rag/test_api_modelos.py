@@ -9,11 +9,15 @@ from pontoativo_rag.recursos import criar_cliente
 from pontoativo_rag.versionamento import rastreabilidade, salvar_manifesto
 
 
-@pytest.mark.parametrize('provider', ['ollama', 'openai', 'groq', 'gemini'])
-def test_outros_provedores_sao_recusados(monkeypatch, tmp_path, provider):
-    monkeypatch.setenv('PONTOATIVO_LLM_PROVIDER', provider)
-    with pytest.raises(ValueError, match='azure_deepseek'):
-        Settings.from_env(tmp_path)
+def test_groq_selecionado_sem_alterar_padrao_local(monkeypatch, tmp_path):
+    monkeypatch.setenv('PONTOATIVO_LLM_PROVIDER', 'groq')
+    monkeypatch.delenv('PONTOATIVO_LLM_API_MODEL', raising=False)
+    monkeypatch.delenv('PONTOATIVO_LLM_API_URL', raising=False)
+    config = Settings.from_env(tmp_path)
+    client = criar_cliente(config)
+    assert client.model == 'openai/gpt-oss-120b'
+    assert client.cliente.base_url == 'https://api.groq.com/openai/v1'
+    assert isinstance(criar_cliente(replace(config, llm_provider='ollama')).cliente, OllamaClient)
 
 
 @pytest.mark.parametrize('provider', ['groq', 'openai'])
@@ -118,6 +122,8 @@ def test_api_repete_uma_vez_quando_retry_after_cabe_no_prazo(monkeypatch):
 @pytest.mark.parametrize("statuses", [(503, 200), (503, 503), (429,)])
 def test_gemini_repete_apenas_um_503(monkeypatch, statuses):
     import httpx
+    # Sem modelo reserva: só a repetição do mesmo modelo.
+    monkeypatch.setenv("PONTOATIVO_GEMINI_FALLBACK_MODEL", "")
     from types import SimpleNamespace
     from pontoativo_rag.clientes_llm import GeminiClient, LLMUnavailable
     from pontoativo_rag.execucao import consulta
@@ -144,6 +150,67 @@ def test_gemini_repete_apenas_um_503(monkeypatch, statuses):
                     cliente.complete("sistema", "pergunta")
             assert orcamento.chamadas == len(statuses) - 1
         assert len(chamadas) == len(statuses)
+    finally:
+        cliente.close()
+
+
+def test_gemini_selecionado_como_provedor_dos_documentos(monkeypatch, tmp_path):
+    """Na nuvem a equipe usa o Gemini também fora da aba Dúvidas, sem o Groq."""
+    from pontoativo_rag.clientes_llm import GeminiClient
+
+    monkeypatch.setenv('PONTOATIVO_LLM_PROVIDER', 'gemini')
+    monkeypatch.setenv('GEMINI_API_KEY', 'chave-de-teste')
+    monkeypatch.delenv('PONTOATIVO_LLM_API_MODEL', raising=False)
+    config = Settings.from_env(tmp_path)
+    assert config.llm_provider == 'gemini'
+    assert config.llm_api_model == 'gemini-3.5-flash-lite'
+    client = criar_cliente(config)
+    assert isinstance(client.cliente, GeminiClient)
+    assert client.model == 'gemini-3.5-flash-lite'
+
+
+def test_gemini_aceita_outro_modelo_pela_variavel(monkeypatch, tmp_path):
+    monkeypatch.setenv('PONTOATIVO_LLM_PROVIDER', 'gemini')
+    monkeypatch.setenv('PONTOATIVO_LLM_API_MODEL', 'gemini-outro')
+    assert Settings.from_env(tmp_path).llm_api_model == 'gemini-outro'
+
+
+
+@pytest.mark.parametrize("statuses, sucesso", [((503, 503, 200), True), ((429, 200), True),
+                                               ((503, 503, 503), False)])
+def test_gemini_usa_modelo_reserva_dentro_do_orcamento(monkeypatch, statuses, sucesso):
+    import httpx
+    from types import SimpleNamespace
+    from pontoativo_rag.clientes_llm import GeminiClient, LLMUnavailable
+    from pontoativo_rag.execucao import consulta
+
+    monkeypatch.setenv("PONTOATIVO_GEMINI_FALLBACK_MODEL", "gemini-reserva")
+    config = SimpleNamespace(llm_api_model="gemini-principal", llm_api_timeout=10,
+                             llm_api_max_tokens=128)
+    chamadas, repeticoes = [], []
+    def enviar(request):
+        chamadas.append(request.url.path)
+        return httpx.Response(statuses[len(chamadas) - 1], json={"candidates": [
+            {"finishReason": "STOP", "content": {"parts": [{"text": "resposta"}]}}
+        ]})
+
+    cliente = GeminiClient("teste", config, registrar_retry=repeticoes.append)
+    cliente.http.close()
+    cliente.http = httpx.Client(transport=httpx.MockTransport(enviar), headers={"x-goog-api-key": "teste"})
+    monkeypatch.setattr("pontoativo_rag.clientes_llm.time.sleep", lambda _: None)
+    try:
+        with consulta() as orcamento:
+            if sucesso:
+                assert cliente.complete("sistema", "pergunta") == "resposta"
+            else:
+                with pytest.raises(LLMUnavailable):
+                    cliente.complete("sistema", "pergunta")
+        assert len(chamadas) == len(statuses)
+        assert chamadas[-1].endswith("/models/gemini-reserva:generateContent")
+        assert all("gemini-principal" in c for c in chamadas[:-1])
+        # Toda chamada além da primeira conta no orçamento da consulta.
+        assert orcamento.chamadas == len(statuses) - 1
+        assert repeticoes[-1]["modelo"] == "gemini-reserva"
     finally:
         cliente.close()
 

@@ -219,3 +219,71 @@ def test_barra_do_mapa_usa_a_api_quando_nao_ha_ollama(tmp_path, monkeypatch):
     assert chat.classify("tem vôlei perto do Gama?") == {"rota": "mapa", "busca": "quadra de vôlei no Gama"}
     assert "options" not in pedidos[0] and "schema" in pedidos[0]
     chat.close()
+
+
+def test_barra_do_mapa_usa_o_gemini_quando_ele_e_o_provedor(tmp_path, monkeypatch):
+    from pontoativo_rag import chat as chat_mod
+    from pontoativo_rag.clientes_llm import GeminiClient
+    from pontoativo_rag.configuracao import Settings
+
+    monkeypatch.setenv("PONTOATIVO_LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "chave-de-teste")
+    monkeypatch.delenv("PONTOATIVO_LLM_API_MODEL", raising=False)
+    chat = chat_mod.Chat(Settings.from_env(root=tmp_path))
+    assert isinstance(chat.model, chat_mod.ClassificadorAPI)
+    assert isinstance(chat.model.cliente.cliente, GeminiClient)
+    assert chat.model.model == "gemini-3.5-flash-lite"
+    chat.close()
+
+
+@pytest.mark.parametrize("modelos, esperado", [
+    (["gemma4:12b", "llama3.2:3b"], True),   # Ollama com o modelo de visão
+    (["llama3.2:3b"], False),                 # Ollama sem o modelo
+    (None, False),                            # sem Ollama (ex.: Azure)
+])
+def test_leitura_de_cartaz_so_com_ollama_e_modelo_de_visao(tmp_path, monkeypatch, modelos, esperado):
+    import httpx
+
+    from pontoativo_rag import chat as chat_mod
+    from pontoativo_rag.configuracao import Settings
+
+    monkeypatch.setenv("PONTOATIVO_OLLAMA_MODEL_IMAGEM", "gemma4:12b")
+    consultas = []
+
+    def get(url, **kwargs):
+        consultas.append(url)
+        if modelos is None:
+            raise httpx.ConnectError("sem Ollama")
+        return httpx.Response(200, json={"models": [{"name": nome} for nome in modelos]})
+
+    monkeypatch.setattr(httpx, "get", get)
+    chat = chat_mod.Chat(Settings.from_env(root=tmp_path))
+    assert chat.leitura_cartaz() is esperado
+    assert chat.leitura_cartaz() is esperado
+    assert len(consultas) == 1  # o resultado fica guardado; não consulta a cada visita
+    assert consultas[0].endswith("/api/tags")
+    chat.close()
+
+
+def test_teto_do_servidor_tem_mensagem_propria():
+    """Com o modelo pago, o teto diário do servidor não deve culpar a rede da pessoa."""
+    limite = Limite(5, 60, "Muitas desta rede.", global_max=1, global_janela=86400,
+                    mensagem_global="Limite diário do servidor atingido.", relogio=lambda: 0.0)
+    limite.conferir("1.1.1.1")
+    with pytest.raises(ApiError) as erro:
+        limite.conferir("2.2.2.2")
+    assert str(erro.value) == "Limite diário do servidor atingido."
+
+
+def test_perguntas_e_cartazes_tem_teto_diario_configuravel(monkeypatch):
+    from pontoativo_rag.limites import limites_padrao
+
+    limites = limites_padrao()
+    assert (limites["perguntar"].global_max, limites["perguntar"].global_janela) == (600, 86400)
+    assert (limites["imagem"].global_max, limites["imagem"].global_janela) == (100, 86400)
+    monkeypatch.setenv("PONTOATIVO_LIMITE_DIARIO_PERGUNTAS", "50")
+    monkeypatch.setenv("PONTOATIVO_LIMITE_DIARIO_CARTAZES", "5")
+    limites = limites_padrao()
+    assert limites["perguntar"].global_max == 50 and limites["imagem"].global_max == 5
+    monkeypatch.setenv("PONTOATIVO_LIMITE_DIARIO_PERGUNTAS", "0")  # 0 desliga o teto
+    assert limites_padrao()["perguntar"].global_max is None

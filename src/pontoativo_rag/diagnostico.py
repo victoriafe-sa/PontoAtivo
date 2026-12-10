@@ -91,11 +91,25 @@ def _check_ollama(settings: Settings) -> CheckResult:
     )
 
 
+def _check_modelo(settings: Settings) -> CheckResult:
+    """Confere o modelo configurado; nas APIs, só se há chave, sem gastar chamadas."""
+    if settings.llm_provider == "ollama":
+        return _check_ollama(settings)
+    variavel = {"deepseek": "DEEPSEEK_API_KEY", "gemini": "GEMINI_API_KEY"}.get(
+        settings.llm_provider, "PONTOATIVO_LLM_API_KEY")
+    chave = settings.gemini_api_key if settings.llm_provider == "gemini" else settings.llm_api_key
+    return CheckResult(
+        name=settings.llm_provider,
+        ok=bool(chave),
+        detail="chave configurada" if chave else f"preencha {variavel} no .env",
+    )
+
+
 def run_diagnostics(
     settings: Settings,
     *,
     dependency_names: Iterable[str] = REQUIRED_DEPENDENCIES,
-    ollama_checker: Callable[[Settings], CheckResult] = _check_ollama,
+    ollama_checker: Callable[[Settings], CheckResult] = _check_modelo,
 ) -> DiagnosticReport:
     """Inspeciona o ambiente sem importar modelos ou bancos vetoriais."""
     python_ok = sys.version_info >= (3, 11)
@@ -133,8 +147,7 @@ def run_diagnostics(
             )
         )
 
-    checks.append(CheckResult(name="azure_deepseek", ok=bool(settings.llm_api_key.strip()),
-                              detail="configuração presente" if settings.llm_api_key.strip() else "configure PONTOATIVO_LLM_API_KEY"))
+    checks.append(ollama_checker(settings))
     return DiagnosticReport(tuple(checks))
 
 

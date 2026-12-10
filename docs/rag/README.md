@@ -2,8 +2,8 @@
 
 O assistente do PontoAtivo responde perguntas sobre esporte e acessibilidade no
 DF a partir de 28 documentos oficiais. Ele busca os trechos mais próximos da
-pergunta (embeddings multilingual-E5 no Chroma), gera a resposta com o Gemma 4
-pelo Ollama e cita as fontes; quando os trechos não bastam, diz que não sabe.
+pergunta (embeddings multilingual-E5 no Chroma), gera a resposta com o DeepSeek
+e cita as fontes; quando os trechos não bastam, diz que não sabe.
 
 ## Por onde começar
 

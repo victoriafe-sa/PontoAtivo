@@ -1,11 +1,8 @@
 # Publicar o PontoAtivo na Azure (conta de estudante)
 
-Para a imagem Docker e suas diferenças, consulte [Execução com Docker](docker.md).
-Este guia trata do deploy de código, não da imagem.
-
 Guia para subir o servidor (`pontoativo_rag.web`) no **Azure App Service para Linux**,
 usando o crédito do Azure for Students. O site, o mapa, as contas, os encontros e a
-aba Dúvidas funcionam na nuvem. A leitura de cartazes está desativada.
+aba Dúvidas funcionam na nuvem. Com o DeepSeek, a leitura de cartazes também.
 
 ## 1. Escolha do plano
 
@@ -45,10 +42,8 @@ As chaves ficam **só aqui**, nunca no Git. Troque `SEU-APP` pelo nome do aplica
 | `PONTOATIVO_PROXY_CONFIAVEL` | `1` | Lê o IP real da pessoa no `X-Forwarded-For` da Azure (limites e login) |
 | `PONTOATIVO_ENCONTROS_DB` | `/home/data/encontros.sqlite3` | Banco fora do código; `/home` sobrevive a reinícios |
 | `HF_HOME` | `/home/cache/huggingface` | Guarda o modelo de embeddings entre reinícios |
-| `PONTOATIVO_LLM_PROVIDER` | `azure_deepseek` | Provedor do mapa e dos documentos |
-| `PONTOATIVO_LLM_API_URL` | URL HTTPS do recurso terminada em `/openai/v1/` | Endpoint Azure |
-| `PONTOATIVO_LLM_API_MODEL` | nome exato do deployment | Modelo DeepSeek |
-| `PONTOATIVO_LLM_API_KEY` | chave do recurso Azure | Autenticação |
+| `PONTOATIVO_LLM_PROVIDER` | `deepseek` | Modelo de todo o sistema ([modelos](modelos.md)) |
+| `DEEPSEEK_API_KEY` | chave do DeepSeek | Mapa, documentos, Dúvidas e cartazes |
 | `PONTOATIVO_ORS_API_KEY` | chave do openrouteservice | Rotas a pé e de cadeira de rodas (opcional) |
 | `PONTOATIVO_ADMIN_PASSWORD` | senha de 8 a 64 caracteres | Conta admin (opcional) |
 | `PIP_EXTRA_INDEX_URL` | `https://download.pytorch.org/whl/cpu` | Instala o PyTorch só para CPU (bem menor) |
@@ -80,6 +75,97 @@ Acompanhe em *Monitoramento* → *Fluxo de log*. O site estará em
 - Criar conta, entrar, trocar senha e excluir conta funcionam.
 - A resposta de `/api/me` traz `strict-transport-security` (só aparece com a origem HTTPS).
 
+## Alternativa: imagem Docker
+
+É o caminho em uso desde 08/12/2026. A imagem já leva o índice do RAG e o modelo
+E5, então o app sobe em segundos, sem instalar dependências nem gerar o índice na
+Azure. Os scripts ficam em [`docker/`](../docker/).
+
+### Recursos criados (Brazil South)
+
+| Recurso | Nome | Custo (crédito do Azure for Students) |
+|---|---|---|
+| Grupo de recursos | `pontoativo-rg` | — |
+| Registro de imagens (ACR Basic) | `pontoativo` | ~US$ 0,17 por dia, sempre |
+| Plano do App Service | `pontoativo-plano` | B1: ~US$ 0,02 por hora; F1: gratuito |
+| Aplicativo Web (contêiner) | `pontoativo` → https://pontoativo.azurewebsites.net | incluído no plano |
+
+O Azure for Students não tem cartão: quando o crédito acaba, os serviços param e
+nada é cobrado. O saldo aparece em
+https://www.microsoftazuresponsorships.com/balance.
+
+### Azure CLI
+
+O login por código (`az login --use-device-code`) é recusado pelos padrões de
+segurança da conta (erro `AADSTS530035`). Use o login pelo navegador. Sem
+permissão para o Homebrew, instale o CLI só para o seu usuário:
+
+```bash
+python3 -m venv ~/.azure-cli-venv
+~/.azure-cli-venv/bin/pip install azure-cli
+~/.azure-cli-venv/bin/az login --tenant <ID-DO-DIRETORIO>
+```
+
+O ID do diretório aparece no portal em *Microsoft Entra ID* → *Visão geral* ("ID do locatário") ou na mensagem de erro do login por código.
+Os scripts usam o `az` do sistema ou, se não houver, o de `~/.azure-cli-venv`.
+
+### Uso do dia a dia
+
+| Comando | O que faz |
+|---|---|
+| `./docker/azure-app.sh ligar` | Plano B1 e app ligado; espera o site responder |
+| `./docker/azure-app.sh pausar` | App parado e plano F1 (gratuito) |
+| `./docker/azure-app.sh estado` | Mostra o estado do app e do plano |
+| `./docker/publicar-azure.sh` | Compila a versão atual da pasta, envia e liga o app |
+| `./docker/azure-chaves.sh` | Envia as chaves preenchidas no `.env` local, sem mostrá-las |
+| `./docker/backup-azure.sh` | Baixa o banco de contas para `backups/` (app ligado) |
+
+**Parar o app não economiza crédito:** o plano B1 cobra enquanto existir. Use
+`pausar`, que também rebaixa o plano para o F1. O F1 não comporta o app (1 GB de
+memória; o app usa ~1,2 GB), por isso `ligar` volta para o B1.
+
+### Configurações do app
+
+Já definidas na Azure: `WEBSITES_PORT=8766`,
+`WEBSITES_ENABLE_APP_SERVICE_STORAGE=true` (mantém `/home`),
+`WEBSITES_CONTAINER_START_TIME_LIMIT=600`,
+`PONTOATIVO_ENCONTROS_DB=/home/data/encontros.sqlite3`,
+`PONTOATIVO_PUBLIC_ORIGIN=https://pontoativo.azurewebsites.net`,
+`PONTOATIVO_PROXY_CONFIAVEL=1`, `PONTOATIVO_LLM_PROVIDER=gemini` (**ainda do modelo
+antigo**: para o DeepSeek, envie a `DEEPSEEK_API_KEY` e troque o valor para `deepseek`),
+`PONTOATIVO_BACKUP_DIR=/home/data/backups` e `PONTOATIVO_BACKUP_MANTER=7` (backup
+diário do banco, sete cópias). As chaves da tabela da seção 3 entram com
+`./docker/azure-chaves.sh`.
+
+A **verificação de saúde** do App Service consulta `/api/servicos`; depois de 5
+falhas seguidas (`WEBSITE_HEALTHCHECK_MAXPINGFAILURES=5`) a Azure reinicia o app.
+
+Comportamentos do servidor que importam na nuvem:
+
+- **Aquecimento:** ao subir, o servidor carrega o modelo de embeddings em segundo
+  plano (`PONTOATIVO_AQUECER=0` desliga). A primeira pergunta não espera mais o
+  carregamento, e os fluxos da aba Dúvidas e da barra do mapa usam uma única cópia
+  do modelo (~1,1 GB), o que cabe no B1.
+- **Modelo reserva do Gemini:** se o `gemini-3.5-flash-lite` responder 503 duas
+  vezes ou 429, o servidor tenta uma vez o `gemini-3.1-flash-lite`
+  (`PONTOATIVO_GEMINI_FALLBACK_MODEL`; vazio desliga).
+- **Leitura de cartazes:** o site só mostra o botão de imagem quando o servidor
+  alcança o Ollama com o modelo de visão. Com o DeepSeek, basta a chave.
+
+### Publicar uma versão nova
+
+Depois de um `git pull`, rode `./docker/publicar-azure.sh`. Se as fontes em
+`dados/rag/` mudaram, ele refaz a ingestão no computador antes de compilar. A
+compilação para `linux/amd64` num Mac com Apple Silicon usa emulação e leva
+alguns minutos. A imagem tem ~4,5 GB, e cada versão enviada ocupa espaço no
+registro (US$ 0,10 por GB ao mês); apague versões antigas pelo portal se
+acumularem.
+
+O tamanho da imagem (~4,5 GB) vem do PyTorch para CPU (~1 GB), das bibliotecas
+(~0,9 GB) e do modelo E5 (~1,1 GB). Reduzir de verdade exigiria comprimir ou trocar
+o modelo de embeddings, o que muda os vetores, obriga a refazer o índice e a
+avaliação de qualidade.
+
 ## Segurança que já vem no servidor
 
 - **Compressão gzip** dos arquivos do site: o primeiro acesso cai de ~9,5 MB para ~0,9 MB.
@@ -102,100 +188,31 @@ Acompanhe em *Monitoramento* → *Fluxo de log*. O site estará em
 
 ## Limitações
 
-- **Leitura de cartazes:** desativada.
-- **Backup:** o SQLite fica em `/home/data`. Baixe uma cópia de vez em quando pelo
-  *Kudu* (`https://SEU-APP.scm.azurewebsites.net` → *Debug console*).
+- **Leitura de cartazes:** com o DeepSeek, funciona na nuvem. Nos demais provedores usa
+  um modelo de visão no Ollama, que não roda no App Service: na nuvem o botão de imagem fica escondido. Para mostrar essa função na
+  apresentação, rode o servidor no computador com Ollama.
+- **Backup:** o SQLite fica em `/home/data`, com cópias diárias em
+  `/home/data/backups`. Essas cópias ficam no mesmo App Service: para ter uma cópia
+  fora dele, rode `./docker/backup-azure.sh` de vez em quando.
+- **Aba Dúvidas com o Gemini:** na avaliação de 08/12/2026 (18 perguntas, fluxo de
+  agentes), 7 das 13 perguntas respondíveis receberam resposta, todas citando a
+  fonte certa e sem afirmações sem apoio; as outras 6 foram recusadas pela
+  validação e mostraram só os trechos. As 5 perguntas sem resposta nas fontes
+  tiveram abstenção correta. O portão de qualidade não passou (recusas, recall de
+  0,897 contra o mínimo de 0,90 e a métrica de cobertura de citações, que fica em
+  0 no fluxo de agentes).
 - **Notificações de clima (Web Push):** opcionais; exigem o extra `push` e uma chave
   VAPID fora de `site/` (veja `docs/rag/como-rodar.md`).
 
-## Avaliação experimental do DeepSeek
+## Alternativa experimental: Azure DeepSeek
 
-A branch `codex/testes-deepseek-azure` oferece um perfil `azure_deepseek`
-para Chat Completions pela API v1 do Azure. Isso prepara a integração; não
-certifica a qualidade ou disponibilidade de uma versão específica do modelo.
-
-No portal Foundry, abra o deployment em **Models + endpoints** e consulte
-**Consume / View code**. Copie a URL do recurso, o nome exato do deployment e a
-chave para o `.env` local (ou para as configurações do App Service). Não versione
-chaves. Se não houver deployment, confirme primeiro disponibilidade, região,
-permissões e cota da assinatura. O perfil implementado usa autenticação por
-chave; recursos que exigem Entra ID precisam de outro fluxo de autenticação.
-
-```dotenv
-PONTOATIVO_LLM_PROVIDER=azure_deepseek
-PONTOATIVO_LLM_API_URL=https://SEU-RECURSO.openai.azure.com/openai/v1/
-PONTOATIVO_LLM_API_MODEL=NOME-EXATO-DO-DEPLOYMENT
-PONTOATIVO_LLM_API_KEY=CHAVE-DO-RECURSO
-PONTOATIVO_DUVIDAS_PROVIDER=principal
-```
-
-O endpoint deve terminar em `/openai/v1`, sem `api-version`. O nome do deployment
-não é necessariamente o nome comercial do modelo. Consulte os
-[endpoints oficiais do Azure](https://learn.microsoft.com/en-us/azure/ai-studio/ai-services/concepts/endpoints).
-O adaptador envia `max_tokens` e usa `json_object`, incluindo o esquema no prompt;
-não envia `store` nem `reasoning_effort`. JSON válido não garante aderência ao
-esquema: as validações de domínio dos agentes continuam necessárias.
-
-Para testar, no ambiente virtual do projeto:
-
-```bash
-python -m pytest -m 'not integration'
-python -m ruff check src tests
-python -m mypy
-# Requer endpoint e chave; faz chamadas reais com possível cobrança:
-PONTOATIVO_TESTAR_DEEPSEEK=1 python -m pytest tests/pontoativo_rag/test_deepseek_integration.py -q
-# Requer também índice vetorial e embeddings disponíveis:
-python -m pontoativo_rag.avaliacao --fluxo agentes --verificar-qualidade --rotulo deepseek-azure
-```
-
-Execute a mesma avaliação com o provedor anterior e compare os relatórios em
-`experimentos/avaliacao-rag`: qualidade das citações, abstenção, respostas em
-português, falhas de estrutura e latência. Teste ainda no site a busca do mapa e
-a aba Dúvidas; faça carga concorrente dentro da cota contratada. O smoke test real
-verifica texto e extração JSON, não substitui a avaliação RAG nem o teste de carga.
-
-A leitura de cartazes está desativada; embeddings continuam no E5. Nenhuma mudança de deploy é automática.
-
-### Entrega para quem finalizar o deploy — 08/12/2026
-
-Branch de trabalho: `codex/testes-deepseek-azure`. As alterações devem ser
-commitadas e enviadas antes de outra pessoa obtê-las pelo Git. Os arquivos
-`PLANO.md` e `PLANO-APRESENTACAO.md` já tinham alterações anteriores, fora deste
-experimento; revise-os separadamente ao preparar o commit.
-
-**Validação local realizada, sem Azure:**
-
-- Regressão após a adaptação: 576 testes passaram e 6 testes de integração foram
-  desmarcados; 10 subtestes passaram.
-- Rechecagem básica: 136 testes de configuração, cliente HTTP, agentes e controle
-  de execução passaram; 8 subtestes passaram.
-- Curadoria: 67 testes passaram na rechecagem local.
-- Ruff e mypy passaram (mypy cobre os três arquivos configurados no projeto).
-- O cliente Azure foi exercitado com respostas HTTP simuladas: endpoint v1,
-  autenticação, payload, listas JSON e rejeição de respostas inválidas.
-- A seleção do provedor de Dúvidas foi testada com pipeline simulado.
-- Não houve inferência real com DeepSeek. Esses resultados não medem qualidade,
-  custo ou latência do modelo. Testes JavaScript continuam pendentes nesta máquina
-  por ausência de Node.js.
-
-**Checklist para o responsável pelo Azure:**
-
-- [ ] Confirmar versão disponível, nome do deployment, região, cota e autenticação
-  por chave; configurar as cinco variáveis do exemplo acima em ambiente de teste.
-- [ ] Executar o smoke real com `PONTOATIVO_TESTAR_DEEPSEEK=1` (comando acima).
-  Um teste ignorado não conta como aprovação; erros 401/403, 404, 429 ou de
-  parâmetros precisam ser resolvidos antes de continuar.
-- [ ] Gerar/verificar o índice RAG e executar a avaliação com `--fluxo agentes
-  --verificar-qualidade --rotulo deepseek-azure`. Comparar com uma execução do
-  provedor anterior sobre as mesmas perguntas, fontes e índice.
-- [ ] Conferir manualmente português, citações, respostas sem informação suficiente
-  e extrações JSON. Registrar modelo/deployment, resultado, duração e consumo
-  informado pelo provedor, sem registrar chaves ou dados pessoais.
-- [ ] No site de teste, conferir mapa, Dúvidas, criação/login de conta e encontros;
-  testar pedidos simultâneos e tratamento de indisponibilidade/cota.
-- [ ] Executar `node --test tests/javascript/*.mjs` e os checks JavaScript do CI
-  em uma máquina com Node.js.
-- [ ] Definir a solução de visão antes de oferecer cartazes na nuvem: este perfil
-  não substitui o Ollama com visão nem o modelo E5 de embeddings.
-- [ ] Aprovar a migração somente após os testes reais; em caso de regressão,
-  restaurar o provedor anterior e `PONTOATIVO_DUVIDAS_PROVIDER=gemini`.
+Para usar um deployment Azure para o mapa e a aba Dúvidas, configure
+`PONTOATIVO_LLM_PROVIDER=azure_deepseek`, `PONTOATIVO_LLM_API_URL` com a
+URL HTTPS do recurso terminada em `/openai/v1/`, `PONTOATIVO_LLM_API_MODEL`
+com o nome exato do deployment e `PONTOATIVO_LLM_API_KEY` com a chave.
+O adaptador usa Chat Completions e JSON sem esquema obrigatório; a validação
+dos agentes continua necessária. Nesse perfil a leitura de cartazes usa o
+modelo de visão local, como nos outros provedores que não são DeepSeek direto.
+A integração exige verificação real de compatibilidade e qualidade antes do deploy.
+O teste opcional `PONTOATIVO_TESTAR_DEEPSEEK=1 python -m pytest
+tests/pontoativo_rag/test_deepseek_integration.py` faz chamadas pagas.

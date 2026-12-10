@@ -70,7 +70,7 @@ def main():
     registro = {
         "executado_em": datetime.now(ZoneInfo("America/Sao_Paulo")).isoformat(),
         "simulado": False,
-        "modelo": settings.ollama_model,
+        "modelo": settings.text_model,
         "embedding": settings.embedding_model,
         "eventos": eventos,
         "resposta": resposta.to_dict(),

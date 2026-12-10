@@ -401,6 +401,24 @@ function initMap() {
   map.createPane(SAFETY_PANE).style.zIndex = "450";
   map.on("focus", () => map.scrollWheelZoom.enable());
   map.on("blur", () => map.scrollWheelZoom.disable());
+  // O mapa ocupa quase a janela: depois de um clique nele, a rodinha daria zoom
+  // até a pessoa clicar fora, e a página parecia travada. Ao sair com o mouse,
+  // a rolagem volta para a página; um novo clique no mapa religa o zoom.
+  map.on("mouseout", () => map.scrollWheelZoom.disable());
+  map.on("mousedown", () => map.scrollWheelZoom.enable());
+  // No celular o mapa ocupa quase a tela: com um dedo, a página rola; com dois,
+  // o mapa se move e aproxima (o Leaflet desloca o mapa durante a pinça).
+  if (L.Browser.mobile) {
+    map.dragging.disable();
+    const container = map.getContainer();
+    let avisoTimer = null;
+    container.addEventListener("touchmove", (e) => {
+      if (e.touches.length !== 1) return;
+      container.classList.add("map-aviso-dois-dedos");
+      clearTimeout(avisoTimer);
+      avisoTimer = setTimeout(() => container.classList.remove("map-aviso-dois-dedos"), 1500);
+    }, { passive: true });
+  }
   cluster = L.markerClusterGroup
     ? L.markerClusterGroup({ chunkedLoading: true, showCoverageOnHover: false, maxClusterRadius: 45, disableClusteringAtZoom: 16 })
     : L.layerGroup();
@@ -439,8 +457,14 @@ function loadSafetyLayer() {
         polygon.bindPopup(`<strong>${esc(p.nome)}</strong><p>${p.taxa_100mil == null ? "Sem dado comparável nesta RA." : `${esc(p.taxa_100mil)} ocorrências por 100 mil moradores (${esc(p.ano)}). ${p.alerta ? "Acima do limiar de alerta." : "Abaixo do limiar de alerta; não significa ausência de risco."}`}</p><p>Indicador anual por RA: C.V.L.I., roubo a transeunte e estupro. Não mede risco individual nem tem recorte por mulheres.</p><p>SSP-DF / IPEDF; limites IDE-DF. Consulta: ${esc(data.consultado_em)}.</p><p>${esc(data.observacao)}</p>`);
       },
     });
-    // No celular a caixa das camadas começa fechada (ícone de camadas) para não cobrir o topo do mapa.
-    const controls = L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {collapsed: matchMedia("(max-width: 760px)").matches}).addTo(map);
+    // Caixa minimalista no canto inferior esquerdo (recolhida por padrão para não cobrir o mapa nem balões).
+    const controls = L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {position: "bottomleft", collapsed: true}).addTo(map);
+    const controlsContainer = controls.getContainer();
+    if (controlsContainer) {
+      controlsContainer.classList.add("safety-layers-minimal");
+      const toggle = controlsContainer.querySelector(".leaflet-control-layers-toggle");
+      if (toggle) toggle.setAttribute("title", "Camadas de segurança (SSP-DF)");
+    }
     const indicadores = [
       {arquivo: "violencia-domestica-ras", titulo: "Violência doméstica e familiar", cor: "#7c3aed", tom: "Roxo",
         limites: [300, 1000], contexto: "Registros no recorte da Lei Maria da Penha."},
@@ -653,7 +677,18 @@ fetch("/api/servicos", { headers: { Accept: "application/json" } })
   .then((d) => {
     rotasDisponiveis = Boolean(d.rotas);
     const privacy = document.getElementById("duv-privacy");
-    if (privacy && d.duvidas_provedor && d.duvidas_provedor !== "ollama") privacy.textContent = "As perguntas e os trechos das fontes são enviados ao provedor de IA externo. Não inclua dados pessoais ou sensíveis.";
+    if (privacy && d.duvidas_provedor && d.duvidas_provedor !== "ollama") privacy.textContent = d.duvidas_provedor === "deepseek"
+      ? "As perguntas, os trechos das fontes e as imagens de cartazes são enviados ao DeepSeek, um serviço de IA da China. Não inclua dados pessoais ou sensíveis."
+      : "As perguntas e os trechos das fontes são enviados ao provedor de IA externo. Não inclua dados pessoais ou sensíveis.";
+    // Sem modelo de visão no servidor (ex.: na nuvem), a leitura de cartazes some
+    // em vez de falhar depois do envio da imagem.
+    if (d.leitura_cartaz === false) {
+      window.PA_SEM_CARTAZ = true;
+      for (const id of ["duv-attach", "duv-img-hint"]) {
+        const el = document.getElementById(id);
+        if (el) el.hidden = true;
+      }
+    }
   })
   .catch(() => {});
 

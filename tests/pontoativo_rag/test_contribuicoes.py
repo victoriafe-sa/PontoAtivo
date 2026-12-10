@@ -65,3 +65,21 @@ def test_limita_envios(smtp):
         c.enviar_contribuicao(DADOS, "ip")
     assert erro.value.status == 429
     assert smtp.call_count == 3
+
+
+def test_sem_credencial_guarda_no_banco_com_limite(monkeypatch, smtp, tmp_path):
+    """Sem a senha do Gmail (ex.: na Azure), a contribuição fica no banco do servidor."""
+    from pontoativo_rag.persistencia import Database
+
+    monkeypatch.delenv("PONTOATIVO_GMAIL_APP_PASSWORD")
+    db = Database(tmp_path / "contas.sqlite3")
+    for _ in range(3):
+        c.enviar_contribuicao(DADOS, "ip", db=db)
+    with pytest.raises(ApiError) as erro:
+        c.enviar_contribuicao(DADOS, "ip", db=db)
+    assert erro.value.status == 429
+    with db.transaction() as conn:
+        linhas = conn.execute("SELECT perfil, email, local, message FROM site_contributions").fetchall()
+    assert [tuple(linha) for linha in linhas] == [
+        (DADOS["perfil"], DADOS["email"], DADOS["local"], DADOS["message"])] * 3
+    smtp.assert_not_called()

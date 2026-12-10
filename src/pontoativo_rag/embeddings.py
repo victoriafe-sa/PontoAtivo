@@ -13,19 +13,45 @@ def _default_factory(model_name: str):
     return SentenceTransformer(model_name)
 
 
+# Um modelo por nome no processo: os fluxos da aba Dúvidas e da barra do mapa
+# têm recuperadores separados, e o E5 (~1,1 GB) não cabe duas vezes na memória
+# de um servidor pequeno. A trava é por modelo, compartilhada pelos provedores.
+_MODELOS: dict[str, Any] = {}
+_TRAVAS: dict[str, Lock] = {}
+_TRAVA_GERAL = Lock()
+
+
+def _trava_do_modelo(model_name: str) -> Lock:
+    with _TRAVA_GERAL:
+        return _TRAVAS.setdefault(model_name, Lock())
+
+
+def _modelo_compartilhado(model_name: str):
+    # Chamado com a trava do modelo já obtida pelo provedor.
+    if model_name not in _MODELOS:
+        _MODELOS[model_name] = _default_factory(model_name)
+    return _MODELOS[model_name]
+
+
+def aquecer(model_name: str) -> None:
+    """Carrega o modelo antes da primeira pergunta (o servidor chama ao iniciar)."""
+    EmbeddingProvider(model_name).encode_query(["aquecimento"])
+
+
 class EmbeddingProvider:
     def __init__(
         self,
         model_name: str,
         *,
         batch_size: int = 32,
-        model_factory: Callable[[str], Any] = _default_factory,
+        model_factory: Callable[[str], Any] | None = None,
     ) -> None:
         self.model_name = model_name
         self.batch_size = batch_size
-        self._model_factory = model_factory
+        compartilhado = model_factory is None
+        self._model_factory = _modelo_compartilhado if compartilhado else model_factory
         self._model = None
-        self._lock = Lock()
+        self._lock = _trava_do_modelo(model_name) if compartilhado else Lock()
 
     def encode_query(self, texts: Sequence[str]) -> list[list[float]]:
         return self._encode(texts, "query")

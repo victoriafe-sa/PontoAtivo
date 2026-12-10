@@ -25,13 +25,13 @@ flowchart LR
     CHAT --> AG[Fluxo documental de agentes]
     AG --> REC[Recuperação e embeddings E5]
     REC --> VEC[(Chroma local)]
-    AG --> LLM[Azure DeepSeek configurado]
+    AG --> LLM[Provedor de linguagem configurado]
     AG --> LOG[Registros de execução]
     FONTES[Fontes e catálogo] --> ING[Ingestão: leitura, divisão e embeddings]
     ING --> VEC
 ```
 
-O servidor e os serviços de domínio compartilham o mesmo processo. A interface usa a base de locais disponível no site; a consulta documental usa um índice separado. O Compose existente define um serviço web e volumes para banco, índice, arquivos gerados e cache de modelos. Não há neste desenho uma fila ou serviços independentes já implantados. A leitura de cartazes está desativada no `Chat.poster`, apesar de haver código e documentação histórica sobre multimodalidade.
+O servidor e os serviços de domínio compartilham o mesmo processo. A interface usa a base de locais disponível no site; a consulta documental usa um índice separado. O Compose existente define um serviço web e volumes para banco, índice, arquivos gerados e cache de modelos. Não há neste desenho uma fila ou serviços independentes já implantados. A leitura de cartazes usa o DeepSeek quando selecionado ou um modelo de visão local nos demais perfis.
 
 | Responsabilidade | Implementação de referência |
 |---|---|

@@ -1,16 +1,21 @@
 """Serviço de chat independente do transporte HTTP."""
 import json
 import re
+import time
 import unicodedata
 from dataclasses import replace
 from threading import Lock
+from . import metricas
 from .agentes.imagem import MAX_BYTES
 from .agentes.interpretacao import AgenteInterpretacao
 from .execucao import limitar_consulta
+from .recursos import controlar_cliente
+from .geracao import OllamaClient
 from .moderacao import termo_improprio
 from .registros_web import registrar, registrar_web
 
 ROUTES = ("mapa", "documentos", "duvidas", "fora_escopo", "esclarecer")
+MODELO_DUVIDAS = "gemini-3.5-flash-lite"
 # "locais": barra do mapa (locais, acessibilidade e horários).
 # "duvidas": barra da aba Dúvidas, que vai direto aos documentos.
 FOCOS = ("locais", "duvidas")
@@ -95,6 +100,8 @@ class ClassificadorAPI:
 
     def __init__(self, settings):
         from .recursos import criar_cliente
+        if settings.llm_provider == "gemini" and not settings.llm_api_model:
+            settings = replace(settings, llm_api_model="gemini-3.5-flash-lite")
         self.cliente = criar_cliente(settings)
         self.model = self.cliente.model
 
@@ -110,12 +117,50 @@ class ClassificadorAPI:
 class Chat:
     def __init__(self, settings):
         self.settings = settings
-        self.model = ClassificadorAPI(settings)
+        # Só classifica as perguntas da barra do mapa: pode ser um modelo menor e
+        # mais rápido (PONTOATIVO_OLLAMA_MODEL_MAPA). As respostas com documentos
+        # usam PONTOATIVO_OLLAMA_MODEL, pelo pipeline do RAG.
+        if settings.llm_provider == "ollama":
+            self.model = controlar_cliente(OllamaClient(
+                settings.ollama_base_url,
+                settings.map_model,
+                settings.ollama_timeout_seconds,
+                keep_alive=settings.ollama_keep_alive,
+            ), settings)
+        else:
+            # A barra do mapa usa o mesmo provedor de API dos documentos (por padrão,
+            # o DeepSeek), já com fila e limites.
+            self.model = ClassificadorAPI(settings)
         self.pipeline = None
         self.pipeline_mapa = None
         self.lock = Lock()
         self.poster_agents = None
         self.poster_lock = Lock()
+        self._cartaz = None  # (momento, disponível) da última verificação
+
+    def leitura_cartaz(self):
+        """True se o Ollama responde e tem o modelo de visão; guardado por 60 s.
+
+        A leitura de cartazes usa um modelo de visão no Ollama, que não existe na
+        nuvem: sem ele, o site esconde o botão de imagem em vez de falhar.
+        """
+        import httpx
+
+        if self.settings.llm_provider == "deepseek":
+            return bool(self.settings.llm_api_key)
+        agora = time.monotonic()
+        if self._cartaz is not None and agora - self._cartaz[0] < 60:
+            return self._cartaz[1]
+        modelo = self.settings.image_model
+        try:
+            resposta = httpx.get(f"{self.settings.ollama_base_url}/api/tags", timeout=1.5)
+            nomes = {m.get("name") for m in resposta.json().get("models", [])} \
+                if resposta.status_code == 200 else set()
+            disponivel = modelo in nomes or f"{modelo}:latest" in nomes
+        except (httpx.HTTPError, ValueError, AttributeError):
+            disponivel = False
+        self._cartaz = (agora, disponivel)
+        return disponivel
 
     def close(self):
         clientes = [self.model]
@@ -187,8 +232,10 @@ class Chat:
         with self.lock:
             if route == "duvidas":
                 if self.pipeline is None:
-                    settings = replace(self.settings,
-                                       llm_simultaneas=self.settings.duvidas_simultaneas)
+                    settings = replace(self.settings, llm_simultaneas=self.settings.duvidas_simultaneas)
+                    if settings.llm_provider not in {"deepseek", "azure_deepseek"}:
+                        settings = replace(settings, llm_provider="gemini",
+                                           llm_api_model=MODELO_DUVIDAS, llm_validation_model="")
                     self.pipeline = criar_fluxo_documental(settings)
                 pipeline = self.pipeline
             else:
@@ -196,6 +243,9 @@ class Chat:
                     self.pipeline_mapa = criar_fluxo_documental(self.settings)
                 pipeline = self.pipeline_mapa
         answer, _ = pipeline.responder(question)
+        metricas.RESPOSTAS.contar(
+            "sem_resposta" if answer.mode == "abstencao" or getattr(answer, "model_abstained", False)
+            else {"rag": "respondida", "esclarecimento": "esclarecimento"}.get(answer.mode, "falha_ia"))
         sources = answer.cited if answer.mode == "rag" else []
         consulta = route == "duvidas" and answer.mode == "recuperacao_sem_geracao"
         if consulta:
@@ -204,7 +254,9 @@ class Chat:
         if answer.mode == "recuperacao_sem_geracao":
             text = "Não consegui responder agora. Tente novamente em instantes."
             if sources:
-                text = "Não consegui concluir a resposta. Você pode consultar os trechos abaixo."
+                # A validação recusou o rascunho: os trechos oficiais ainda ajudam.
+                text = ("Não encontrei uma resposta segura para essa pergunta. "
+                        "Veja abaixo os trechos das fontes oficiais que mais se aproximam.")
         elif answer.mode == "abstencao":
             text = "Não encontrei informações suficientes nas fontes disponíveis para responder à sua pergunta."
         return {
@@ -228,8 +280,48 @@ class Chat:
     @limitar_consulta
     @registrar_web("imagem")
     def poster(self, question, content, on_extract=None):
-        """A leitura de cartazes está desativada."""
-        raise ValueError("A leitura de cartazes está desativada.")
+        """Imagem -> extração -> Análise -> Validação, com o cartaz como única fonte (I1)."""
+        from .agentes.imagem import AgenteImagem
+        from .agentes.multimodal import responder_imagem
+        from .recursos import criar_cliente
+
+        with self.poster_lock:
+            if self.poster_agents is None:
+                if self.settings.llm_provider == "deepseek":
+                    visual = criar_cliente(replace(
+                        self.settings, llm_api_max_tokens=max(4096, self.settings.llm_api_max_tokens)))
+                else:
+                    visual = controlar_cliente(OllamaClient(
+                        self.settings.ollama_base_url, self.settings.image_model,
+                        self.settings.ollama_timeout_seconds, num_predict=4096,
+                        num_ctx=self.settings.ollama_num_ctx,
+                        keep_alive=self.settings.ollama_keep_alive,
+                    ), self.settings)
+                self.poster_agents = (AgenteImagem(visual), criar_cliente(self.settings, num_predict=2400))
+            agent, text_client = self.poster_agents
+        result = responder_imagem(
+            question, content, agente=agent, cliente_texto=text_client,
+            ao_extrair=(lambda extraction: on_extract(public_extraction(extraction)))
+            if on_extract else None,
+            registrar=registrar,
+        )
+        if "erro" in result:
+            registrar({"etapa": "resposta", "erro": result["erro"]})
+        return {
+            "modo": result["modo"],
+            "resposta": result["resposta"],
+            "avisos": result["avisos"],
+            "itens": [
+                {
+                    "duvida": item["duvida"],
+                    "estado": item["estado"] if item["estado"] in ESTADOS_PUBLICOS else "lacuna",
+                    "conclusao": item["conclusao"],
+                    "evidencias": [e["passagem"] for e in item["evidencias"]],
+                }
+                for item in result["itens"]
+            ],
+            "extracao": public_extraction(result["extracao"]),
+        }
 
 
 def public_extraction(extraction):

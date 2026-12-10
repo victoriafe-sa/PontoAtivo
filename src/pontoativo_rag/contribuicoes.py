@@ -25,7 +25,7 @@ _lock = Lock()
 _tentativas: dict[str, list[float]] = {}
 
 
-def enviar_contribuicao(dados: dict, ip: str) -> None:
+def enviar_contribuicao(dados: dict, ip: str, db=None) -> None:
     campos = {}
     for nome, limite in (("perfil", 100), ("email", 254), ("local", 200), ("message", 3000)):
         valor = dados.get(nome)
@@ -38,7 +38,26 @@ def enviar_contribuicao(dados: dict, ip: str) -> None:
         raise ApiError(400, "Informe um e-mail válido.")
     senha = os.environ.get("PONTOATIVO_GMAIL_APP_PASSWORD", "").replace(" ", "").strip()
     if not senha:
-        raise ApiError(503, "O recebimento de contribuições ainda está sendo configurado. Seu texto foi mantido.")
+        if db is None:
+            raise ApiError(503, "O recebimento de contribuições ainda está sendo configurado. Seu texto foi mantido.")
+        limitar_envios(ip)
+        with db.transaction() as conn:
+            conn.execute(
+                """CREATE TABLE IF NOT EXISTS site_contributions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    perfil TEXT NOT NULL,
+                    email TEXT NOT NULL,
+                    local TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )"""
+            )
+            conn.execute(
+                "INSERT INTO site_contributions (perfil, email, local, message, created_at) VALUES (?, ?, ?, ?, ?)",
+                (campos["perfil"], campos["email"], campos["local"], campos["message"],
+                 datetime.now(timezone.utc).isoformat()),
+            )
+        return
     limitar_envios(ip)
     mensagem = EmailMessage()
     mensagem["From"] = DESTINO

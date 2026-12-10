@@ -69,8 +69,8 @@ def test_duvidas_atende_usuarios_simultaneos(chat, monkeypatch):
         respostas = list(pool.map(lambda p: chat.answer(p, foco="duvidas"), perguntas))
     assert [r["resposta"] for r in respostas] == perguntas
     assert len(criacoes) == 1
-    assert criacoes[0].llm_provider == "azure_deepseek"
-    assert criacoes[0].llm_api_model == "deployment-teste"
+    assert criacoes[0].llm_provider == "gemini"
+    assert criacoes[0].llm_api_model == "gemini-3.5-flash-lite"
 
 
 def _use_rag(monkeypatch, answer: GroundedAnswer) -> list:
@@ -255,7 +255,9 @@ def test_falha_de_geracao_nao_expoe_diagnostico_ou_trechos(chat, monkeypatch, fo
 
     if foco == "duvidas":
         assert [f["trecho"] for f in result["fontes"]] == [c.text[:600] for c in retrieved]
-        assert "consultar" in result["resposta"]
+        # Diz por que não há resposta e aponta para os trechos, sem parecer erro do site.
+        assert result["resposta"] == ("Não encontrei uma resposta segura para essa pergunta. "
+                                      "Veja abaixo os trechos das fontes oficiais que mais se aproximam.")
     else:
         assert result["fontes"] == []
         assert result["resposta"] == "Não consegui responder agora. Tente novamente em instantes."
@@ -485,26 +487,16 @@ def test_esclarecimento_antes_de_inicializar_indice(chat, foco, monkeypatch):
     criar.assert_not_called()
 
 
-@pytest.mark.parametrize('provedor_duvidas,esperado', [('principal', 'azure_deepseek')])
-def test_duvidas_seleciona_provedor_sem_perder_cache(chat, monkeypatch, provedor_duvidas, esperado):
+def test_duvidas_usa_azure_quando_selecionado(chat, monkeypatch):
     from dataclasses import replace
-    chat.settings = replace(chat.settings, duvidas_provider=provedor_duvidas,
-                            llm_provider='azure_deepseek', llm_api_model='deployment-teste')
-    builds = []
-    def criar_fluxo(settings):
-        builds.append(settings)
-        return SimpleNamespace(responder=lambda question: (
-            GroundedAnswer(question, 'abstencao', '', []), 0.0))
-    monkeypatch.setattr(coordenador, 'criar_fluxo_documental', criar_fluxo)
-    chat.documents('Como participar?', 'duvidas')
-    chat.documents('Como se inscrever?', 'duvidas')
-    assert len(builds) == 1
-    assert builds[0].llm_provider == esperado
-    assert builds[0].llm_simultaneas == chat.settings.duvidas_simultaneas
-    if provedor_duvidas == 'principal':
-        assert builds[0].llm_api_model == 'deployment-teste'
-
-
-def test_leitura_de_cartazes_desativada(chat):
-    with pytest.raises(ValueError, match='desativada'):
-        chat.poster('O que diz o cartaz?', b'imagem')
+    chat.settings = replace(chat.settings, llm_provider="azure_deepseek", llm_api_model="deployment")
+    criacoes = []
+    def criar(settings):
+        criacoes.append(settings)
+        return SimpleNamespace(responder=lambda pergunta: (GroundedAnswer(pergunta, "abstencao", "", []), 0.0))
+    monkeypatch.setattr(coordenador, "criar_fluxo_documental", criar)
+    chat.documents("Como participar?", "duvidas")
+    chat.documents("Como se inscrever?", "duvidas")
+    assert len(criacoes) == 1
+    assert criacoes[0].llm_provider == "azure_deepseek"
+    assert criacoes[0].llm_api_model == "deployment"

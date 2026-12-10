@@ -19,7 +19,7 @@ from threading import Event, Lock, Thread
 from .persistencia import Database, ApiError
 from .contribuicoes import enviar_contribuicao, listar_contribuicoes_mapa, salvar_contribuicao_mapa
 from .contas import Accounts, SESSION_SECONDS
-from . import denuncias
+from . import denuncias, metricas
 from .limites import limites_padrao
 from .logs import contexto_erro
 from .encontros import Meetings
@@ -38,6 +38,7 @@ from .chat import (
     FOCOS,
     SCHEMA,
     MAX_IMAGE_BODY,
+    MODELO_DUVIDAS,
     ESTADOS_PUBLICOS,
     CLASSIFICATION_OPTIONS,
     PROMPT,
@@ -171,6 +172,15 @@ class Handler(SimpleHTTPRequestHandler):
         if name in self.limits:
             self.limits[name].conferir(self.client_ip())
 
+    def log_request(self, code="-", size="-"):
+        # Chamado uma vez por resposta, inclusive nos erros e arquivos do site.
+        try:
+            metricas.ACESSOS.contar(metricas.area_do_site(getattr(self, "path", "")),
+                                    metricas.situacao_http(int(code)))
+        except (TypeError, ValueError):
+            pass
+        super().log_request(code, size)
+
     def log_failure(self, operacao, error):
         self.log_error("Falha: operacao=%s tipo=%s origem=%s", operacao, *contexto_erro(error))
 
@@ -212,17 +222,23 @@ class Handler(SimpleHTTPRequestHandler):
             self.reply(400, {"erro": "Digite uma pergunta de até 1.000 caracteres."})
             return
 
+        resultado = "indisponivel"
         try:
-            answer = self.chat.answer(question.strip(), foco)
+            with metricas.PERGUNTA_TEMPO.medir(foco):
+                answer = self.chat.answer(question.strip(), foco)
         except SystemExit:
             self.reply(503, {"erro": "O índice de documentos ainda não está disponível."})
         except (LLMUnavailable, ValueError):
             self.reply(503, {"erro": "Não consegui interpretar a pergunta agora. Tente novamente."})
         except Exception as error:
+            resultado = "erro"
             self.log_failure("consulta", error)
             self.reply(500, {"erro": "A consulta não pôde ser concluída. Tente novamente."})
         else:
+            resultado = "ok"
             self.reply(200, answer)
+        finally:
+            metricas.PERGUNTAS.contar(foco, resultado)
 
 
 
@@ -282,26 +298,40 @@ class Handler(SimpleHTTPRequestHandler):
             if extraction["legibilidade"] != "ilegivel":
                 emit({"etapa": "analisando"})
 
+        resultado = "desistencia"
         try:
             emit({"etapa": "lendo"})
             try:
-                result = self.chat.poster(question, content, on_extract=extracted)
+                with metricas.CARTAZ_TEMPO.medir():
+                    result = self.chat.poster(question, content, on_extract=extracted)
             except ExtracaoInvalida:
+                resultado = "nao_lido"
                 emit({"etapa": "erro", "erro": "Não consegui ler o cartaz com segurança. "
                       "Tente uma foto mais nítida, reta e com o cartaz inteiro."})
             except LLMUnavailable:
+                resultado = "indisponivel"
                 emit({"etapa": "erro", "erro": "O modelo que lê imagens está indisponível agora. "
                       "Tente de novo em instantes."})
             except ValueError as error:
+                resultado = "erro"
                 emit({"etapa": "erro", "erro": str(error)})
             except Exception as error:
+                if not isinstance(error, (BrokenPipeError, ConnectionResetError)):
+                    resultado = "erro"
                 self.log_failure("cartaz", error)
                 emit({"etapa": "erro", "erro": "A consulta não pôde ser concluída. Tente novamente."})
             else:
+                if result.get("extracao", {}).get("legibilidade") == "ilegivel":
+                    resultado = "nao_lido"
+                else:
+                    resultado = {"multimodal": "respondido", "abstencao": "sem_resposta"}.get(
+                        result.get("modo"), "erro")
                 emit({"etapa": "resposta", **result})
         except (BrokenPipeError, ConnectionResetError):
             # A pessoa limpou o envio ou fechou a página no meio da leitura.
             return
+        finally:
+            metricas.CARTAZES.contar(resultado)
 
     def token(self):
         cookie = SimpleCookie()
@@ -444,7 +474,9 @@ class Handler(SimpleHTTPRequestHandler):
                                  "encontros": self.meetings.encontros_do_perfil(user_id)})
             elif path == "/api/servicos":
                 self.reply(200, {"rotas": self.services.rotas_disponiveis,
-                                 "duvidas_provedor": getattr(getattr(self.chat, "settings", None), "llm_provider", "ollama")})
+                                 "duvidas_provedor": getattr(getattr(self.chat, "settings", None), "llm_provider", "ollama"),
+                                 # Sem o método (chats de teste), mantém o botão de cartaz.
+                                 "leitura_cartaz": getattr(self.chat, "leitura_cartaz", lambda: True)()})
             elif path == "/api/push-clima":
                 self.social_user()
                 self.reply(200, {"chave_publica": self.push.chave_publica if self.push else None})
@@ -494,14 +526,14 @@ class Handler(SimpleHTTPRequestHandler):
                 salvar_contribuicao_mapa(self.accounts.db, data, self.client_ip())
                 return self.reply(201, {"success": True})
             if path == "/api/contribuicoes" and method == "POST":
-                enviar_contribuicao(self.read_json(), self.client_ip())
+                enviar_contribuicao(self.read_json(), self.client_ip(), db=self.accounts.db)
                 return self.reply(200, {"success": True})
             if path == "/api/perguntar" and method == "POST":
                 self.limit("perguntar")
                 return self.ask()
             if path == "/api/perguntar-imagem" and method == "POST":
                 self.limit("imagem")
-                raise ApiError(503, "A leitura de cartazes está desativada.")
+                return self.ask_image()
             if path == "/api/push-clima" and method in ("PUT", "DELETE"):
                 usuario = self.social_user()["id"]
                 if self.push is None:
@@ -660,6 +692,12 @@ def main():
     if admin_password := os.getenv("PONTOATIVO_ADMIN_PASSWORD"):
         accounts.ensure_admin(admin_password)
     chat = Chat(settings)
+    # Carrega o modelo de embeddings em segundo plano: sem isso, a primeira
+    # pergunta esperava o carregamento (cerca de 1 minuto num servidor pequeno).
+    if os.getenv("PONTOATIVO_AQUECER", "1").strip() not in {"0", "nao", "não", "false"}:
+        from .embeddings import aquecer
+        Thread(target=aquecer, args=(settings.embedding_model,), daemon=True,
+               name="aquecer-embeddings").start()
     handler = partial(
         Handler, chat=chat, accounts=accounts,
         meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root), horarios=horarios),
@@ -672,9 +710,22 @@ def main():
         trust_proxy=os.getenv("PONTOATIVO_PROXY_CONFIAVEL", "").strip() in {"1", "sim", "true"},
         directory=static_dir,
     )
+    if porta_metricas := os.getenv("PONTOATIVO_METRICAS_PORTA", "").strip():
+        try:
+            metricas.iniciar_servidor(int(porta_metricas))
+            print(f"Métricas: http://127.0.0.1:{porta_metricas}/metrics", flush=True)
+        except (OSError, OverflowError, ValueError) as error:
+            # O monitoramento é opcional: sem ele, o site continua no ar.
+            print(f"Métricas desligadas (porta {porta_metricas}): {error}", flush=True)
     with ThreadingHTTPServer((args.host, args.porta), handler) as server:
         print(f"PontoAtivo: http://{args.host}:{args.porta}/", flush=True)
-        print(f"Provedor principal: {settings.llm_provider} · modelo: {settings.llm_api_model}", flush=True)
+        deepseek = settings.llm_provider == "deepseek"
+        print(f"Modelo do mapa: {chat.model.model} · modelo das dúvidas: "
+              f"{settings.llm_api_model if deepseek else MODELO_DUVIDAS} · modelo de visão: "
+              f"{settings.llm_api_model if deepseek else settings.image_model}", flush=True)
+        if deepseek and not settings.llm_api_key:
+            print("ATENÇÃO: preencha DEEPSEEK_API_KEY no .env para o assistente responder "
+                  "(ou escolha outro modelo em PONTOATIVO_LLM_PROVIDER).", flush=True)
         parar = Event()
         worker = Thread(target=monitorar_clima, args=(database, coordenadas, services, parar, push), daemon=True)
         worker.start()

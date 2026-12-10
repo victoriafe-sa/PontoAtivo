@@ -8,12 +8,14 @@ Big Idea "Qualidade de Vida"**.
   espaços comunitários), com filtros e informações de acessibilidade.
 - **Assistente:** busca em 28 documentos oficiais com embeddings
   multilingual-E5 no Chroma e usa um fluxo de interpretação, pesquisa, análise
-  e validação para responder com fontes, com o Gemma 4 pelo Ollama. A aba
-  Dúvidas usa o Gemini 3.5 Flash-Lite para analisar e validar respostas
-  textuais. Perguntas ambíguas podem receber pedido de esclarecimento antes da
-  busca; evidência insuficiente resulta em abstenção.
+  e validação para responder com fontes. Todo o sistema usa o
+  **DeepSeek** ([modelos](docs/modelos.md)).
+  Perguntas ambíguas podem receber pedido de esclarecimento antes da busca;
+  evidência insuficiente resulta em abstenção.
 - **Encontros:** contas, preferências e agenda para marcar atividades e
   encontrar parceiros.
+
+Toda a documentação está em [docs/](docs/README.md).
 
 As informações das fontes não confirmam vagas, horários ou acessibilidade em
 tempo real.
@@ -94,9 +96,16 @@ py -3.11 -m venv .venv
 
 Os exemplos seguintes são para **macOS**. No Windows, substitua `.venv/bin/python` por `.venv/Scripts/python.exe`.
 
-O DeepSeek no Azure é o único provedor de geração para o mapa e a aba Dúvidas. Configure no `.env` a URL do recurso, o nome exato do deployment e a chave Azure, seguindo `.env.example`. Esses dados ainda precisam ser criados no Azure; sem eles, o servidor não inicia. A leitura de cartazes está desativada. O E5 continua necessário para a busca em documentos.
+O assistente usa o DeepSeek: configure `DEEPSEEK_API_KEY` no `.env` do servidor. O padrão permite três chamadas simultâneas por processo (`PONTOATIVO_DUVIDAS_SIMULTANEAS`); veja [configuração e limites](docs/integracoes-novas-funcionalidades.md). A instalação das bibliotecas e o primeiro uso do E5 exigem internet. O modelo ocupa aproximadamente **1,1 GB**, é baixado automaticamente e reutilizado do cache nas próximas execuções.
 
 ## Abrir o mapa com o assistente
+
+Na primeira configuração, copie `.env.example` para `.env`. Se já tiver um
+`.env`, preserve suas configurações e acrescente apenas as opções necessárias.
+
+Preencha `DEEPSEEK_API_KEY` no `.env`. Um `.env` antigo também precisa de
+`PONTOATIVO_LLM_PROVIDER=deepseek`. Não é preciso ter o Ollama. Para usar outro
+modelo, veja [modelos de IA](docs/modelos.md).
 
 ```bash
 .venv/bin/python -m pontoativo_rag.ingestao
@@ -104,7 +113,6 @@ O DeepSeek no Azure é o único provedor de geração para o mapa e a aba Dúvid
 ```
 
 Depois abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/) no navegador. A interface usa módulos JavaScript e deve ser aberta pelo servidor HTTP, não diretamente como arquivo. A primeira ingestão baixa o modelo E5 e
-
 monta o índice em `dados/rag/vetorial/`. Detalhes, avaliação e opções em
 [docs/rag/como-rodar.md](docs/rag/como-rodar.md).
 
@@ -118,9 +126,43 @@ mapa, o chat e as APIs e usa SQLite para contas e encontros. Na consulta
 documental, Interpretação prepara a busca, Pesquisa recupera trechos no
 Chroma com multilingual-E5, Análise elabora a resposta com citações e
 Validação revisa as evidências antes de Comunicação formatar a saída. No
-cartaz, o Ollama transcreve e confere a imagem e os agentes analisam e
+cartaz, o DeepSeek transcreve e confere a imagem e os agentes analisam e
 validam a resposta usando a transcrição como fonte `I1`. Para hospedar o
 backend, siga o [guia da Azure](docs/implantacao-azure.md).
+
+## Executar com Docker
+
+Com o Docker instalado, crie o `.env` e preencha `DEEPSEEK_API_KEY` antes de subir:
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose logs -f app
+```
+
+Abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/). Na primeira subida o
+container baixa o E5 e monta o índice (cerca de 4 minutos). Depois de um
+`git pull` com fontes novas em `dados/rag/`, rode `docker compose up -d --build`:
+o container refaz a ingestão sozinho. Índice, banco de contas e cache do modelo
+ficam em volumes do Docker e sobrevivem a `docker compose down`.
+
+Quem escolher o Ollama usa o do próprio computador (`DOCKER_OLLAMA_URL`): dentro do
+Docker ele não usaria a GPU do Mac. O acesso de admin local não funciona pelo Docker.
+
+### Publicar na Azure (imagem Docker)
+
+O site público roda no **Azure App Service** (Azure for Students, Brazil South,
+plano B1) a partir da imagem Docker. A imagem já leva o índice do RAG e o modelo
+E5, então sobe em segundos. Para publicar a versão atual da pasta:
+
+```bash
+./docker/publicar-azure.sh      # publica e liga
+./docker/azure-app.sh pausar    # para e volta ao plano gratuito (economiza crédito)
+./docker/azure-app.sh ligar     # liga de novo, sem publicar
+```
+
+Recursos, custos, configurações e chaves estão em
+[implantação na Azure](docs/implantacao-azure.md#alternativa-imagem-docker).
 
 ## Serviços externos do mapa
 
@@ -243,11 +285,14 @@ duas leituras do mesmo modelo não garante que a transcrição esteja correta.
 Veja [execução, contratos e limitações](docs/entregas/semana-06/multimodalidade-imagem-texto/README.md).
 No site, anexe o cartaz na aba **Dúvidas** (botão de imagem, arrastar ou colar),
 escreva a pergunta e acompanhe as etapas: envio, leitura do cartaz e resposta conferida.
-O modelo de visão vem de `PONTOATIVO_OLLAMA_MODEL_IMAGEM` (vazio usa `PONTOATIVO_OLLAMA_MODEL`).
+O DeepSeek lê a imagem; nas alternativas, o modelo de visão do Ollama vem de
+`PONTOATIVO_OLLAMA_MODEL_IMAGEM` (vazio usa `PONTOATIVO_OLLAMA_MODEL`).
 
 ## Novas funcionalidades
 
 Para publicar na nuvem, siga o [guia de implantação na Azure](docs/implantacao-azure.md) (conta de estudante, App Service).
+
+Para acompanhar o uso e o tempo das respostas, veja o [painel do Grafana](docs/monitoramento.md).
 
 Veja [integrações, opções gratuitas de IA e pendências de dados](docs/integracoes-novas-funcionalidades.md) para a camada de indicadores por RA, piscinas, alertas de clima, importação de paradas, túnel HTTPS e rastreabilidade dos modelos.
 
@@ -271,8 +316,3 @@ Nunca versione ou compartilhe a credencial. O `.env` é ignorado pelo Git e não
 confere a origem e limita os envios. Sem configuração, retorna 503 e mantém
 os campos. Falhas SMTP não são apresentadas como sucesso. O Gmail ainda pode
 aplicar filtros de spam ou rejeições posteriores à aceitação SMTP.
-
-### Docker
-
-Para construir e executar o projeto em contêiner, com volumes persistentes e
-configuração dos provedores de IA, consulte [Execução com Docker](docs/docker.md).

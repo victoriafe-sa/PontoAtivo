@@ -1,0 +1,35 @@
+# PontoAtivo no computador, em container.
+#
+#   docker compose up -d --build     # http://127.0.0.1:8766
+#   ./docker/publicar-azure.sh       # publica a versão atual no Azure App Service
+#
+# As variáveis vêm do .env (veja .env.example).
+
+services:
+  app:
+    build:
+      context: .
+      target: base
+    image: pontoativo:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Só para quem usa o Ollama. Dentro do container, 127.0.0.1 é o próprio container: o Ollama do Mac
+      # (que usa a GPU) é alcançado por host.docker.internal.
+      PONTOATIVO_OLLAMA_BASE_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      # Só o próprio computador acessa a porta.
+      - "127.0.0.1:${PONTOATIVO_PORTA:-8766}:8766"
+    volumes:
+      - indice:/app/dados/rag/vetorial   # índice do RAG
+      - estado:/app/estado               # banco de contas e encontros
+      - cache:/app/cache                 # modelo de embeddings (E5)
+
+volumes:
+  indice:
+  estado:
+  cache:
