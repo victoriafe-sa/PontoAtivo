@@ -1,0 +1,7 @@
+# Piloto econômico DeepSeek — 10/12/2026
+
+Execução em cópia isolada da referência local origin/main, commit ee1aae1, com o índice existente copiado da máquina. Foram selecionadas Q04 (respondível) e Q14 (sem resposta na base). Configuração efetiva: provedor deepseek, modelo deepseek-flash, máximo de três chamadas por pergunta e 500 tokens de saída por chamada. O relatório automático registra `num_predict: 1600`, um parâmetro associado ao Ollama, mas o cliente DeepSeek usou a configuração `PONTOATIVO_LLM_API_MAX_TOKENS=500`. A versão específica servida pela API e o consumo de tokens/custo não foram registrados.
+
+Q04 recuperou a fonte esperada e produziu uma resposta com DOC-009; a revisão humana de todas as afirmações ainda é necessária. Q14 foi uma abstenção sem geração, portanto não avalia a resposta do modelo. A verificação automática falhou por cobertura de citações 0,00, embora a saída liste DOC-009 como fonte e mostre [F1] após a segunda frase. É preciso revisar a associação da citação com cada frase e a regra automática antes de interpretar esse número. O teste contém apenas uma resposta gerada e não sustenta uma conclusão geral.
+
+A execução separada de 18 perguntas `recall-sem-api` mede apenas recuperação, sem avaliar o DeepSeek. O índice foi copiado de uma instalação existente; a origem exata dos documentos e sua versão devem ser confirmadas antes de uma comparação formal.

@@ -203,3 +203,16 @@ avaliação de qualidade.
   0 no fluxo de agentes).
 - **Notificações de clima (Web Push):** opcionais; exigem o extra `push` e uma chave
   VAPID fora de `site/` (veja `docs/rag/como-rodar.md`).
+
+## Alternativa experimental: Azure DeepSeek
+
+Para usar um deployment Azure para o mapa e a aba Dúvidas, configure
+`PONTOATIVO_LLM_PROVIDER=azure_deepseek`, `PONTOATIVO_LLM_API_URL` com a
+URL HTTPS do recurso terminada em `/openai/v1/`, `PONTOATIVO_LLM_API_MODEL`
+com o nome exato do deployment e `PONTOATIVO_LLM_API_KEY` com a chave.
+O adaptador usa Chat Completions e JSON sem esquema obrigatório; a validação
+dos agentes continua necessária. Nesse perfil a leitura de cartazes usa o
+modelo de visão local, como nos outros provedores que não são DeepSeek direto.
+A integração exige verificação real de compatibilidade e qualidade antes do deploy.
+O teste opcional `PONTOATIVO_TESTAR_DEEPSEEK=1 python -m pytest
+tests/pontoativo_rag/test_deepseek_integration.py` faz chamadas pagas.
