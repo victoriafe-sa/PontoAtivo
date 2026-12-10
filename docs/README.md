@@ -4,6 +4,7 @@
 
 - [Como rodar](rag/como-rodar.md): instalação, índice e opções
 - [Modelos de IA](modelos.md): DeepSeek, Gemini, Groq, OpenAI e Ollama
+- [Por que o DeepSeek](decisao-modelo-deepseek.md): decisão, números e riscos da troca de modelo
 - [Publicar na Azure](implantacao-azure.md)
 - [Painel de monitoramento](monitoramento.md): Grafana
 

@@ -3,7 +3,8 @@
 O **DeepSeek** é o modelo de todo o PontoAtivo: mapa, documentos, aba Dúvidas e leitura
 de cartazes. Ele substituiu o Gemma 4 (Ollama) e o Gemini em 08/12/2026, porque o Gemma
 demorava minutos no computador. A busca nos documentos continua com o multilingual-E5,
-no próprio servidor.
+no próprio servidor. Os motivos, os números e os riscos estão na
+[decisão pelo DeepSeek](decisao-modelo-deepseek.md).
 
 As chaves ficam **só no `.env`**, nunca no Git.
 
@@ -60,5 +61,11 @@ hoje e aceita ressalvas como "as fontes divergem" ou "documento antigo". Com o D
 a Análise tem duas chances de corrigir; com os outros, uma. O revisor recebe o que já pediu,
 para não se contradizer, e na última revisão a falta de um detalhe não impede mais a resposta.
 
-Pendente: repetir a avaliação completa do RAG com o DeepSeek e conferir o efeito do
-ajuste do revisor no Gemma e no Gemini.
+## Avaliação completa (10/12/2026)
+
+A avaliação do RAG (18 perguntas, fluxo de agentes) foi repetida com o DeepSeek: 11 das
+13 perguntas respondíveis receberam resposta (Gemini, em 08/12: 7 de 13), todas citando a
+fonte certa, sem afirmações sem suporte e com geração média de 3,4 s. Veja a
+[comparação](../experimentos/avaliacao-rag/relatorios/comparacao_gemini_deepseek.md).
+
+Pendente: conferir o efeito do ajuste do revisor no Gemma e no Gemini.

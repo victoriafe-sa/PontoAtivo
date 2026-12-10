@@ -8,14 +8,17 @@ mapa, avaliação e diagnóstico. A instalação do ambiente está no
 na raiz do repositório.
 
 Veja também: [índice da documentação do RAG](README.md) ·
-[resultado oficial da avaliação](../../experimentos/avaliacao-rag/atual/referencia_gemma12b_e5.md).
+[resultado oficial da avaliação](../../experimentos/avaliacao-rag/atual/referencia_gemma12b_e5.md) ·
+[avaliação com o DeepSeek](../../experimentos/avaliacao-rag/relatorios/comparacao_gemini_deepseek.md) ·
+[por que o DeepSeek](../decisao-modelo-deepseek.md).
 
 ## Configuração
 
-Copie `.env.example` para `.env` somente se precisar alterar algum padrão. O
-arquivo `.env` é ignorado pelo Git para impedir o versionamento de credenciais.
-Embora o protótipo local não precise de chave de API, essa regra preserva uma
-troca segura de provedor no futuro.
+Copie `.env.example` para `.env` e preencha `DEEPSEEK_API_KEY`: o modelo do
+sistema é o DeepSeek, por API paga ([modelos](../modelos.md)). O arquivo `.env` é
+ignorado pelo Git para impedir o versionamento de credenciais. Sem chave de API,
+dá para rodar tudo no computador com `PONTOATIVO_LLM_PROVIDER=ollama` (Gemma 4),
+mais lento.
 
 ## Executar o pipeline
 
@@ -66,6 +69,10 @@ com E5 e gemma4:12b está em
 [`atual/referencia_gemma12b_e5.md`](../../experimentos/avaliacao-rag/atual/referencia_gemma12b_e5.md),
 e a referência anterior com MiniLM em
 [`experimentos/evidencias/referencia_gemma12b_minilm.md`](../../experimentos/avaliacao-rag/historico/referencia_gemma12b_minilm.md).
+Essas referências usam o fluxo anterior com o Gemma, o modelo da época. Com o
+DeepSeek e o fluxo de agentes, a rodada de 10/12/2026 respondeu 11 das 13 perguntas
+respondíveis, sem afirmações sem suporte; veja a
+[comparação com o Gemini](../../experimentos/avaliacao-rag/relatorios/comparacao_gemini_deepseek.md).
 
 Relatórios temporários com data no nome e arquivos intermediários de ingestão
 são reproduzíveis e ficam ignorados pelo Git. Depois que uma execução passar

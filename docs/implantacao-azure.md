@@ -131,8 +131,9 @@ Já definidas na Azure: `WEBSITES_PORT=8766`,
 `WEBSITES_CONTAINER_START_TIME_LIMIT=600`,
 `PONTOATIVO_ENCONTROS_DB=/home/data/encontros.sqlite3`,
 `PONTOATIVO_PUBLIC_ORIGIN=https://pontoativo.azurewebsites.net`,
-`PONTOATIVO_PROXY_CONFIAVEL=1`, `PONTOATIVO_LLM_PROVIDER=gemini` (**ainda do modelo
-antigo**: para o DeepSeek, envie a `DEEPSEEK_API_KEY` e troque o valor para `deepseek`),
+`PONTOATIVO_PROXY_CONFIAVEL=1`, `PONTOATIVO_LLM_PROVIDER=deepseek` e a
+`DEEPSEEK_API_KEY` (o DeepSeek responde o mapa, os documentos, a aba Dúvidas e os
+cartazes; a `GEMINI_API_KEY` foi removida em 10/12/2026),
 `PONTOATIVO_BACKUP_DIR=/home/data/backups` e `PONTOATIVO_BACKUP_MANTER=7` (backup
 diário do banco, sete cópias). As chaves da tabela da seção 3 entram com
 `./docker/azure-chaves.sh`.
@@ -146,11 +147,15 @@ Comportamentos do servidor que importam na nuvem:
   plano (`PONTOATIVO_AQUECER=0` desliga). A primeira pergunta não espera mais o
   carregamento, e os fluxos da aba Dúvidas e da barra do mapa usam uma única cópia
   do modelo (~1,1 GB), o que cabe no B1.
-- **Modelo reserva do Gemini:** se o `gemini-3.5-flash-lite` responder 503 duas
-  vezes ou 429, o servidor tenta uma vez o `gemini-3.1-flash-lite`
-  (`PONTOATIVO_GEMINI_FALLBACK_MODEL`; vazio desliga).
-- **Leitura de cartazes:** o site só mostra o botão de imagem quando o servidor
-  alcança o Ollama com o modelo de visão. Com o DeepSeek, basta a chave.
+- **Leitura de cartazes:** com o DeepSeek, o botão de imagem aparece sempre que há
+  chave. Nos provedores alternativos, só quando o servidor alcança o Ollama com o
+  modelo de visão.
+- **Teto diário:** perguntas e cartazes usam o modelo pago; além do limite por IP, o
+  servidor aceita no máximo `PONTOATIVO_LIMITE_DIARIO_PERGUNTAS` (600) e
+  `PONTOATIVO_LIMITE_DIARIO_CARTAZES` (100) por dia.
+- **Provedor alternativo Gemini:** se ele voltar a ser usado, o servidor tenta o
+  `gemini-3.1-flash-lite` quando o `gemini-3.5-flash-lite` responde 503 duas vezes
+  ou 429 (`PONTOATIVO_GEMINI_FALLBACK_MODEL`; vazio desliga).
 
 ### Publicar uma versão nova
 
@@ -194,12 +199,17 @@ avaliação de qualidade.
 - **Backup:** o SQLite fica em `/home/data`, com cópias diárias em
   `/home/data/backups`. Essas cópias ficam no mesmo App Service: para ter uma cópia
   fora dele, rode `./docker/backup-azure.sh` de vez em quando.
-- **Aba Dúvidas com o Gemini:** na avaliação de 08/12/2026 (18 perguntas, fluxo de
-  agentes), 7 das 13 perguntas respondíveis receberam resposta, todas citando a
-  fonte certa e sem afirmações sem apoio; as outras 6 foram recusadas pela
-  validação e mostraram só os trechos. As 5 perguntas sem resposta nas fontes
-  tiveram abstenção correta. O portão de qualidade não passou (recusas, recall de
-  0,897 contra o mínimo de 0,90 e a métrica de cobertura de citações, que fica em
-  0 no fluxo de agentes).
+- **Aba Dúvidas com o DeepSeek:** na avaliação de 10/12/2026 (18 perguntas, fluxo de
+  agentes), 11 das 13 perguntas respondíveis receberam resposta, todas citando a
+  fonte certa e sem afirmações sem apoio, com geração média de 3,4 s; as outras 2
+  mostraram só os trechos. As 5 perguntas sem resposta nas fontes tiveram abstenção
+  correta. O portão de qualidade não passou (as 2 recusas, recall de 0,897 contra o
+  mínimo de 0,90 e a cobertura de citações, que fica em 0 no fluxo de agentes). Com
+  o Gemini, em 08/12, foram 7 de 13. Veja a
+  [comparação](../experimentos/avaliacao-rag/relatorios/comparacao_gemini_deepseek.md)
+  e a [decisão pelo DeepSeek](decisao-modelo-deepseek.md).
+- **Primeira pergunta depois de ligar:** no B1 o modelo de embeddings leva cerca de
+  2 minutos para carregar. `./docker/azure-app.sh ligar` faz uma pergunta de
+  aquecimento e só avisa "Pronto" quando o assistente responde.
 - **Notificações de clima (Web Push):** opcionais; exigem o extra `push` e uma chave
   VAPID fora de `site/` (veja `docs/rag/como-rodar.md`).
