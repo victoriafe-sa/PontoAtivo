@@ -263,3 +263,27 @@ def test_leitura_de_cartaz_so_com_ollama_e_modelo_de_visao(tmp_path, monkeypatch
     assert len(consultas) == 1  # o resultado fica guardado; não consulta a cada visita
     assert consultas[0].endswith("/api/tags")
     chat.close()
+
+
+def test_teto_do_servidor_tem_mensagem_propria():
+    """Com o modelo pago, o teto diário do servidor não deve culpar a rede da pessoa."""
+    limite = Limite(5, 60, "Muitas desta rede.", global_max=1, global_janela=86400,
+                    mensagem_global="Limite diário do servidor atingido.", relogio=lambda: 0.0)
+    limite.conferir("1.1.1.1")
+    with pytest.raises(ApiError) as erro:
+        limite.conferir("2.2.2.2")
+    assert str(erro.value) == "Limite diário do servidor atingido."
+
+
+def test_perguntas_e_cartazes_tem_teto_diario_configuravel(monkeypatch):
+    from pontoativo_rag.limites import limites_padrao
+
+    limites = limites_padrao()
+    assert (limites["perguntar"].global_max, limites["perguntar"].global_janela) == (600, 86400)
+    assert (limites["imagem"].global_max, limites["imagem"].global_janela) == (100, 86400)
+    monkeypatch.setenv("PONTOATIVO_LIMITE_DIARIO_PERGUNTAS", "50")
+    monkeypatch.setenv("PONTOATIVO_LIMITE_DIARIO_CARTAZES", "5")
+    limites = limites_padrao()
+    assert limites["perguntar"].global_max == 50 and limites["imagem"].global_max == 5
+    monkeypatch.setenv("PONTOATIVO_LIMITE_DIARIO_PERGUNTAS", "0")  # 0 desliga o teto
+    assert limites_padrao()["perguntar"].global_max is None
