@@ -89,11 +89,11 @@ class Settings:
     ollama_image_model: str = ""
     gemini_api_key: str = field(default="", repr=False)
     duvidas_simultaneas: int = 3
-    duvidas_provider: str = "gemini"
-    llm_provider: str = "ollama"
-    llm_api_url: str = "https://api.openai.com/v1"
+    duvidas_provider: str = "principal"
+    llm_provider: str = "azure_deepseek"
+    llm_api_url: str = ""
     llm_api_key: str = field(default="", repr=False)
-    llm_api_model: str = "gpt-6-luna"
+    llm_api_model: str = ""
     llm_api_timeout: float = 45.0
     llm_api_max_tokens: int = 2000
 
@@ -119,12 +119,12 @@ class Settings:
             )
 
         embedding_model = os.getenv("PONTOATIVO_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
-        provider = os.getenv("PONTOATIVO_LLM_PROVIDER", "ollama").strip().lower()
-        if provider not in {"ollama", "openai", "groq", "azure_deepseek"}:
-            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq, openai ou azure_deepseek.")
-        duvidas_provider = os.getenv("PONTOATIVO_DUVIDAS_PROVIDER", "gemini").strip().lower()
-        if duvidas_provider not in {"gemini", "principal"}:
-            raise ValueError("PONTOATIVO_DUVIDAS_PROVIDER deve ser gemini ou principal.")
+        provider = os.getenv("PONTOATIVO_LLM_PROVIDER", "azure_deepseek").strip().lower()
+        if provider != "azure_deepseek":
+            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser azure_deepseek.")
+        duvidas_provider = os.getenv("PONTOATIVO_DUVIDAS_PROVIDER", "principal").strip().lower()
+        if duvidas_provider != "principal":
+            raise ValueError("PONTOATIVO_DUVIDAS_PROVIDER deve ser principal.")
         if provider == "azure_deepseek":
             from urllib.parse import urlsplit
             url = os.getenv("PONTOATIVO_LLM_API_URL", "").strip().rstrip("/")
@@ -146,9 +146,9 @@ class Settings:
             gemini_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY", ""),
             duvidas_simultaneas=_env_int("PONTOATIVO_DUVIDAS_SIMULTANEAS", 3),
             llm_provider=provider,
-            llm_api_url=(os.getenv("PONTOATIVO_LLM_API_URL") or ("https://api.groq.com/openai/v1" if provider == "groq" else "https://api.openai.com/v1")).rstrip("/"),
+            llm_api_url=os.getenv("PONTOATIVO_LLM_API_URL", "").strip().rstrip("/"),
             llm_api_key=os.getenv("PONTOATIVO_LLM_API_KEY", ""),
-            llm_api_model=os.getenv("PONTOATIVO_LLM_API_MODEL") or ("openai/gpt-oss-120b" if provider == "groq" else "gpt-6-luna"),
+            llm_api_model=os.getenv("PONTOATIVO_LLM_API_MODEL", "").strip(),
             llm_api_timeout=_env_float("PONTOATIVO_LLM_API_TIMEOUT", 45.0),
             llm_api_max_tokens=_env_int("PONTOATIVO_LLM_API_MAX_TOKENS", 2000),
             root=project_root,

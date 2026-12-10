@@ -133,7 +133,8 @@ def run_diagnostics(
             )
         )
 
-    checks.append(ollama_checker(settings))
+    checks.append(CheckResult(name="azure_deepseek", ok=bool(settings.llm_api_key.strip()),
+                              detail="configuração presente" if settings.llm_api_key.strip() else "configure PONTOATIVO_LLM_API_KEY"))
     return DiagnosticReport(tuple(checks))
 
 

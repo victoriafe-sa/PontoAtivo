@@ -22,7 +22,7 @@ def test_analise_aceita_trechos_da_pesquisa_sem_converter_a_fonte():
         "trechos": ["T1"],
         "evidencias": [{"id": "T1", "passagem": chunk.text}],
     }
-    with patch("pontoativo_rag.agentes.analise.OllamaClient.complete",
+    with patch("pontoativo_rag.clientes_llm.OpenAIClient.complete",
                return_value=json.dumps([item])) as modelo:
         assert analisar_duvidas(pergunta, resultado["trechos"]) == [item]
 

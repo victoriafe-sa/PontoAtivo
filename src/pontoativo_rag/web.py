@@ -38,7 +38,6 @@ from .chat import (
     FOCOS,
     SCHEMA,
     MAX_IMAGE_BODY,
-    MODELO_DUVIDAS,
     ESTADOS_PUBLICOS,
     CLASSIFICATION_OPTIONS,
     PROMPT,
@@ -502,7 +501,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.ask()
             if path == "/api/perguntar-imagem" and method == "POST":
                 self.limit("imagem")
-                return self.ask_image()
+                raise ApiError(503, "A leitura de cartazes está desativada.")
             if path == "/api/push-clima" and method in ("PUT", "DELETE"):
                 usuario = self.social_user()["id"]
                 if self.push is None:
@@ -675,8 +674,7 @@ def main():
     )
     with ThreadingHTTPServer((args.host, args.porta), handler) as server:
         print(f"PontoAtivo: http://{args.host}:{args.porta}/", flush=True)
-        print(f"Modelo do mapa: {chat.model.model} · modelo das dúvidas: {MODELO_DUVIDAS}"
-              f" · modelo de visão: {settings.image_model}", flush=True)
+        print(f"Provedor principal: {settings.llm_provider} · modelo: {settings.llm_api_model}", flush=True)
         parar = Event()
         worker = Thread(target=monitorar_clima, args=(database, coordenadas, services, parar, push), daemon=True)
         worker.start()

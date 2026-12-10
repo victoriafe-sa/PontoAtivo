@@ -9,15 +9,11 @@ from pontoativo_rag.recursos import criar_cliente
 from pontoativo_rag.versionamento import rastreabilidade, salvar_manifesto
 
 
-def test_groq_selecionado_sem_alterar_padrao_local(monkeypatch, tmp_path):
-    monkeypatch.setenv('PONTOATIVO_LLM_PROVIDER', 'groq')
-    monkeypatch.delenv('PONTOATIVO_LLM_API_MODEL', raising=False)
-    monkeypatch.delenv('PONTOATIVO_LLM_API_URL', raising=False)
-    config = Settings.from_env(tmp_path)
-    client = criar_cliente(config)
-    assert client.model == 'openai/gpt-oss-120b'
-    assert client.cliente.base_url == 'https://api.groq.com/openai/v1'
-    assert isinstance(criar_cliente(replace(config, llm_provider='ollama')).cliente, OllamaClient)
+@pytest.mark.parametrize('provider', ['ollama', 'openai', 'groq', 'gemini'])
+def test_outros_provedores_sao_recusados(monkeypatch, tmp_path, provider):
+    monkeypatch.setenv('PONTOATIVO_LLM_PROVIDER', provider)
+    with pytest.raises(ValueError, match='azure_deepseek'):
+        Settings.from_env(tmp_path)
 
 
 @pytest.mark.parametrize('provider', ['groq', 'openai'])

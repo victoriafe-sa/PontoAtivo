@@ -730,13 +730,13 @@
         <div class="ask ask-duvidas" id="pergunte-duvidas" role="search" aria-labelledby="duv-title">
           <h3 id="duv-title">Pesquisar dúvidas</h3>
           <p class="ask-sub">Pesquise matrícula, regras e programas esportivos do DF.</p>
-          <p class="ask-hint">Anexe uma imagem para perguntar sobre um cartaz.</p>
+          <p class="ask-hint">A leitura de cartazes está desativada.</p>
           <p class="ask-hint" id="duv-privacy">Evite incluir dados pessoais nas perguntas.</p>
           <form id="duv-form" class="ask-form">
             <label for="duv-q" class="sr-only">Sua dúvida</label>
             <input type="text" id="duv-q" autocomplete="off" maxlength="1000" placeholder="Ex.: quais faltas são graves nos Centros Olímpicos?" />
             <input type="file" id="duv-img" accept="image/png,image/jpeg,image/webp" hidden />
-            <button type="button" class="ask-mic ask-attach" id="duv-attach" aria-label="Anexar imagem de um cartaz" aria-controls="duv-preview" title="Anexar imagem de um cartaz (PNG, JPEG ou WebP, até 5 MiB)"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
+            <button type="button" class="ask-mic ask-attach" id="duv-attach" hidden disabled aria-label="Anexar imagem de um cartaz" aria-controls="duv-preview" title="Anexar imagem de um cartaz (PNG, JPEG ou WebP, até 5 MiB)"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
             <button type="submit" class="btn btn-primary" id="duv-submit">Pesquisar</button>
             <button type="button" class="btn btn-outline ask-clear" id="duv-clear" hidden>Limpar</button>
           </form>

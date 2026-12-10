@@ -218,9 +218,7 @@ def criar_fluxo_documental(
     cliente = criar_cliente(
         settings, num_predict=max(1600, settings.ollama_num_predict),
     ) if use_llm else None
-    revisor = (criar_cliente(settings, num_predict=max(1600, settings.ollama_num_predict),
-                             model=settings.llm_validation_model)
-               if validar and cliente is not None and settings.llm_validation_model else cliente)
+    revisor = cliente
     from ..versionamento import rastreabilidade
     return FluxoDocumental(
         criar_agente(settings, buscador=recuperador), cliente,

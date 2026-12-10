@@ -1,0 +1,27 @@
+services:
+  web:
+    build: .
+    init: true
+    env_file:
+      - .env
+    environment:
+      PONTOATIVO_HOST: 0.0.0.0
+      PORT: "8000"
+      PONTOATIVO_ENCONTROS_DB: /app/storage/encontros.sqlite3
+      HF_HOME: /app/cache/huggingface
+    ports:
+      - "127.0.0.1:${PONTOATIVO_PORTA:-8000}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - banco:/app/storage
+      - indice:/app/dados/rag/vetorial
+      - gerado:/app/dados/rag/gerado
+      - modelos:/app/cache/huggingface
+    restart: unless-stopped
+
+volumes:
+  banco:
+  indice:
+  gerado:
+  modelos:

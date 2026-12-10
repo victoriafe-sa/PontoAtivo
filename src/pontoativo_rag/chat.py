@@ -7,13 +7,10 @@ from threading import Lock
 from .agentes.imagem import MAX_BYTES
 from .agentes.interpretacao import AgenteInterpretacao
 from .execucao import limitar_consulta
-from .recursos import controlar_cliente
-from .geracao import OllamaClient
 from .moderacao import termo_improprio
 from .registros_web import registrar, registrar_web
 
 ROUTES = ("mapa", "documentos", "duvidas", "fora_escopo", "esclarecer")
-MODELO_DUVIDAS = "gemini-3.5-flash-lite"
 # "locais": barra do mapa (locais, acessibilidade e horários).
 # "duvidas": barra da aba Dúvidas, que vai direto aos documentos.
 FOCOS = ("locais", "duvidas")
@@ -98,8 +95,6 @@ class ClassificadorAPI:
 
     def __init__(self, settings):
         from .recursos import criar_cliente
-        if settings.llm_provider == "gemini" and not settings.llm_api_model:
-            settings = replace(settings, llm_api_model="gemini-3.5-flash-lite")
         self.cliente = criar_cliente(settings)
         self.model = self.cliente.model
 
@@ -115,20 +110,7 @@ class ClassificadorAPI:
 class Chat:
     def __init__(self, settings):
         self.settings = settings
-        # Só classifica as perguntas da barra do mapa: pode ser um modelo menor e
-        # mais rápido (PONTOATIVO_OLLAMA_MODEL_MAPA). As respostas com documentos
-        # usam PONTOATIVO_OLLAMA_MODEL, pelo pipeline do RAG.
-        if settings.llm_provider == "ollama":
-            self.model = controlar_cliente(OllamaClient(
-                settings.ollama_base_url,
-                settings.map_model,
-                settings.ollama_timeout_seconds,
-                keep_alive=settings.ollama_keep_alive,
-            ), settings)
-        else:
-            # Na nuvem (ex.: Azure) não há Ollama: a barra do mapa usa o mesmo
-            # provedor de API dos documentos (Groq ou OpenAI), já com fila e limites.
-            self.model = ClassificadorAPI(settings)
+        self.model = ClassificadorAPI(settings)
         self.pipeline = None
         self.pipeline_mapa = None
         self.lock = Lock()
@@ -207,9 +189,6 @@ class Chat:
                 if self.pipeline is None:
                     settings = replace(self.settings,
                                        llm_simultaneas=self.settings.duvidas_simultaneas)
-                    if settings.duvidas_provider == "gemini":
-                        settings = replace(settings, llm_provider="gemini",
-                                           llm_api_model=MODELO_DUVIDAS, llm_validation_model="")
                     self.pipeline = criar_fluxo_documental(settings)
                 pipeline = self.pipeline
             else:
@@ -249,44 +228,8 @@ class Chat:
     @limitar_consulta
     @registrar_web("imagem")
     def poster(self, question, content, on_extract=None):
-        """Imagem -> extração -> Análise -> Validação, com o cartaz como única fonte (I1)."""
-        from .agentes.imagem import AgenteImagem
-        from .agentes.multimodal import responder_imagem
-        from .recursos import criar_cliente
-
-        with self.poster_lock:
-            if self.poster_agents is None:
-                visual = OllamaClient(
-                    self.settings.ollama_base_url, self.settings.image_model,
-                    self.settings.ollama_timeout_seconds, num_predict=4096,
-                    num_ctx=self.settings.ollama_num_ctx,
-                    keep_alive=self.settings.ollama_keep_alive,
-                )
-                self.poster_agents = (AgenteImagem(controlar_cliente(visual, self.settings)), criar_cliente(self.settings, num_predict=2400))
-            agent, text_client = self.poster_agents
-        result = responder_imagem(
-            question, content, agente=agent, cliente_texto=text_client,
-            ao_extrair=(lambda extraction: on_extract(public_extraction(extraction)))
-            if on_extract else None,
-            registrar=registrar,
-        )
-        if "erro" in result:
-            registrar({"etapa": "resposta", "erro": result["erro"]})
-        return {
-            "modo": result["modo"],
-            "resposta": result["resposta"],
-            "avisos": result["avisos"],
-            "itens": [
-                {
-                    "duvida": item["duvida"],
-                    "estado": item["estado"] if item["estado"] in ESTADOS_PUBLICOS else "lacuna",
-                    "conclusao": item["conclusao"],
-                    "evidencias": [e["passagem"] for e in item["evidencias"]],
-                }
-                for item in result["itens"]
-            ],
-            "extracao": public_extraction(result["extracao"]),
-        }
+        """A leitura de cartazes está desativada."""
+        raise ValueError("A leitura de cartazes está desativada.")
 
 
 def public_extraction(extraction):

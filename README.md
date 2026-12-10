@@ -94,28 +94,14 @@ py -3.11 -m venv .venv
 
 Os exemplos seguintes são para **macOS**. No Windows, substitua `.venv/bin/python` por `.venv/Scripts/python.exe`.
 
-Para usar as respostas textuais da aba Dúvidas, configure `GEMINI_API_KEY` no `.env` do servidor. O padrão permite três chamadas simultâneas por processo (`PONTOATIVO_DUVIDAS_SIMULTANEAS`); veja [configuração e limites](docs/integracoes-novas-funcionalidades.md). A instalação das bibliotecas e o primeiro uso do E5 exigem internet. O modelo ocupa aproximadamente **1,1 GB**, é baixado automaticamente e reutilizado do cache nas próximas execuções.
+O DeepSeek no Azure é o único provedor de geração para o mapa e a aba Dúvidas. Configure no `.env` a URL do recurso, o nome exato do deployment e a chave Azure, seguindo `.env.example`. Esses dados ainda precisam ser criados no Azure; sem eles, o servidor não inicia. A leitura de cartazes está desativada. O E5 continua necessário para a busca em documentos.
 
 ## Abrir o mapa com o assistente
 
-Na primeira configuração, copie `.env.example` para `.env`. Se já tiver um
-`.env`, preserve suas configurações e acrescente apenas as opções necessárias.
-
-Com o [Ollama](https://ollama.com) aberto, baixe `gemma4:12b`, o modelo
-selecionado para texto e visão no `.env.example`. A aba Dúvidas usa
-`gemini-3.5-flash-lite` com `GEMINI_API_KEY` para a consulta documental.
-
 ```bash
-ollama pull gemma4:12b
 .venv/bin/python -m pontoativo_rag.ingestao
 .venv/bin/python -m pontoativo_rag.web
 ```
-
-
-Depois abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/). A primeira ingestão baixa o modelo E5 e
-
-Para usar `gemma4:12b`, ajuste `PONTOATIVO_OLLAMA_MODEL` no `.env` e execute
-`ollama pull gemma4:12b` antes de iniciar o servidor.
 
 Depois abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/) no navegador. A interface usa módulos JavaScript e deve ser aberta pelo servidor HTTP, não diretamente como arquivo. A primeira ingestão baixa o modelo E5 e
 
@@ -285,3 +271,8 @@ Nunca versione ou compartilhe a credencial. O `.env` é ignorado pelo Git e não
 confere a origem e limita os envios. Sem configuração, retorna 503 e mantém
 os campos. Falhas SMTP não são apresentadas como sucesso. O Gmail ainda pode
 aplicar filtros de spam ou rejeições posteriores à aceitação SMTP.
+
+### Docker
+
+Para construir e executar o projeto em contêiner, com volumes persistentes e
+configuração dos provedores de IA, consulte [Execução com Docker](docs/docker.md).

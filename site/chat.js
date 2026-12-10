@@ -748,25 +748,6 @@ $("#duv-img-remove").addEventListener("click", () => {
   $("#duv-status").textContent = "Imagem removida.";
   $("#duv-attach").focus();
 });
-// Arrastar o arquivo para a caixa ou colar (Ctrl+V) uma imagem copiada.
-(function setupDropAndPaste() {
-  const zone = $("#pergunte-duvidas");
-  const hasFile = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
-  zone.addEventListener("dragover", (e) => { if (hasFile(e)) { e.preventDefault(); zone.classList.add("drop-on"); } });
-  zone.addEventListener("dragleave", (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove("drop-on"); });
-  zone.addEventListener("drop", (e) => {
-    if (!hasFile(e)) return;
-    e.preventDefault();
-    zone.classList.remove("drop-on");
-    setDuvImage(e.dataTransfer.files[0]);
-  });
-  $("#duv-q").addEventListener("paste", (e) => {
-    const item = [...(e.clipboardData?.items || [])].find((i) => i.kind === "file" && i.type.startsWith("image/"));
-    if (!item) return;
-    e.preventDefault();
-    setDuvImage(item.getAsFile());
-  });
-})();
 document.addEventListener("pa:limpar-consulta", () => {
   askSeq++; // Uma resposta em andamento não preenche mais a caixa.
   askPending = false;

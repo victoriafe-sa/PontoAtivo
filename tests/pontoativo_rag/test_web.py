@@ -69,8 +69,8 @@ def test_duvidas_atende_usuarios_simultaneos(chat, monkeypatch):
         respostas = list(pool.map(lambda p: chat.answer(p, foco="duvidas"), perguntas))
     assert [r["resposta"] for r in respostas] == perguntas
     assert len(criacoes) == 1
-    assert criacoes[0].llm_provider == "gemini"
-    assert criacoes[0].llm_api_model == "gemini-3.5-flash-lite"
+    assert criacoes[0].llm_provider == "azure_deepseek"
+    assert criacoes[0].llm_api_model == "deployment-teste"
 
 
 def _use_rag(monkeypatch, answer: GroundedAnswer) -> list:
@@ -485,7 +485,7 @@ def test_esclarecimento_antes_de_inicializar_indice(chat, foco, monkeypatch):
     criar.assert_not_called()
 
 
-@pytest.mark.parametrize('provedor_duvidas,esperado', [('gemini', 'gemini'), ('principal', 'azure_deepseek')])
+@pytest.mark.parametrize('provedor_duvidas,esperado', [('principal', 'azure_deepseek')])
 def test_duvidas_seleciona_provedor_sem_perder_cache(chat, monkeypatch, provedor_duvidas, esperado):
     from dataclasses import replace
     chat.settings = replace(chat.settings, duvidas_provider=provedor_duvidas,
@@ -503,3 +503,8 @@ def test_duvidas_seleciona_provedor_sem_perder_cache(chat, monkeypatch, provedor
     assert builds[0].llm_simultaneas == chat.settings.duvidas_simultaneas
     if provedor_duvidas == 'principal':
         assert builds[0].llm_api_model == 'deployment-teste'
+
+
+def test_leitura_de_cartazes_desativada(chat):
+    with pytest.raises(ValueError, match='desativada'):
+        chat.poster('O que diz o cartaz?', b'imagem')

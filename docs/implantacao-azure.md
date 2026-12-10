@@ -1,9 +1,11 @@
 # Publicar o PontoAtivo na Azure (conta de estudante)
 
+Para a imagem Docker e suas diferenças, consulte [Execução com Docker](docker.md).
+Este guia trata do deploy de código, não da imagem.
+
 Guia para subir o servidor (`pontoativo_rag.web`) no **Azure App Service para Linux**,
 usando o crédito do Azure for Students. O site, o mapa, as contas, os encontros e a
-aba Dúvidas funcionam na nuvem. A leitura de cartazes continua só no computador com
-Ollama (veja [Limitações](#limitações)).
+aba Dúvidas funcionam na nuvem. A leitura de cartazes está desativada.
 
 ## 1. Escolha do plano
 
@@ -43,9 +45,10 @@ As chaves ficam **só aqui**, nunca no Git. Troque `SEU-APP` pelo nome do aplica
 | `PONTOATIVO_PROXY_CONFIAVEL` | `1` | Lê o IP real da pessoa no `X-Forwarded-For` da Azure (limites e login) |
 | `PONTOATIVO_ENCONTROS_DB` | `/home/data/encontros.sqlite3` | Banco fora do código; `/home` sobrevive a reinícios |
 | `HF_HOME` | `/home/cache/huggingface` | Guarda o modelo de embeddings entre reinícios |
-| `PONTOATIVO_LLM_PROVIDER` | `groq` | Sem Ollama na nuvem: barra do mapa e documentos usam a API |
-| `PONTOATIVO_LLM_API_KEY` | chave do Groq (plano gratuito) | |
-| `GEMINI_API_KEY` | chave do Gemini | Aba Dúvidas |
+| `PONTOATIVO_LLM_PROVIDER` | `azure_deepseek` | Provedor do mapa e dos documentos |
+| `PONTOATIVO_LLM_API_URL` | URL HTTPS do recurso terminada em `/openai/v1/` | Endpoint Azure |
+| `PONTOATIVO_LLM_API_MODEL` | nome exato do deployment | Modelo DeepSeek |
+| `PONTOATIVO_LLM_API_KEY` | chave do recurso Azure | Autenticação |
 | `PONTOATIVO_ORS_API_KEY` | chave do openrouteservice | Rotas a pé e de cadeira de rodas (opcional) |
 | `PONTOATIVO_ADMIN_PASSWORD` | senha de 8 a 64 caracteres | Conta admin (opcional) |
 | `PIP_EXTRA_INDEX_URL` | `https://download.pytorch.org/whl/cpu` | Instala o PyTorch só para CPU (bem menor) |
@@ -99,9 +102,7 @@ Acompanhe em *Monitoramento* → *Fluxo de log*. O site estará em
 
 ## Limitações
 
-- **Leitura de cartazes:** usa um modelo de visão no Ollama, que não roda no App Service.
-  Na nuvem, o envio de cartaz termina com uma mensagem de erro. Para mostrar essa
-  função na apresentação, rode o servidor no computador com Ollama.
+- **Leitura de cartazes:** desativada.
 - **Backup:** o SQLite fica em `/home/data`. Baixe uma cópia de vez em quando pelo
   *Kudu* (`https://SEU-APP.scm.azurewebsites.net` → *Debug console*).
 - **Notificações de clima (Web Push):** opcionais; exigem o extra `push` e uma chave
@@ -153,9 +154,7 @@ português, falhas de estrutura e latência. Teste ainda no site a busca do mapa
 a aba Dúvidas; faça carga concorrente dentro da cota contratada. O smoke test real
 verifica texto e extração JSON, não substitui a avaliação RAG nem o teste de carga.
 
-Cartazes continuam dependendo de Ollama com visão; embeddings continuam no E5.
-Para reverter o experimento, restaure o provedor anterior e defina
-`PONTOATIVO_DUVIDAS_PROVIDER=gemini`. Nenhuma mudança de deploy é automática.
+A leitura de cartazes está desativada; embeddings continuam no E5. Nenhuma mudança de deploy é automática.
 
 ### Entrega para quem finalizar o deploy — 08/12/2026
 
