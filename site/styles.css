@@ -1286,3 +1286,6 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
   .caminhada .braco-a { transform: rotate(-28deg); }
   .caminhada .braco-b { transform: rotate(28deg); }
 }
+
+/* A pergunta sobre locais fica abaixo do mapa: espaço entre os dois. */
+#pergunte { margin: 1.5rem 0; }

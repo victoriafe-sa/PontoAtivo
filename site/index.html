@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=espera-ludica" />
+  <link rel="stylesheet" href="styles.css?v=pergunta-abaixo" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -204,22 +204,6 @@
         <p class="section-sub" id="mapa-sub">Carregando a base de locais…</p>
 
 
-        <div class="ask" id="pergunte" role="search" aria-labelledby="ask-title">
-          <h3 id="ask-title">Pergunte sobre locais</h3>
-          <p class="ask-sub">Locais, mapa, acessibilidade e horários. Escreva ou fale do seu jeito. Ex.: <button type="button" class="ask-ex">onde tem PEC na Ceilândia Norte perto da QNN 12</button> <button type="button" class="ask-ex">quadra de vôlei de areia no Guará</button> <button type="button" class="ask-ex">pista de skate perto de mim</button> <button type="button" class="ask-ex">qual o horário dos Centros Olímpicos?</button></p>
-          <p class="ask-hint">Dúvidas sobre matrícula, regras ou programas? Use a <a href="#pergunte-duvidas">pesquisa de dúvidas</a>.</p>
-          <form id="ask-form" class="ask-form">
-            <label for="ask-q" class="sr-only">Sua pergunta</label>
-            <input type="text" id="ask-q" autocomplete="off" placeholder="Ex.: onde tem PEC na Ceilândia Norte, QNN 12?" />
-            <button type="button" class="ask-mic" id="ask-mic" aria-pressed="false" aria-label="Falar a pergunta (gravar áudio)" title="Falar a pergunta"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/></svg></button>
-            <button type="submit" class="btn btn-primary">Buscar</button>
-            <button type="button" class="btn btn-outline ask-clear" data-clear-search hidden>Limpar</button>
-          </form>
-          <p class="ask-status" id="ask-status" aria-live="polite"></p>
-          <div id="ask-answer" class="ask-answer" hidden></div>
-          <details class="ask-privacy"><summary>Como tratamos sua voz e endereços</summary><small>O áudio só é captado enquanto o microfone está ligado e é transcrito pelo reconhecimento de voz do próprio navegador (no Chrome, isso passa pelo serviço do Google). Endereços digitados são localizados no OpenStreetMap. Nada é salvo pelo PontoAtivo.</small></details>
-        </div>
-
         <p id="map-pref-note" class="pref-note" hidden></p>
 
         <form class="map-filterbar" id="filters" aria-label="Filtros do mapa">
@@ -283,6 +267,23 @@
             <ul class="map-meet-list" id="map-meet-list"><li class="map-meet-empty">Carregando encontros…</li></ul>
             <a class="btn btn-outline btn-block" href="#encontros">Ver todos os encontros</a>
           </aside>
+        </div>
+
+        <!-- Pergunta sobre locais logo abaixo do mapa: o mapa aparece primeiro. -->
+        <div class="ask" id="pergunte" role="search" aria-labelledby="ask-title">
+          <h3 id="ask-title">Pergunte sobre locais</h3>
+          <p class="ask-sub">Locais, mapa, acessibilidade e horários. Escreva ou fale do seu jeito. Ex.: <button type="button" class="ask-ex">onde tem PEC na Ceilândia Norte perto da QNN 12</button> <button type="button" class="ask-ex">quadra de vôlei de areia no Guará</button> <button type="button" class="ask-ex">pista de skate perto de mim</button> <button type="button" class="ask-ex">qual o horário dos Centros Olímpicos?</button></p>
+          <p class="ask-hint">Dúvidas sobre matrícula, regras ou programas? Use a <a href="#pergunte-duvidas">pesquisa de dúvidas</a>.</p>
+          <form id="ask-form" class="ask-form">
+            <label for="ask-q" class="sr-only">Sua pergunta</label>
+            <input type="text" id="ask-q" autocomplete="off" placeholder="Ex.: onde tem PEC na Ceilândia Norte, QNN 12?" />
+            <button type="button" class="ask-mic" id="ask-mic" aria-pressed="false" aria-label="Falar a pergunta (gravar áudio)" title="Falar a pergunta"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/></svg></button>
+            <button type="submit" class="btn btn-primary">Buscar</button>
+            <button type="button" class="btn btn-outline ask-clear" data-clear-search hidden>Limpar</button>
+          </form>
+          <p class="ask-status" id="ask-status" aria-live="polite"></p>
+          <div id="ask-answer" class="ask-answer" hidden></div>
+          <details class="ask-privacy"><summary>Como tratamos sua voz e endereços</summary><small>O áudio só é captado enquanto o microfone está ligado e é transcrito pelo reconhecimento de voz do próprio navegador (no Chrome, isso passa pelo serviço do Google). Endereços digitados são localizados no OpenStreetMap. Nada é salvo pelo PontoAtivo.</small></details>
         </div>
 
         <p class="results-count" id="results-count" aria-live="polite"></p>
