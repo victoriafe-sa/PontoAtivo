@@ -660,6 +660,30 @@ def validar_origem_publica(value):
     return value.rstrip("/")
 
 
+
+def exemplos_da_pagina(html):
+    """Textos dos botões de exemplo da aba Dúvidas (class="duv-ex") no index.html."""
+    import html as html_mod
+    return [html_mod.unescape(t).strip()
+            for t in re.findall(r'<button[^>]*class="duv-ex"[^>]*>(.*?)</button>', html, re.S)]
+
+
+def preaquecer_exemplos(chat, perguntas, tentativas=2):
+    """Faz as perguntas de exemplo ao subir, para o cache já ter as respostas.
+
+    Quem clica num exemplo recebe a resposta na hora. Uma pergunta que cai só nos
+    trechos é repetida (o modelo varia); falhas não derrubam o servidor.
+    """
+    for pergunta in perguntas:
+        for _ in range(tentativas):
+            try:
+                resultado = chat.documents(pergunta, "duvidas")
+            except Exception as erro:  # sem chave, sem rede: o site segue sem o cache
+                print(f"Pré-aquecimento de \"{pergunta}\" falhou: {type(erro).__name__}", flush=True)
+                break
+            if resultado.get("modo") in ("rag", "abstencao"):
+                break
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     # Na Azure (App Service ou contêiner) a porta vem em PORT e o servidor precisa
@@ -696,8 +720,17 @@ def main():
     # pergunta esperava o carregamento (cerca de 1 minuto num servidor pequeno).
     if os.getenv("PONTOATIVO_AQUECER", "1").strip() not in {"0", "nao", "não", "false"}:
         from .embeddings import aquecer
-        Thread(target=aquecer, args=(settings.embedding_model,), daemon=True,
-               name="aquecer-embeddings").start()
+        exemplos = []
+        if os.getenv("PONTOATIVO_PREAQUECER_EXEMPLOS", "1").strip() not in {"0", "nao", "não", "false"}:
+            exemplos = exemplos_da_pagina((static_dir / "index.html").read_text(encoding="utf-8"))
+
+        def aquecer_tudo():
+            aquecer(settings.embedding_model)
+            # Depois do modelo, as perguntas dos botões de exemplo (custa algumas
+            # chamadas à API por subida; PONTOATIVO_PREAQUECER_EXEMPLOS=0 desliga).
+            preaquecer_exemplos(chat, exemplos)
+
+        Thread(target=aquecer_tudo, daemon=True, name="aquecer-embeddings").start()
     handler = partial(
         Handler, chat=chat, accounts=accounts,
         meetings=Meetings(database, places, seguranca=carregar_seguranca(settings.root), horarios=horarios),

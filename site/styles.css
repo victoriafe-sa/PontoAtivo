@@ -1289,3 +1289,8 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
 
 /* A pergunta sobre locais fica abaixo do mapa: espaço entre os dois. */
 #pergunte { margin: 1.5rem 0; }
+
+/* Exemplos de dúvidas (botões abaixo da descrição da aba Dúvidas). */
+.duv-exemplos { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .3rem 0 .9rem; }
+.duv-exemplos span { font-size: .85rem; font-weight: 700; color: var(--navy); margin-right: .2rem; }
+@media (max-width: 760px) { .duv-ex { min-height: 44px; } }
