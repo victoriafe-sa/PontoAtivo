@@ -26,12 +26,28 @@ case "$1" in
         az webapp start -g "$GRUPO" -n "$APP"
         url="https://$(az webapp show -g "$GRUPO" -n "$APP" --query defaultHostName -o tsv)"
         echo "Ligando $url ..."
+        no_ar=""
         for _ in $(seq 1 40); do
-            [ "$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$url/")" = 200 ] && { echo "No ar: $url"; exit 0; }
+            [ "$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$url/")" = 200 ] && { no_ar=1; break; }
             sleep 15
         done
-        echo "Ainda não respondeu; veja: az webapp log tail -g $GRUPO -n $APP" >&2
-        exit 1
+        if [ -z "$no_ar" ]; then
+            echo "Ainda não respondeu; veja: az webapp log tail -g $GRUPO -n $APP" >&2
+            exit 1
+        fi
+        echo "No ar: $url"
+        # No B1 o modelo de embeddings leva ~2 min para carregar depois da subida:
+        # uma pergunta de aquecimento espera por ele, para a primeira pessoa não esperar.
+        echo "Aquecendo o assistente (até ~3 min)..."
+        inicio=$(date +%s)
+        codigo=$(curl -s -m 300 -o /dev/null -w '%{http_code}' -X POST "$url/api/perguntar" \
+            -H "Content-Type: application/json" -H "Origin: $url" \
+            -d '{"pergunta":"como faço matrícula no Centro Olímpico?","foco":"duvidas"}')
+        if [ "$codigo" = 200 ]; then
+            echo "Pronto: assistente respondeu em $(( $(date +%s) - inicio )) s. Pode usar o site."
+        else
+            echo "O site está no ar, mas o aquecimento respondeu HTTP $codigo; veja os logs." >&2
+        fi
         ;;
     pausar)
         az webapp stop -g "$GRUPO" -n "$APP"
