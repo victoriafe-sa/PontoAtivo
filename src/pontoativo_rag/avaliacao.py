@@ -80,12 +80,17 @@ def _answer_sentences(answer: str) -> list[str]:
         if re.fullmatch(r"(?:\[\s*F\d+\s*\]\s*)+", line) and sentences:
             sentences[-1] += " " + line
             continue
-        sentences.extend(
-            part.strip()
-            # Mesma regra do gerador: "V. Telebrasília" não encerra a frase.
-            for part in _SENTENCE_BREAK.split(line)
-            if part.strip()
-        )
+        # Uma citação depois da pontuação pertence à frase imediatamente anterior.
+        for part in _SENTENCE_BREAK.split(line):
+            part = part.strip()
+            if not part:
+                continue
+            leading = re.match(r"^((?:\[\s*F\d+\s*\]\s*)+)", part, re.IGNORECASE)
+            if leading and sentences:
+                sentences[-1] += " " + leading.group(1).strip()
+                part = part[leading.end():].strip()
+            if part:
+                sentences.append(part)
     return sentences
 
 

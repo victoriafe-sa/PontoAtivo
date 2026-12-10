@@ -29,7 +29,7 @@ def criar_recuperador(settings: Settings, *, reranker: str = "hibrido") -> Retri
 def criar_cliente(settings: Settings, *, num_predict: int | None = None, model: str | None = None) -> LLMClient:
     if settings.llm_provider == "gemini":
         cliente = GeminiClient(settings.gemini_api_key, settings)
-    elif settings.llm_provider in {"openai", "groq", "deepseek"}:
+    elif settings.llm_provider in {"openai", "groq", "deepseek", "azure_deepseek"}:
         cliente = OpenAIClient(settings.llm_api_url, model or settings.llm_api_model, settings.llm_api_key,
                             settings.llm_api_timeout, settings.llm_api_max_tokens, settings.llm_provider)
     else:

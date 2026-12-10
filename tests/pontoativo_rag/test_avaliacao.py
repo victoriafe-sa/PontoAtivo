@@ -113,6 +113,17 @@ def test_avaliacao_factual_associa_citacao_em_linha_separada() -> None:
     assert metrics["citation_coverage"] == 1.0
 
 
+def test_citacao_apos_ponto_cobre_apenas_frase_anterior() -> None:
+    chunk = _chunk("A", 0.2, "O COP oferece natação e atletismo.")
+    result = GroundedAnswer(
+        "Quais modalidades?", "rag",
+        "O COP oferece natação. Também oferece atletismo. [F1]",
+        [chunk], cited=[chunk],
+    )
+
+    assert factual_answer_metrics(result)["citation_coverage"] == 0.5
+
+
 def test_avaliacao_ignora_metadado_de_citacao_e_cabecalho() -> None:
     chunk = _chunk("A", 0.2, "O COP oferece natação.")
     result = GroundedAnswer(

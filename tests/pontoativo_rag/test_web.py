@@ -560,3 +560,18 @@ def test_preaquecer_nao_derruba_o_servidor_se_o_modelo_falhar(chat, monkeypatch)
 
     monkeypatch.setattr(chat, "_documents", falha)
     preaquecer_exemplos(chat, ["É gratuito?"], tentativas=2)  # não levanta
+
+
+def test_duvidas_usa_azure_quando_selecionado(chat, monkeypatch):
+    from dataclasses import replace
+    chat.settings = replace(chat.settings, llm_provider="azure_deepseek", llm_api_model="deployment")
+    criacoes = []
+    def criar(settings):
+        criacoes.append(settings)
+        return SimpleNamespace(responder=lambda pergunta: (GroundedAnswer(pergunta, "abstencao", "", []), 0.0))
+    monkeypatch.setattr(coordenador, "criar_fluxo_documental", criar)
+    chat.documents("Como participar?", "duvidas")
+    chat.documents("Como se inscrever?", "duvidas")
+    assert len(criacoes) == 1
+    assert criacoes[0].llm_provider == "azure_deepseek"
+    assert criacoes[0].llm_api_model == "deployment"

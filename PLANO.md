@@ -233,7 +233,7 @@
       "risco": "medio",
       "como_reverter": "Restaurar a última versão publicada que corresponda ao tratamento em uso. Se ainda for rascunho, remover a referência e a entrada pública.",
       "modelo_sugerido": "forte",
-      "status": "aguardando humano",
+      "status": "cancelado para a apresentação",
       "pendencias_humanas": [
         "Responsável pelo tratamento e canal de contato.",
         "Hospedagem e banco efetivamente usados em produção.",
@@ -242,7 +242,8 @@
         "Revisão jurídica e editorial do texto.",
         "Confirmar os provedores de inferência e push efetivamente ativos em produção."
       ],
-      "bloqueio_deploy": "O deploy com usuários reais fica bloqueado até esses campos serem preenchidos e revisados."
+      "bloqueio_deploy": "Não bloqueia o deploy para apresentação, conforme decisão do usuário em 08/12/2026. Para uso com usuários reais, permanecem os dados e a revisão humana pendentes.",
+      "decisao_usuario_2026_12_08": "Conclusão da política dispensada para a apresentação. Página existente preservada; pendências de eventual uso com usuários reais não foram validadas."
     },
     {
       "id": "F1",
@@ -437,11 +438,17 @@
     "S1 será avaliado pela seção específica, sem desfazer as demais alterações."
   ],
   "antes_do_deploy": [
-    "Executar manualmente uma vez os cinco testes de integração de tests/pontoativo_rag/test_servicos_externos_integration.py: feriados do ano atual e seguinte, clima e qualidade do ar, rotas a pé e para cadeira de rodas. As rotas exigem PONTOATIVO_ORS_API_KEY.",
-    "Deploy com usuários reais permanece bloqueado enquanto o P1 estiver aguardando os dados e a revisão humana."
+    "Concluído em 08/12/2026: os cinco testes de tests/pontoativo_rag/test_servicos_externos_integration.py passaram, conforme execução e confirmação do usuário (feriados do ano atual e seguinte, clima e qualidade do ar, rotas a pé e para cadeira de rodas). Resultado informado pelo usuário, não reexecutado pelo agente.",
+    "P1 dispensado para o deploy da apresentação. Para uso com usuários reais, permanecem pendentes os dados e a revisão humana da política."
   ],
   "melhorias_futuras_fora_do_plano": [
     "Hospedar localmente as fontes e bibliotecas hoje carregadas de Google Fonts, unpkg e jsDelivr para reduzir o repasse de IP a terceiros e simplificar a política."
-  ]
+  ],
+  "acompanhamento_2026_12_08": {
+    "deploy": "Outro integrante está responsável pela arquitetura e pelo deploy.",
+    "bloqueio_visual": "O usuário realizará a verificação manual pendente.",
+    "apresentacao": "Avaliação, métricas, drift, demonstração, slides e ensaio previstos para o final da semana pelo usuário.",
+    "testes_integracao": "Concluídos: usuário confirmou que todos os cinco testes passaram em 08/12/2026."
+  }
 }
 ```

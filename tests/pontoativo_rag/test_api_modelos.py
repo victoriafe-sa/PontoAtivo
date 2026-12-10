@@ -213,3 +213,64 @@ def test_gemini_usa_modelo_reserva_dentro_do_orcamento(monkeypatch, statuses, su
         assert repeticoes[-1]["modelo"] == "gemini-reserva"
     finally:
         cliente.close()
+
+
+@pytest.mark.parametrize('lista', [False, True])
+def test_azure_deepseek_json_e_transporte(monkeypatch, tmp_path, lista):
+    import json
+    monkeypatch.setenv('PONTOATIVO_LLM_PROVIDER', 'azure_deepseek')
+    monkeypatch.setenv('PONTOATIVO_LLM_API_URL', 'https://recurso.openai.azure.com/openai/v1/')
+    monkeypatch.setenv('PONTOATIVO_LLM_API_MODEL', 'meu-deployment')
+    monkeypatch.setenv('PONTOATIVO_LLM_API_KEY', 'teste')
+    monkeypatch.setenv('PONTOATIVO_DUVIDAS_PROVIDER', 'principal')
+    config = Settings.from_env(tmp_path)
+    calls = []
+    content = '{"itens":["futebol"]}' if lista else '{"ok":true}'
+    def post(url, **kwargs):
+        calls.append((url, kwargs))
+        return httpx.Response(200, request=httpx.Request('POST', url), json={
+            'choices': [{'finish_reason': 'stop', 'message': {'content': content}}]})
+    monkeypatch.setattr(httpx.Client, 'post', staticmethod(post))
+    client = criar_cliente(config)
+    schema = {'type': 'array', 'items': {'type': 'string'}} if lista else {'type': 'object'}
+    try:
+        result = json.loads(client.complete('regras', 'pergunta', schema=schema))
+    finally:
+        client.close()
+    assert result == (['futebol'] if lista else {'ok': True})
+    url, kwargs = calls[0]
+    assert url == 'https://recurso.openai.azure.com/openai/v1/chat/completions'
+    body = kwargs['json']
+    assert body['model'] == 'meu-deployment'
+    assert body['response_format'] == {'type': 'json_object'}
+    assert 'JSON' in body['messages'][0]['content']
+    assert body['max_tokens'] == config.llm_api_max_tokens
+    assert not {'store', 'reasoning_effort', 'max_completion_tokens'} & body.keys()
+    assert kwargs['headers']['Authorization'] == 'Bearer teste'
+
+
+@pytest.mark.parametrize('content', ['invalido', '[]', '{"itens":null}', '{"itens":"texto"}'])
+def test_azure_recusa_json_ou_lista_invalida(monkeypatch, content):
+    def post(url, **kwargs):
+        return httpx.Response(200, request=httpx.Request('POST', url), json={
+            'choices': [{'finish_reason': 'stop', 'message': {'content': content}}]})
+    monkeypatch.setattr(httpx.Client, 'post', staticmethod(post))
+    client = OpenAIClient('https://recurso.openai.azure.com/openai/v1', 'modelo', 'teste',
+                          provider='azure_deepseek')
+    try:
+        with pytest.raises(LLMUnavailable):
+            client.complete('sistema', 'pergunta', schema={'type': 'array'})
+    finally:
+        client.close()
+
+
+@pytest.mark.parametrize('url,model', [('', 'modelo'), ('https://recurso.azure.com', 'modelo'),
+    ('http://recurso.azure.com/openai/v1', 'modelo'),
+    ('https://recurso.azure.com/openai/v1?api-version=x', 'modelo'),
+    ('https://recurso.azure.com/openai/v1', '')])
+def test_azure_exige_endpoint_v1_e_deployment(monkeypatch, tmp_path, url, model):
+    monkeypatch.setenv('PONTOATIVO_LLM_PROVIDER', 'azure_deepseek')
+    monkeypatch.setenv('PONTOATIVO_LLM_API_URL', url)
+    monkeypatch.setenv('PONTOATIVO_LLM_API_MODEL', model)
+    with pytest.raises(ValueError):
+        Settings.from_env(tmp_path)

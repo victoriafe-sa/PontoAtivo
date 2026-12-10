@@ -1,0 +1,22 @@
+{
+  "data": "2026-12-10T14:44:01.035800-03:00",
+  "commit": "fc6fbe83387dcff87d2b82a4cb2576369c1d5f99",
+  "provider": "deepseek API direta",
+  "model": "deepseek-flash",
+  "temperature": 0,
+  "thinking": "disabled",
+  "max_tokens": 1024,
+  "teto_estimado_usd": 0.25,
+  "tarifa_conservadora_usd_por_milhao": {
+    "entrada": 0.3,
+    "saida": 1.2
+  },
+  "tarifa_fonte": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "hashes_piloto": {
+    "tarefas.json": "0cec99fd12d0b5e1306e50adc0b613b21a460aafbc3c23127256bec160c89070",
+    "evidencias.json": "9ca7c89e5ff7dfaafb848ac3c2c27ca566430b8826b72e605ebd9d4b590c776b",
+    "gabarito.json": "7ec5f99029f29882d2dff0d7965289129a929f70a5d7e940722c48d6cf43f9a9"
+  },
+  "casos_planejados": 73,
+  "nota": "Limite de saída menor que o executor histórico; sem seed garantida."
+}

@@ -122,8 +122,8 @@ class Settings:
 
         embedding_model = os.getenv("PONTOATIVO_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
         provider = (os.getenv("PONTOATIVO_LLM_PROVIDER") or PROVEDOR_PADRAO).strip().lower()
-        if provider not in {"ollama", "openai", "groq", "gemini", "deepseek"}:
-            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq, openai, gemini ou deepseek.")
+        if provider not in {"ollama", "openai", "groq", "gemini", "deepseek", "azure_deepseek"}:
+            raise ValueError("PONTOATIVO_LLM_PROVIDER deve ser ollama, groq, openai, gemini, deepseek ou azure_deepseek.")
         # Modelo padrão de cada provedor de API; PONTOATIVO_LLM_API_MODEL substitui.
         modelo_padrao = {"groq": "openai/gpt-oss-120b",
                          "gemini": "gemini-3.5-flash-lite"}.get(provider, "gpt-6-luna")
@@ -132,6 +132,14 @@ class Settings:
         deepseek = provider == "deepseek"
         api_url = (os.getenv("PONTOATIVO_LLM_API_URL") or (
             "https://api.groq.com/openai/v1" if provider == "groq" else "https://api.openai.com/v1")).rstrip("/")
+        if provider == "azure_deepseek":
+            from urllib.parse import urlsplit
+            parsed = urlsplit(api_url)
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+                    or parsed.query or parsed.fragment or parsed.path != "/openai/v1"):
+                raise ValueError("Azure DeepSeek exige URL HTTPS terminada em /openai/v1, sem parâmetros.")
+            if not os.getenv("PONTOATIVO_LLM_API_MODEL", "").strip():
+                raise ValueError("Informe o nome do deployment em PONTOATIVO_LLM_API_MODEL.")
         return cls(
             llm_validation_model=os.getenv("PONTOATIVO_LLM_MODELO_VALIDACAO", "").strip(),
             busca_lexical=_env_bool("PONTOATIVO_BUSCA_LEXICAL", False),
