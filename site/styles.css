@@ -1250,14 +1250,14 @@ body { overflow-wrap: break-word; }
    Três pessoas atravessam a faixa no lugar de um contador de segundos. Com
    "menos movimento" (sistema ou painel de acessibilidade) as animações são
    desligadas pelas regras gerais acima e cada pessoa fica parada no seu lugar. */
-.caminhada { position: relative; height: 84px; margin: .4rem 0 0; overflow: hidden;
+.caminhada { position: relative; height: 40px; margin: .4rem 0 0; overflow: hidden;
   border-bottom: 3px dashed var(--line); }
-.caminhada .pessoa { position: absolute; bottom: 0; width: 72px; height: 72px;
+.caminhada .pessoa { position: absolute; bottom: 0; width: 34px; height: 34px;
   animation: atravessar 10s linear infinite; }
 .caminhada .jovem { left: 12%; color: var(--navy); animation-delay: -1s; }
 .caminhada .idoso { left: 45%; color: var(--green-d); animation-duration: 14s; animation-delay: -7s; }
 .caminhada .cadeirante { left: 75%; color: var(--blue); animation-duration: 11s; animation-delay: -4s; }
-@keyframes atravessar { from { left: -80px; } to { left: 100%; } }
+@keyframes atravessar { from { left: -40px; } to { left: 100%; } }
 
 .caminhada .perna-a, .caminhada .perna-b, .caminhada .braco-a, .caminhada .braco-b {
   transform-box: view-box; animation: passo .7s ease-in-out infinite alternate; }
