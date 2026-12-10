@@ -485,3 +485,41 @@ def test_esclarecimento_antes_de_inicializar_indice(chat, foco, monkeypatch):
     assert resposta["fontes"] == []
     assert chat.pipeline is None
     criar.assert_not_called()
+
+
+def test_resposta_repetida_vem_do_cache_sem_nova_chamada(chat, monkeypatch):
+    """Na apresentação as perguntas se repetem: a segunda volta na hora e sem custo."""
+    calls = _use_rag(monkeypatch, GroundedAnswer(
+        question="q", mode="rag", answer="Inscrição pelo SISCOP [F1].",
+        retrieved=[_chunk(1)], cited=[_chunk(1)],
+    ))
+    primeira = chat.answer("Como faço matrícula no Centro Olímpico?", foco="duvidas")
+    segunda = chat.answer("  como faço MATRICULA no centro olimpico  ", foco="duvidas")
+    assert segunda == primeira
+    assert len(calls) == 1
+
+
+def test_resposta_so_com_trechos_nao_fica_no_cache(chat, monkeypatch):
+    calls = _use_rag(monkeypatch, GroundedAnswer(
+        question="q", mode="recuperacao_sem_geracao", answer="Trechos.", retrieved=[_chunk(1)],
+    ))
+    chat.answer("quais faltas são graves?", foco="duvidas")
+    chat.answer("quais faltas são graves?", foco="duvidas")
+    assert len(calls) == 2  # a próxima tentativa ainda pode conseguir uma resposta
+
+
+def test_cache_de_respostas_expira_e_tem_tamanho_maximo():
+    from pontoativo_rag.chat import CacheRespostas
+
+    agora = [0.0]
+    cache = CacheRespostas(validade_s=60, maximo=2, relogio=lambda: agora[0])
+    cache.guardar("a", {"x": 1})
+    resultado = cache.obter("a")
+    resultado["x"] = 99  # quem recebe uma cópia não altera o que está guardado
+    assert cache.obter("a") == {"x": 1}
+    cache.guardar("b", {"x": 2})
+    cache.guardar("c", {"x": 3})
+    assert cache.obter("a") is None  # o mais antigo saiu
+    agora[0] = 61
+    assert cache.obter("c") is None  # passou da validade
+    assert CacheRespostas(validade_s=0).obter("a") is None
