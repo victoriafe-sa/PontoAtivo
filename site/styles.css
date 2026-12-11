@@ -1312,18 +1312,30 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
    Quatro atalhos dizem para que serve cada parte. Os números do mapa ficam em
    "Como funciona". No celular, o desenho dos telefones sai para a explicação
    aparecer na primeira tela. */
-.hero-oque { list-style: none; padding: 0; margin: 1.1rem 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; max-width: 36rem; }
-.hero-oque a { display: block; height: 100%; padding: .75rem .9rem; border-radius: 14px; color: #fff; text-decoration: none;
-  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35); }
-.hero-oque a:hover, .hero-oque a:focus-visible { background: rgba(255,255,255,.22); }
-.hero-oque b { display: block; font-size: 1rem; }
-.hero-oque span { display: block; margin-top: .15rem; font-size: .88rem; color: #e6f2de; }
+.hero-oque { list-style: none; padding: 0; margin: 1.3rem 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; max-width: 34rem; }
+.hero-oque a { position: relative; display: flex; flex-direction: column; gap: .2rem; height: 100%; padding: 1rem 1rem .95rem;
+  border-radius: 18px; background: #fff; color: var(--navy); text-decoration: none;
+  box-shadow: 0 8px 22px rgba(10, 40, 30, .18); transition: transform .18s ease, box-shadow .18s ease; }
+.hero-oque a:hover, .hero-oque a:focus-visible { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(10, 40, 30, .26); }
+.hero-oque a:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.hero-oque b { font-size: 1.02rem; line-height: 1.25; }
+.hero-oque .oque-txt { font-size: .84rem; line-height: 1.35; color: #4a5872; }
+.oque-icone { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; margin-bottom: .45rem; border-radius: 14px; }
+.oque-icone svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.oque-mapa .oque-icone { background: #dcf5e3; color: #138a4a; }
+.oque-encontros .oque-icone { background: #dde9fb; color: #2f6fc8; }
+.oque-duvidas .oque-icone { background: #fff1c9; color: #b07500; }
+.oque-voz .oque-icone { background: #ece2fb; color: #7a45c2; }
 .cf-numeros { max-width: 46rem; margin: -.4rem 0 1.6rem; color: #dbe2ef; }
 .cf-numeros strong { color: #fff; }
 @media (max-width: 760px) {
   .hero { padding: 2rem 0 2.5rem; }
   .hero-visual { display: none; }
-  .hero-oque { grid-template-columns: 1fr; }
+  .hero-oque { gap: .6rem; }
+  .hero-oque a { padding: .85rem .8rem .8rem; border-radius: 16px; }
+  .oque-icone { width: 2.3rem; height: 2.3rem; margin-bottom: .3rem; }
+  .hero-oque b { font-size: .96rem; }
+  .hero-oque .oque-txt { font-size: .8rem; }
   .hero-cta { margin: 1.2rem 0; }
 }
 
