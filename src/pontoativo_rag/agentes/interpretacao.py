@@ -70,8 +70,46 @@ class AgenteInterpretacao:
 
     def preparar_pesquisa(self, pergunta: str) -> AcaoPesquisa:
         resultado = self.interpretar(pergunta)
-        return {
-            "consulta": resultado["pergunta_original"].strip(),
+        original = resultado["pergunta_original"].strip()
+        consulta = ampliar_consulta(original)
+        acao: AcaoPesquisa = {
+            "consulta": consulta,
             "pergunta_original": resultado["pergunta_original"],
             "tipo": resultado["acao_identificada"],
         }
+        if consulta != original:
+            acao["consulta_ampliada"] = True
+        return acao
+
+
+# Palavras do dia a dia -> termos usados nos documentos oficiais. Só a busca recebe
+# os termos (a Análise responde à pergunta original): "me inscrever" encontra os
+# trechos de "matrícula", "esportes" encontra "modalidades", "COP" encontra o nome
+# por extenso e vice-versa.
+TERMOS_DOS_DOCUMENTOS = (
+    # (o que a pessoa escreveu, termo acrescentado, raiz que já cobre o termo)
+    (r"\binscr(?:ever|evo|eve|icao|icoes|ito|ita)\b", "matrícula", r"matricul"),
+    (r"\bmatricul", "inscrição", r"\binscri"),
+    (r"\besportes?\b", "modalidades", r"modalidad"),
+    (r"\bcops?\b", "Centro Olímpico e Paralímpico", r"\bcentros? olimpic"),
+    (r"\bcentros? olimpic", "COP", r"\bcops?\b"),
+    (r"\bdocumentos?\b", "documentação", r"documenta"),
+    (r"\bgratis\b", "gratuito", r"gratuit"),
+)
+
+
+def _sem_acento(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", texto.casefold())
+                   if not unicodedata.combining(c))
+
+
+def ampliar_consulta(consulta: str) -> str:
+    """Acrescenta os termos oficiais que faltam; a pergunta original vem inteira antes."""
+    normal = _sem_acento(consulta)
+    # "Falta Grave" é uma seção do manual. Preservar a consulta evita que
+    # páginas gerais sobre COPs tomem o lugar das regras de desligamento.
+    if re.search(r"\bfaltas?\s+graves?\b", normal):
+        return consulta
+    extras = [termo for padrao, termo, raiz in TERMOS_DOS_DOCUMENTOS
+              if re.search(padrao, normal) and not re.search(raiz, normal)]
+    return " ".join([consulta, *dict.fromkeys(extras)])

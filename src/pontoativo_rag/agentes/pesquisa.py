@@ -37,12 +37,13 @@ import argparse
 import json
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Protocol, Sequence, cast
 
 from .. import metricas
 from ..geracao import trecho_relevante
-from ..recuperacao import RetrievedChunk
+from ..recuperacao import RetrievedChunk, _lexical_overlap, _tokens
 from .contratos import AcaoPesquisa, Fonte, ResultadoPesquisa, Trecho
 
 
@@ -114,7 +115,19 @@ class AgentePesquisa:
             recuperados: Sequence[RetrievedChunk] = self.buscador.search(
                 acao["consulta"], top_k=top_k if top_k is not None else self.top_k, filters=filtros or None
             )
-        aceitos = [c for c in recuperados if trecho_relevante(c, self.max_distance, self.distance_scale)]
+        original = (acao.get("pergunta_original") or "").strip()
+        # A consulta ampliada (termos oficiais) acha mais trechos, mas as palavras em
+        # comum com a pergunta original continuam valendo para aceitá-los. Os trechos
+        # devolvidos não mudam: a medida ajustada só decide quem entra.
+        termos = _tokens(original) if original and acao.get("consulta_ampliada") is True else None
+
+        def relevante(chunk: RetrievedChunk) -> bool:
+            if termos is not None:
+                chunk = replace(chunk, lexical_overlap=max(chunk.lexical_overlap,
+                                                           _lexical_overlap(chunk, termos)))
+            return trecho_relevante(chunk, self.max_distance, self.distance_scale)
+
+        aceitos = [c for c in recuperados if relevante(c)]
         trechos: list[Trecho] = [
             {
                 "id": f"T{i}",
