@@ -158,6 +158,7 @@ def test_coordenador_preserva_resposta_parcial_e_nao_cita_outro_local():
     assert pesquisar.call_args.args[0] == {
         # A busca recebe a pergunta inteira mais os termos oficiais ("COP" por extenso).
         "consulta": ampliar_consulta(pergunta),
+        "consulta_ampliada": True,
         "pergunta_original": pergunta,
         "tipo": "pesquisar_esportes",
     }

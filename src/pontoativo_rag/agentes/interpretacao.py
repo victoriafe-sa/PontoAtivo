@@ -70,11 +70,16 @@ class AgenteInterpretacao:
 
     def preparar_pesquisa(self, pergunta: str) -> AcaoPesquisa:
         resultado = self.interpretar(pergunta)
-        return {
-            "consulta": ampliar_consulta(resultado["pergunta_original"].strip()),
+        original = resultado["pergunta_original"].strip()
+        consulta = ampliar_consulta(original)
+        acao: AcaoPesquisa = {
+            "consulta": consulta,
             "pergunta_original": resultado["pergunta_original"],
             "tipo": resultado["acao_identificada"],
         }
+        if consulta != original:
+            acao["consulta_ampliada"] = True
+        return acao
 
 
 # Palavras do dia a dia -> termos usados nos documentos oficiais. Só a busca recebe
@@ -89,7 +94,7 @@ TERMOS_DOS_DOCUMENTOS = (
     (r"\bcops?\b", "Centro Olímpico e Paralímpico", r"\bcentros? olimpic"),
     (r"\bcentros? olimpic", "COP", r"\bcops?\b"),
     (r"\bdocumentos?\b", "documentação", r"documenta"),
-    (r"\b(?:gratis|pagar|pago|custa)\b", "gratuito", r"gratuit"),
+    (r"\bgratis\b", "gratuito", r"gratuit"),
 )
 
 

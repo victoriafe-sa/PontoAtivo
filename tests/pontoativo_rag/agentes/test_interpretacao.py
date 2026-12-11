@@ -52,3 +52,15 @@ class TestInterpretacao(unittest.TestCase):
         self.assertEqual(consulta.count("modalidades"), 1)
         self.assertEqual(AgenteInterpretacao().preparar_pesquisa("horário do parque")["consulta"],
                          "horário do parque")
+
+    def test_expande_gratuidade_sem_assumir_que_cobranca_e_gratuita(self):
+        agente = AgenteInterpretacao()
+        for pergunta in ("Preciso pagar para entrar?", "O ingresso é pago?", "Quanto custa a entrada?"):
+            with self.subTest(pergunta=pergunta):
+                acao = agente.preparar_pesquisa(pergunta)
+                self.assertEqual(acao["consulta"], pergunta)
+                self.assertNotIn("consulta_ampliada", acao)
+
+        acao = agente.preparar_pesquisa("A entrada é grátis?")
+        self.assertEqual(acao["consulta"], "A entrada é grátis? gratuito")
+        self.assertTrue(acao["consulta_ampliada"])

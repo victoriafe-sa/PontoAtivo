@@ -119,7 +119,7 @@ class AgentePesquisa:
         # A consulta ampliada (termos oficiais) acha mais trechos, mas as palavras em
         # comum com a pergunta original continuam valendo para aceitá-los. Os trechos
         # devolvidos não mudam: a medida ajustada só decide quem entra.
-        termos = _tokens(original) if original and original != acao["consulta"] else None
+        termos = _tokens(original) if original and acao.get("consulta_ampliada") is True else None
 
         def relevante(chunk: RetrievedChunk) -> bool:
             if termos is not None:

@@ -185,6 +185,7 @@ class FluxoDocumental:
             if consulta := parecer["consulta_complementar"]:
                 pesquisou_de_novo = True
                 nova_acao = {**acao, "consulta": consulta}
+                nova_acao.pop("consulta_ampliada", None)
                 self._registrar({"etapa": "validacao_para_pesquisa", "acao": nova_acao})
                 resultado, novos = self.pesquisa.pesquisar(nova_acao, top_k=top_k, filtros=filters)
                 self._registrar({"etapa": "pesquisa_para_analise", "resultado": resultado})

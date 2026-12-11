@@ -5,6 +5,7 @@ from typing import Literal, NotRequired, TypedDict
 
 class AcaoPesquisa(TypedDict):
     consulta: str
+    consulta_ampliada: NotRequired[bool]
     pergunta_original: NotRequired[str | None]
     tipo: NotRequired[str | None]
     regiao: NotRequired[str | None]
