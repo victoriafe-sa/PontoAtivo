@@ -1,0 +1,6 @@
+# Scripts executados dentro do container (Linux) precisam de quebra de linha LF,
+# mesmo quando o repositório é clonado no Windows com core.autocrlf=true.
+# Com CRLF, o container falha com "exec entrypoint.sh: no such file or directory".
+*.sh text eol=lf
+Dockerfile text eol=lf
+docker/** text eol=lf
