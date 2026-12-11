@@ -611,6 +611,12 @@ async function askDuvida(raw) {
       showChatMessage(result.termo
         ? `Sua dúvida tem um termo impróprio ("${result.termo}"), então não fiz a pesquisa. Reformule sem esse termo.`
         : "Essa dúvida está fora do escopo do PontoAtivo, que trata de esporte, lazer e acessibilidade no DF.", target);
+    } else if (result.rota === "mapa") {
+      window.PontoAtivoTelas.ir("pergunte");
+      $("#ask-q").value = result.busca;
+      await searchMap(result.busca);
+    } else if (result.rota === "esclarecer") {
+      showChatMessage("Qual atividade ou espaço você procura? Informe também a região.", target);
     } else {
       showDocumentAnswer(result, target);
     }

@@ -1,91 +1,52 @@
 # PontoAtivo
 
-Mapa esportivo e inclusivo do Distrito Federal com um assistente que responde
-perguntas a partir de fontes oficiais (RAG). Projeto do **Challenge 2 (CBL),
-Big Idea "Qualidade de Vida"**.
+**Encontre espaços para praticar atividades físicas no Distrito Federal e descubra informações apoiadas em fontes oficiais.**
 
-- **Mapa:** 3.898 locais (PECs, quadras, campos, parques, 798 parquinhos, Centros Olímpicos e
-  espaços comunitários), com filtros e informações de acessibilidade.
-- **Assistente:** busca em 39 documentos oficiais com embeddings
-  multilingual-E5 no Chroma e usa um fluxo de interpretação, pesquisa, análise
-  e validação para responder com fontes. Todo o sistema usa o
-  **DeepSeek** ([modelos](docs/modelos.md)).
-  Perguntas ambíguas podem receber pedido de esclarecimento antes da busca;
-  evidência insuficiente resulta em abstenção.
-- **Encontros:** contas, preferências e agenda para marcar atividades e
-  encontrar parceiros.
+O PontoAtivo é um projeto acadêmico do **Challenge 2 (CBL)**, desenvolvido em torno da Big Idea **Qualidade de Vida**. A aplicação reúne um mapa esportivo e inclusivo, um assistente de perguntas e respostas e ferramentas para organizar atividades em grupo.
 
-Toda a documentação está em [docs/](docs/README.md).
+## Funcionalidades
 
-As informações das fontes não confirmam vagas, horários ou acessibilidade em
-tempo real.
+- **Mapa de espaços:** consulta e filtros para 3.898 locais, incluindo PECs, quadras, campos, parques, parquinhos e Centros Olímpicos, com informações de acessibilidade disponíveis na base.
+- **Assistente com fontes:** responde perguntas a partir de 39 documentos oficiais, utilizando recuperação de informações (RAG). Quando necessário, pede esclarecimentos ou informa que não há evidências suficientes.
+- **Encontros:** oferece contas, preferências e agenda para combinar atividades e encontrar parceiros.
+- **Leitura de cartazes:** permite enviar uma imagem e fazer perguntas sobre as informações visíveis. O recurso é experimental e suas [limitações estão documentadas](docs/entregas/semana-06/multimodalidade-imagem-texto/README.md).
+- **Informações para o planejamento:** integra previsão do tempo, qualidade do ar, feriados e rotas a pé ou para cadeira de rodas, conforme a configuração dos serviços.
 
-## Onde está cada coisa
+> Os dados disponíveis não confirmam vagas, horários ou condições de acessibilidade em tempo real. Consulte a instituição responsável antes de se deslocar.
 
-| Pasta | O que tem |
-|---|---|
-| [`src/pontoativo_rag/`](src/pontoativo_rag/) | **Sistema principal:** RAG, servidor web, chat, contas e encontros |
-| [`site/`](site/) | Mapa em `app.js`, interface do assistente em `chat.js`, HTML, estilos e base `data/locais.js` |
-| [`curadoria/`](curadoria/) | Ferramentas e dados que montam e validam a base de locais do mapa |
-| [`dados/rag/`](dados/rag/) | Fontes do assistente, [catálogo](dados/rag/catalogo.csv) e perguntas de avaliação |
-| [`dados/mapa/seduh/`](dados/mapa/seduh/) | Cadastro geográfico da SEDUH usado no mapa |
-| [`tests/`](tests/) | Testes automáticos do sistema principal e dos scripts de experimentos |
-| [`docs/agentes/`](docs/agentes/) | Documentação de cada agente (interpretação, pesquisa, análise e validação) e dos contratos entre eles |
-| [`docs/rag/`](docs/rag/) | Documentação do assistente: [como rodar](docs/rag/como-rodar.md), pipeline, chunking, embeddings e fontes |
-| [`docs/entregas/`](docs/entregas/) | Entregas das semanas 1 e 2, [sistema multiagentes — 20/11](docs/entregas/semana-04/README.md) (arquitetura, auditoria e demonstração) e [multimodalidade — semana 6](docs/entregas/semana-06/README.md) (cartaz com imagem, PDF e Markdown) |
-| [`docs/index.html`](docs/index.html) | Site de resultados dos experimentos (GitHub Pages) |
-| [`experimentos/`](experimentos/) | Experimentos com e sem RAG, piloto e [avaliação do assistente](experimentos/avaliacao-rag/) |
-| [`scripts/`](scripts/) | Rodar os experimentos e gerar o site de resultados |
-| [`prototipo/`](prototipo/) | Primeira versão do RAG (semanas 1 e 2), usada nos experimentos |
+## Tecnologias
 
-## Instalação
+A interface utiliza HTML, CSS, JavaScript e MapLibre. O backend em Python serve o site e as APIs e usa SQLite para contas e encontros. O assistente combina embeddings multilingual-E5, Chroma e modelos de linguagem; o provedor padrão é o DeepSeek. Veja [modelos de IA](docs/modelos.md) para conhecer as alternativas.
 
-O projeto aceita **Python 3.11 a 3.13**. A versão indicada em
-[.python-version](.python-version) e usada pela CI é **3.11**.
+Na consulta documental, o fluxo passa por interpretação da pergunta, pesquisa de trechos, análise e validação das evidências antes da apresentação da resposta. A [documentação dos agentes](docs/agentes/) descreve as etapas e seus contratos.
 
-| Arquivo | Função |
-|---|---|
-| [`.python-version`](.python-version) | Versão do interpretador usada como referência no desenvolvimento |
-| [`pyproject.toml`](pyproject.toml) | Metadados, dependências permitidas, comandos e configurações das ferramentas |
-| [`uv.lock`](uv.lock) | Versões resolvidas das dependências para instalação reproduzível com uv |
-| [`requirements.txt`](requirements.txt) | Entrada alternativa para pip, que instala o projeto com o extra `dev` |
+## Comece por aqui
 
-Mantenha os quatro arquivos. O `uv.lock` complementa o `pyproject.toml`;
-a instalação com pip não lê o lock.
+### Pré-requisitos
 
-### Instalação com uv
+- Python **3.11 a 3.13**; a versão de referência é a 3.11.
+- Acesso à internet para instalar as dependências e baixar o modelo de embeddings no primeiro uso. O modelo ocupa aproximadamente 1,1 GB e é reutilizado do cache.
+- Uma chave de API do DeepSeek para a configuração padrão do assistente. O uso do provedor pode gerar custos.
 
-Com `uv` já instalado, execute na raiz do repositório:
+### 1. Instale as dependências
+
+Com [uv](https://docs.astral.sh/uv/) instalado, execute na raiz do repositório:
 
 ```bash
 uv sync --frozen --extra dev --python 3.11
 ```
 
-O comando prepara `.venv` usando a resolução de `uv.lock`. Python 3.13 também
-é aceito: nesse caso, substitua `--python 3.11` por `--python 3.13`.
-Os comandos de execução abaixo usam diretamente o Python de `.venv`.
+Como alternativa, use pip:
 
-### Alternativa com pip — macOS
-
-Na raiz do repositório:
+**macOS e Linux**
 
 ```bash
-python3.11 --version
 python3.11 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m pip check
 ```
 
-O pacote aceita Python 3.11 a 3.13. A integração contínua usa a versão 3.11 indicada em `.python-version`.
-
-No macOS, o executável fica em `.venv/bin/python`. O caminho `.venv/Scripts/python.exe` pertence ao Windows. Use `-m pip`, e não `-m pip3`: esse é o nome do módulo, independentemente do sistema operacional.
-
-O `requirements.txt` já inclui `torch`, portanto não é necessário instalá-lo separadamente. No Mac, use o índice padrão do pip, conforme a [documentação do PyTorch](https://pytorch.org/get-started/locally/); o índice `https://download.pytorch.org/whl/cpu` do exemplo Windows não é necessário.
-
-Não é necessário ativar o ambiente virtual: todos os comandos de execução abaixo chamam diretamente o Python de `.venv`. Execute cada etapa somente se a anterior terminar sem erros. Se aparecer `No matching distribution found`, confira qual dependência falhou e sua compatibilidade com a versão do Python e a arquitetura do Mac antes de recriar o ambiente.
-
-### Alternativa com pip — Windows (PowerShell)
+**Windows (PowerShell)**
 
 ```powershell
 py -3.11 -m venv .venv
@@ -94,99 +55,57 @@ py -3.11 -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements.txt
 ```
 
-Os exemplos seguintes são para **macOS**. No Windows, substitua `.venv/bin/python` por `.venv/Scripts/python.exe`.
+O `uv.lock` fixa a resolução usada pelo uv; a instalação com pip não utiliza esse arquivo. Os exemplos a seguir usam o caminho do Python no macOS e Linux. No Windows, substitua `.venv/bin/python` por `.venv/Scripts/python.exe`.
 
-O assistente usa o DeepSeek: configure `DEEPSEEK_API_KEY` no `.env` do servidor. O padrão permite três chamadas simultâneas por processo (`PONTOATIVO_DUVIDAS_SIMULTANEAS`); veja [configuração e limites](docs/integracoes-novas-funcionalidades.md). A instalação das bibliotecas e o primeiro uso do E5 exigem internet. O modelo ocupa aproximadamente **1,1 GB**, é baixado automaticamente e reutilizado do cache nas próximas execuções.
+### 2. Configure o ambiente
 
-## Abrir o mapa com o assistente
+Copie [`.env.example`](.env.example) para `.env` e preencha `DEEPSEEK_API_KEY`. Se já existir um `.env`, mantenha as configurações existentes e acrescente as opções necessárias; para o provedor padrão, use também `PONTOATIVO_LLM_PROVIDER=deepseek`.
 
-Na primeira configuração, copie `.env.example` para `.env`. Se já tiver um
-`.env`, preserve suas configurações e acrescente apenas as opções necessárias.
+```bash
+cp .env.example .env
+```
 
-Preencha `DEEPSEEK_API_KEY` no `.env`. Um `.env` antigo também precisa de
-`PONTOATIVO_LLM_PROVIDER=deepseek`. Não é preciso ter o Ollama. Para usar outro
-modelo, veja [modelos de IA](docs/modelos.md).
+No PowerShell, use `Copy-Item .env.example .env`. Não compartilhe nem versione o arquivo `.env`. As opções de modelos e integrações estão descritas em [configuração e limites](docs/integracoes-novas-funcionalidades.md) e [modelos de IA](docs/modelos.md).
+
+### 3. Crie o índice e inicie o servidor
 
 ```bash
 .venv/bin/python -m pontoativo_rag.ingestao
 .venv/bin/python -m pontoativo_rag.web
 ```
 
-Depois abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/) no navegador. A interface usa módulos JavaScript e deve ser aberta pelo servidor HTTP, não diretamente como arquivo. A primeira ingestão baixa o modelo E5 e
-monta o índice em `dados/rag/vetorial/`. Detalhes, avaliação e opções em
-[docs/rag/como-rodar.md](docs/rag/como-rodar.md).
+Acesse [http://127.0.0.1:8766/](http://127.0.0.1:8766/). A primeira ingestão baixa o modelo E5 e cria o índice em `dados/rag/vetorial/`. Abra a interface pelo servidor HTTP, pois ela utiliza módulos JavaScript.
 
-Os fluxos documental e de cartaz gravam um JSON por execução em
-`dados/registros-agentes/`. O campo `execucao_id` da resposta indica o nome
-do arquivo. Ele reúne as etapas, os modelos usados, as fontes, o resultado e
-os tempos. As perguntas, as imagens e o texto das respostas ficam fora do registro.
-
-O site usa HTML, CSS e JavaScript com MapLibre. O backend Python serve o
-mapa, o chat e as APIs e usa SQLite para contas e encontros. Na consulta
-documental, Interpretação prepara a busca, Pesquisa recupera trechos no
-Chroma com multilingual-E5, Análise elabora a resposta com citações e
-Validação revisa as evidências antes de Comunicação formatar a saída. No
-cartaz, o DeepSeek transcreve e confere a imagem e os agentes analisam e
-validam a resposta usando a transcrição como fonte `I1`. Para hospedar o
-backend, siga o [guia da Azure](docs/implantacao-azure.md).
+Para opções adicionais e solução de problemas, consulte [como rodar o assistente](docs/rag/como-rodar.md).
 
 ## Executar com Docker
 
-Com o Docker instalado, crie o `.env` e preencha `DEEPSEEK_API_KEY` antes de subir:
+Com Docker e Docker Compose instalados, configure o `.env` conforme a seção anterior e execute:
 
 ```bash
-cp .env.example .env
 docker compose up -d --build
 docker compose logs -f app
 ```
 
-Abra [http://127.0.0.1:8766/](http://127.0.0.1:8766/). Na primeira subida o
-container baixa o E5 e monta o índice (cerca de 4 minutos). Depois de um
-`git pull` com fontes novas em `dados/rag/`, rode `docker compose up -d --build`:
-o container refaz a ingestão sozinho. Índice, banco de contas e cache do modelo
-ficam em volumes do Docker e sobrevivem a `docker compose down`.
+A aplicação estará disponível em [http://127.0.0.1:8766/](http://127.0.0.1:8766/). Por padrão, a primeira inicialização baixa o modelo e cria o índice. Índice, banco de contas e cache ficam em volumes Docker e permanecem após `docker compose down`. Após atualizar as fontes, reconstrua o container com `docker compose up -d --build` para atualizar a ingestão.
 
-Quem escolher o Ollama usa o do próprio computador (`DOCKER_OLLAMA_URL`): dentro do
-Docker ele não usaria a GPU do Mac. O acesso de admin local não funciona pelo Docker.
+O acesso de administrador local não funciona pelo Docker. Para implantação, consulte o [guia da Azure](docs/implantacao-azure.md).
 
-### Publicar na Azure (imagem Docker)
+## Configuração de serviços
 
-O site público roda no **Azure App Service** (Azure for Students, Brazil South,
-plano B1) a partir da imagem Docker. A imagem já leva o índice do RAG e o modelo
-E5, então sobe em segundos. Para publicar a versão atual da pasta:
+| Serviço | Uso | Configuração |
+| --- | --- | --- |
+| DeepSeek | Modelo de linguagem padrão | `DEEPSEEK_API_KEY` |
+| [Open-Meteo](https://open-meteo.com/) | Previsão do tempo, índice UV e qualidade do ar | Sem chave |
+| [BrasilAPI](https://brasilapi.com.br/) | Feriados nacionais nos encontros | Sem chave |
+| [openrouteservice](https://openrouteservice.org/) | Rotas a pé e para cadeira de rodas | `PONTOATIVO_ORS_API_KEY`; sem ela, os botões de rota não aparecem |
+| Gmail SMTP | Recebimento das contribuições do mapa pela equipe | `PONTOATIVO_GMAIL_APP_PASSWORD`, com senha de app |
 
-```bash
-./docker/publicar-azure.sh      # publica e liga
-./docker/azure-app.sh pausar    # para e volta ao plano gratuito (economiza crédito)
-./docker/azure-app.sh ligar     # liga de novo, sem publicar
-```
+A localização da pessoa é usada para calcular rotas somente após sua permissão. Outras variáveis, incluindo limites de chamadas, modelos alternativos e notificações, estão em [`.env.example`](.env.example).
 
-Recursos, custos, configurações e chaves estão em
-[implantação na Azure](docs/implantacao-azure.md#alternativa-imagem-docker).
+## Desenvolvimento e testes
 
-## Serviços externos do mapa
-
-O servidor consulta três serviços públicos, com cache, e o site fala só com o
-servidor. A chave do openrouteservice fica no servidor, e os pontos consultados
-precisam estar no DF.
-
-| Serviço | Para quê | Chave |
-|---|---|---|
-| [Open-Meteo](https://open-meteo.com/) | Previsão do tempo, índice UV e qualidade do ar na hora de cada encontro (até 15 dias antes) | Não precisa |
-| [BrasilAPI](https://brasilapi.com.br/) | Aviso de feriado nacional nos encontros; o feriado distrital de 30/11 é somado pelo PontoAtivo | Não precisa |
-| [openrouteservice](https://openrouteservice.org/) | Rota a pé e para cadeira de rodas a partir da localização da pessoa, nos balões do mapa | Gratuita, em `PONTOATIVO_ORS_API_KEY` |
-
-A localização da pessoa só é usada para a rota, depois que ela permite, e vai
-para o servidor no corpo da requisição, não na URL.
-
-A [verificação da issue #25](docs/verificacoes/issue-25-servicos-externos.md)
-registra a conclusão em 01/12/2026: 5 testes com APIs reais (incluindo as duas
-rotas ORS), 151 testes de regressão e conferência visual de rotas, mensagens
-de falha e recuperação de clima/feriados. As limitações estão documentadas.
-Os testes reais ficam em `tests/pontoativo_rag/test_servicos_externos_integration.py`
-e usam o marcador `integration`; as rotas exigem `PONTOATIVO_ORS_API_KEY`.
-
-## Testes
+Na raiz do repositório, execute os testes sem serviços externos e as verificações Python:
 
 ```bash
 .venv/bin/python -X utf8 -m pytest -q -m "not integration"
@@ -194,125 +113,54 @@ e usam o marcador `integration`; as rotas exigem `PONTOATIVO_ORS_API_KEY`.
 .venv/bin/python -m mypy
 ```
 
-Com Node.js 20, confira também o assistente, o mapa e a agenda:
+Com Node.js 20, execute também os testes da interface:
 
 ```bash
 node --test tests/javascript/*.mjs
 ```
 
-Para a suíte da curadoria, a partir da raiz:
+Para testar as ferramentas de curadoria:
 
 ```bash
 cd curadoria
 ../.venv/bin/python -B -m unittest discover -s ferramentas/tests
 ```
 
-A suíte padrão inclui os [testes dos agentes](tests/pontoativo_rag/agentes/),
-os [testes automatizados do protótipo](tests/prototipo/) e os
-[testes dos registros de experimentos](tests/experimentos/). A CI também
-executa a suíte da curadoria, Ruff, mypy e verificações de JavaScript. A checagem
-de tipos é gradual e cobre os módulos indicados no `pyproject.toml`. A CI ainda
-instala dependências com pip e PyTorch CPU; não usa `uv.lock`.
+Os testes marcados como `integration` dependem de modelos ou serviços externos; alguns exigem credenciais. A verificação de tipos é gradual e cobre os módulos indicados em [`pyproject.toml`](pyproject.toml).
 
-O [portão de qualidade](experimentos/avaliacao-rag/) usa o gerador anterior
-como referência histórica. Os testes do coordenador usam um modelo simulado.
-A comparação entre os dois fluxos precisa de uma avaliação com Ollama e o índice local.
+## Estrutura do repositório
 
-## Site de resultados (GitHub Pages)
+| Caminho | Conteúdo |
+| --- | --- |
+| [`src/pontoativo_rag/`](src/pontoativo_rag/) | Backend, assistente, agentes, contas e encontros |
+| [`site/`](site/) | Interface do mapa e do assistente, estilos e base de locais |
+| [`dados/`](dados/) | Fontes e catálogo do RAG, além de dados geográficos |
+| [`curadoria/`](curadoria/) | Ferramentas e dados para montagem e validação da base do mapa |
+| [`tests/`](tests/) | Testes do sistema, da interface e dos experimentos |
+| [`docs/`](docs/) | Guias, arquitetura, entregas e verificações |
+| [`experimentos/`](experimentos/) | Experimentos e avaliação do assistente |
+| [`scripts/`](scripts/) | Scripts de avaliação e geração do site de resultados |
+| [`prototipo/`](prototipo/) | Primeira versão do RAG, usada nos experimentos iniciais |
 
-A página do projeto fica em [docs/index.html](docs/index.html) e lê os dados de `docs/dados.json`. Depois de alterar fontes, chunks, perguntas, respostas ou análises dos experimentos, regenere os dados (só biblioteca padrão):
+## Documentação
 
-```bash
-python3 scripts/gerar_site.py
-```
-
-Para ver localmente: `python3 -m http.server -d docs` e acesse http://localhost:8000. Para publicar, ative em **Settings → Pages → Deploy from a branch → `main` / `/docs`**.
-
-
-## Refatoração e limites de execução
-
-O chat, os adaptadores de LLM e o controle de execução estão separados em
-`chat.py`, `clientes_llm.py` e `execucao.py`. As chamadas têm limite de
-concorrência por endpoint, espera limitada e orçamento compartilhado entre etapas.
-Esses limites são por processo e não garantem cancelamento da inferência no provedor.
-
-Configure no `.env`:
-
-- `PONTOATIVO_LLM_SIMULTANEAS` e `PONTOATIVO_LLM_FILA`: concorrência e espera.
-- `PONTOATIVO_LLM_MAX_CHAMADAS` e `PONTOATIVO_LLM_MAX_CARACTERES`: limites de
-  chamadas e tamanho da entrada; caracteres não equivalem a tokens.
-- `PONTOATIVO_LLM_MODELO_VALIDACAO`: modelo revisor opcional no mesmo provedor.
-- `PONTOATIVO_BUSCA_LEXICAL=1`: ativa a busca BM25 independente como opção
-  experimental. O padrão continua desativado.
-
-Com o servidor iniciado, a avaliação abaixo mede a concorrência pela API e
-pode consumir a cota do provedor configurado:
-
-```bash
-.venv/bin/python scripts/avaliar_concorrencia.py --usuarios 3 --rodadas 3
-```
-
-Detalhes, limitações e critérios de avaliação estão em
-[refatoração do código](docs/refatoracao-codigo.md). Testes automatizados não
-substituem medições de qualidade e latência com modelos reais.
+- [Índice da documentação](docs/README.md)
+- [Assistente RAG: execução, fontes e avaliação](docs/rag/README.md)
+- [Agentes e contratos](docs/agentes/README.md)
+- [Modelos de IA](docs/modelos.md)
+- [Implantação na Azure](docs/implantacao-azure.md) e [monitoramento](docs/monitoramento.md)
+- [Integrações e pendências](docs/integracoes-novas-funcionalidades.md)
+- [Experimentos e avaliação](experimentos/avaliacao-rag/)
+- [Site de resultados](docs/index.html)
 
 ## Como contribuir
 
-1. Novas fontes do assistente entram em `dados/rag/fontes/` e no
-   [catálogo](dados/rag/catalogo.csv), com origem, URL e data de coleta.
-2. Depois de mudar fontes, chunking ou modelo, rode a ingestão de novo e o
-   portão de qualidade antes de abrir o Pull Request.
-3. Abra um Pull Request para revisão pela equipe.
+1. Para adicionar fontes ao assistente, inclua os arquivos em `dados/rag/fontes/` e registre origem, URL e data de coleta no [catálogo](dados/rag/catalogo.csv).
+2. Ao alterar fontes, chunking ou modelo, execute novamente a ingestão e o [portão de qualidade](experimentos/avaliacao-rag/).
+3. Execute as verificações relevantes e abra um pull request para revisão.
 
-Não versione nomes, contatos, áudios ou termos assinados de participantes de
-pesquisa. Mantenha esses materiais fora do repositório.
+Mantenha nomes, contatos, áudios e termos assinados de participantes de pesquisa fora do repositório.
 
 ## Equipe
 
-- Victoria Ferreira
-- Pedro Alvim
-- Cibelly Lourenço
-- Marcos Bittar
-- Rebeca Vitória
-
-## Leitura de cartazes (texto + imagem)
-
-O fluxo experimental recebe uma imagem e uma pergunta, extrai as informações
-visíveis, relê a imagem e usa os agentes de Análise e Validação para responder
-com evidências. Divergências em campos críticos ou números impedem a resposta
-factual. A releitura custa uma chamada visual adicional; a concordância entre
-duas leituras do mesmo modelo não garante que a transcrição esteja correta.
-Veja [execução, contratos e limitações](docs/entregas/semana-06/multimodalidade-imagem-texto/README.md).
-No site, anexe o cartaz na aba **Dúvidas** (botão de imagem, arrastar ou colar),
-escreva a pergunta e acompanhe as etapas: envio, leitura do cartaz e resposta conferida.
-O DeepSeek lê a imagem; nas alternativas, o modelo de visão do Ollama vem de
-`PONTOATIVO_OLLAMA_MODEL_IMAGEM` (vazio usa `PONTOATIVO_OLLAMA_MODEL`).
-
-## Novas funcionalidades
-
-Para publicar na nuvem, siga o [guia de implantação na Azure](docs/implantacao-azure.md) (conta de estudante, App Service).
-
-Para acompanhar o uso e o tempo das respostas, veja o [painel do Grafana](docs/monitoramento.md).
-
-Veja [integrações, opções gratuitas de IA e pendências de dados](docs/integracoes-novas-funcionalidades.md) para a camada de indicadores por RA, piscinas, alertas de clima, importação de paradas, túnel HTTPS e rastreabilidade dos modelos.
-
-## Formulário de contribuição
-
-A seção **Ajude a verificar** envia os dados para `/api/contribuicoes` no próprio
-servidor. O servidor entrega a mensagem por SMTP com TLS ao Gmail
-`pontoativo.org@gmail.com`. O visitante permanece na página e seus campos só
-são limpos após a aceitação da mensagem pelo SMTP. Não depende do FormSubmit.
-
-Na conta `pontoativo.org@gmail.com`, ative a verificação em duas etapas e gere
-uma senha de app para o PontoAtivo. Configure somente no `.env` local:
-
-```dotenv
-PONTOATIVO_GMAIL_APP_PASSWORD=
-```
-
-Preencha com a senha de app (não a senha normal da conta) e reinicie o servidor.
-Nunca versione ou compartilhe a credencial. O `.env` é ignorado pelo Git e não
-é servido pelo site. A API valida os campos, restringe o destinatário à equipe,
-confere a origem e limita os envios. Sem configuração, retorna 503 e mantém
-os campos. Falhas SMTP não são apresentadas como sucesso. O Gmail ainda pode
-aplicar filtros de spam ou rejeições posteriores à aceitação SMTP.
+Victoria Ferreira · Pedro Alvim · Marcos Bittar · Rebeca Vitória

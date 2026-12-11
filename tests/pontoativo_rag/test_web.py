@@ -179,6 +179,27 @@ def test_foco_duvidas_vai_direto_aos_documentos_sem_classificar(chat, monkeypatc
     assert result["resposta"] == "Inscrição pelo SISCOP [F1]."
 
 
+@pytest.mark.parametrize(("pergunta", "busca"), [
+    ("onde jogar bola no gama", "futebol no Gama"),
+    ("onde fica o campo de futebol na asa norte", "campo de futebol na Asa Norte"),
+])
+def test_foco_duvidas_encaminha_localizacao_para_mapa(chat, monkeypatch, pergunta, busca):
+    calls = _use_rag(monkeypatch, None)
+    chat.model = FakeModel({"rota": "mapa", "busca": busca})
+    assert chat.answer(pergunta, "duvidas") == {"rota": "mapa", "busca": busca}
+    assert calls == []
+
+
+def test_foco_duvidas_mantem_pergunta_de_programa_nos_documentos(chat, monkeypatch):
+    answer = GroundedAnswer(question="q", mode="rag", answer="Inscrição pelo SISCOP.",
+                            retrieved=[], cited=[])
+    calls = _use_rag(monkeypatch, answer)
+    chat.model = FakeModel({"rota": "duvidas", "busca": ""})
+    pergunta = "Onde faço matrícula no Centro Olímpico?"
+    assert chat.answer(pergunta, "duvidas")["rota"] == "duvidas"
+    assert calls == [pergunta]
+
+
 def test_foco_duvidas_ainda_barra_termo_improprio(chat, monkeypatch):
     calls = _use_rag(monkeypatch, None)
 

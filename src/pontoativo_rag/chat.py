@@ -241,7 +241,11 @@ class Chat:
                     "modo": "esclarecimento", "resposta": esclarecimento,
                     "fontes": [], "provenance": {}}
         if foco == "duvidas":
-            # A aba Dúvidas pesquisa direto nos documentos, sem classificar.
+            # Perguntas de localização podem precisar do catálogo do mapa.
+            if re.search(r"\bonde\b", question, re.IGNORECASE):
+                resultado = self.classify(question)
+                if resultado["rota"] in ("mapa", "fora_escopo", "esclarecer"):
+                    return resultado
             return self.documents(question, "duvidas")
         # Uma busca direta por futebol no DF já tem modalidade e área.
         normalized = unicodedata.normalize("NFKD", question.casefold())
