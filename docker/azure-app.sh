@@ -14,6 +14,11 @@ GRUPO="${AZURE_GRUPO:-pontoativo-rg}"
 PLANO="${AZURE_PLANO:-pontoativo-plano}"
 APP="${AZURE_APP:-pontoativo}"
 
+# Windows (Git Bash): o Azure CLI fica fora do PATH do Git Bash.
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) PATH="$PATH:/c/Program Files/Microsoft SDKs/Azure/CLI2/wbin" ;;
+esac
+
 if command -v az >/dev/null 2>&1; then :
 elif [ -x "$HOME/.azure-cli-venv/bin/az" ]; then az() { "$HOME/.azure-cli-venv/bin/az" "$@"; }
 else echo "Instale o Azure CLI (veja docs/implantacao-azure.md)." >&2; exit 1

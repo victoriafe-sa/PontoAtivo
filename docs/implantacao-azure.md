@@ -109,6 +109,19 @@ python3 -m venv ~/.azure-cli-venv
 O ID do diretório aparece no portal em *Microsoft Entra ID* → *Visão geral* ("ID do locatário") ou na mensagem de erro do login por código.
 Os scripts usam o `az` do sistema ou, se não houver, o de `~/.azure-cli-venv`.
 
+**No Windows:** instale com `winget install -e --id Microsoft.AzureCLI` e faça o login pelo
+navegador com `az login`. Os scripts rodam no Git Bash, que vem com o Git for Windows, e
+acham o Azure CLI na pasta padrão de instalação. No PowerShell:
+
+```powershell
+& "C:\Program Files\Git\bin\bash.exe" docker/publicar-azure.sh
+& "C:\Program Files\Git\bin\bash.exe" docker/azure-app.sh pausar
+```
+
+Para alterar o app, a conta pode pedir login com dois fatores (erro `AADSTS50076`). Rode
+o `az login --tenant ... --claims-challenge ...` que a mensagem de erro mostra, confirme
+no navegador e publique de novo.
+
 ### Uso do dia a dia
 
 | Comando | O que faz |
@@ -131,8 +144,8 @@ Já definidas na Azure: `WEBSITES_PORT=8766`,
 `WEBSITES_CONTAINER_START_TIME_LIMIT=600`,
 `PONTOATIVO_ENCONTROS_DB=/home/data/encontros.sqlite3`,
 `PONTOATIVO_PUBLIC_ORIGIN=https://pontoativo.azurewebsites.net`,
-`PONTOATIVO_PROXY_CONFIAVEL=1`, `PONTOATIVO_LLM_PROVIDER=gemini` (**ainda do modelo
-antigo**: para o DeepSeek, envie a `DEEPSEEK_API_KEY` e troque o valor para `deepseek`),
+`PONTOATIVO_PROXY_CONFIAVEL=1`, `PONTOATIVO_LLM_PROVIDER=deepseek` (com a
+`DEEPSEEK_API_KEY` já enviada),
 `PONTOATIVO_BACKUP_DIR=/home/data/backups` e `PONTOATIVO_BACKUP_MANTER=7` (backup
 diário do banco, sete cópias). As chaves da tabela da seção 3 entram com
 `./docker/azure-chaves.sh`.
@@ -157,7 +170,9 @@ Comportamentos do servidor que importam na nuvem:
 Depois de um `git pull`, rode `./docker/publicar-azure.sh`. Se as fontes em
 `dados/rag/` mudaram, ele refaz a ingestão no computador antes de compilar. A
 compilação para `linux/amd64` num Mac com Apple Silicon usa emulação e leva
-alguns minutos. A imagem tem ~4,5 GB, e cada versão enviada ocupa espaço no
+alguns minutos; num PC Windows com Docker Desktop ela é direta. O script funciona
+nos dois: no Windows ele ajusta os caminhos das pastas para o Docker e copia o
+modelo E5 sem os links simbólicos do cache do Hugging Face. A imagem tem ~4,5 GB, e cada versão enviada ocupa espaço no
 registro (US$ 0,10 por GB ao mês); apague versões antigas pelo portal se
 acumularem.
 
