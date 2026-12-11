@@ -14,9 +14,14 @@ GRUPO="${AZURE_GRUPO:-pontoativo-rg}"
 PLANO="${AZURE_PLANO:-pontoativo-plano}"
 APP="${AZURE_APP:-pontoativo}"
 
-# Windows (Git Bash): o Azure CLI fica fora do PATH do Git Bash.
+# Windows (Git Bash): o Azure CLI fica fora do PATH do Git Bash. O MSYS_NO_PATHCONV
+# herdado do publicar-azure.sh impediria o curl de achar o /dev/null (erro 23) e
+# pararia o aquecimento; aqui ele não é necessário.
 case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) PATH="$PATH:/c/Program Files/Microsoft SDKs/Azure/CLI2/wbin" ;;
+    MINGW*|MSYS*|CYGWIN*)
+        PATH="$PATH:/c/Program Files/Microsoft SDKs/Azure/CLI2/wbin"
+        unset MSYS_NO_PATHCONV
+        ;;
 esac
 
 if command -v az >/dev/null 2>&1; then :
@@ -43,11 +48,13 @@ case "$1" in
         echo "No ar: $url"
         # No B1 o modelo de embeddings leva ~2 min para carregar depois da subida:
         # uma pergunta de aquecimento espera por ele, para a primeira pessoa não esperar.
+        # A pergunta vai sem acentos: no Windows o curl envia os acentos fora do UTF-8
+        # e o servidor recusa a pergunta (HTTP 400).
         echo "Aquecendo o assistente (até ~3 min)..."
         inicio=$(date +%s)
         codigo=$(curl -s -m 300 -o /dev/null -w '%{http_code}' -X POST "$url/api/perguntar" \
             -H "Content-Type: application/json" -H "Origin: $url" \
-            -d '{"pergunta":"como faço matrícula no Centro Olímpico?","foco":"duvidas"}')
+            -d '{"pergunta":"como faco matricula no Centro Olimpico?","foco":"duvidas"}')
         if [ "$codigo" = 200 ]; then
             echo "Pronto: assistente respondeu em $(( $(date +%s) - inicio )) s. Pode usar o site."
         else
