@@ -64,3 +64,14 @@ class TestInterpretacao(unittest.TestCase):
         acao = agente.preparar_pesquisa("A entrada é grátis?")
         self.assertEqual(acao["consulta"], "A entrada é grátis? gratuito")
         self.assertTrue(acao["consulta_ampliada"])
+
+    def test_preserva_consulta_sobre_faltas_graves_nos_cops(self):
+        agente = AgenteInterpretacao()
+        for pergunta in (
+            "Quais condutas são consideradas falta grave nos Centros Olímpicos e Paralímpicos?",
+            "Quais são as FALTAS GRAVES no COP?",
+        ):
+            with self.subTest(pergunta=pergunta):
+                acao = agente.preparar_pesquisa(pergunta)
+                self.assertEqual(acao["consulta"], pergunta)
+                self.assertNotIn("consulta_ampliada", acao)

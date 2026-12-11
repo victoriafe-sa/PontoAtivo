@@ -106,6 +106,10 @@ def _sem_acento(texto: str) -> str:
 def ampliar_consulta(consulta: str) -> str:
     """Acrescenta os termos oficiais que faltam; a pergunta original vem inteira antes."""
     normal = _sem_acento(consulta)
+    # "Falta Grave" é uma seção do manual. Preservar a consulta evita que
+    # páginas gerais sobre COPs tomem o lugar das regras de desligamento.
+    if re.search(r"\bfaltas?\s+graves?\b", normal):
+        return consulta
     extras = [termo for padrao, termo, raiz in TERMOS_DOS_DOCUMENTOS
               if re.search(padrao, normal) and not re.search(raiz, normal)]
     return " ".join([consulta, *dict.fromkeys(extras)])
