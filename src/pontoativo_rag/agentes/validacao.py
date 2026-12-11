@@ -39,7 +39,7 @@ from hashlib import sha256
 from typing import Literal, TypedDict
 
 from ..geracao import LLMClient
-from .analise import TrechoLegado, validar_analise
+from .analise import TrechoLegado, ano_de_preco, validar_analise
 from .contratos import ItemAnalise, Trecho
 
 
@@ -100,6 +100,9 @@ reprove só por ser futura: exija indicação concreta de recorrência indevida,
 confirmação externa inventada ou omissão da data. data_atual é a data de hoje:
 só trate como futura uma data posterior a ela. Para uma fonte antiga ou em
 revisão, basta a conclusão nomear o documento e seu ano; não peça outra ressalva.
+Uma fonte posterior que menciona uma taxa sem especificar valores não contradiz
+valores atribuídos expressamente a uma fonte anterior. Não exija afirmar que a
+fonte posterior inteira omite valores a partir de um único trecho.
 Reprove se ela disser que vale hoje ou omitir fonte mais recente que a contradiz;
 lacunas_conflitos: ausência de informação não vira negativa factual, pergunta
 ambígua pede esclarecimento e fontes incompatíveis são apresentadas como conflito.
@@ -107,7 +110,11 @@ Marque aprovado somente se todos os critérios forem verdadeiros. Uma resposta
 que reconhece honestamente uma lacuna pode ser aprovada. Não exija certeza que
 os documentos não fornecem. Para divergência, verifique se há de fato versões
 incompatíveis, não apenas aspectos diferentes.
+Limites de idade "a partir de 18 anos" e "mais de 18 anos" divergem quanto
+às pessoas de 18 anos. Se ambos forem citados, exija as duas condições e suas fontes.
 Num texto cortado na fonte, a parte legível antes do corte é evidência válida.
+Se a transcrição contém um rótulo de página, é sustentado dizer que a página
+traz esse rótulo. Isso não comprova que o botão esteja ativo ou acessível.
 correcoes_pedidas traz o que você mesmo já pediu sobre versões anteriores deste
 rascunho. Confira se foi atendido e não peça o contrário: não reprove algo por ter
 sido incluído ou retirado a seu pedido, salvo se for falso segundo as fontes. Não
@@ -168,6 +175,8 @@ _PALAVRAS_NEUTRAS = frozenset("""
     recente recentes revisao confira conferir encontrei recuperados
     especifico especifica especificos especificas
     preciso precisa precisam dispoe dispoem
+    traz exibe
+    idade
 """.split())  # Ressalvas que o próprio revisor exige (conflito, idade da fonte, lacuna).
 
 _PALAVRA = re.compile(r"\w+")
@@ -195,7 +204,7 @@ def _palavras(texto: str) -> set[str]:
 
 def _texto_de_referencia(trecho: Trecho | TrechoLegado) -> str:
     fonte = trecho.get("fonte") or trecho.get("metadados") or {}
-    nomes = [str(fonte.get(c, "")) for c in ("titulo", "instituicao", "orgao")]
+    nomes = [str(fonte.get(c, "")) for c in ("id", "titulo", "instituicao", "orgao")]
     return " ".join([trecho["texto"], *nomes])
 
 
@@ -212,6 +221,61 @@ def conferir_apoio(
             " ".join(_texto_de_referencia(por_id[r]) for r in item["trechos"])
         )}
         passagens = [e["passagem"] for e in item["evidencias"]]
+        idades = {}
+        for ref, trecho in por_id.items():
+            texto = _normalizar(trecho["texto"])
+            for limite, padrao in (
+                ("inclusivo", r"\ba partir de\s+(\d+)\s+anos\b"),
+                ("exclusivo", r"\bmais de\s+(\d+)\s+anos\b"),
+            ):
+                for idade in re.findall(padrao, texto):
+                    idades.setdefault(idade, {}).setdefault(limite, set()).add(ref)
+        conclusao = _normalizar(item["conclusao"])
+        for idade, limites in idades.items():
+            if set(limites) != {"inclusivo", "exclusivo"}:
+                continue
+            if idade not in conclusao or not (
+                set(item["trechos"]) & (limites["inclusivo"] | limites["exclusivo"])
+            ):
+                continue
+            if not any(
+                (por_id[a].get("fonte") or {}).get("id") != (por_id[b].get("fonte") or {}).get("id")
+                for a in limites["inclusivo"] for b in limites["exclusivo"]
+            ):
+                continue
+            if (f"a partir de {idade} anos" not in conclusao
+                    or f"mais de {idade} anos" not in conclusao
+                    or not set(item["trechos"]) & limites["inclusivo"]
+                    or not set(item["trechos"]) & limites["exclusivo"]):
+                problemas.append({
+                    "item": numero, "trecho_rascunho": item["conclusao"],
+                    "criterio": "condicoes",
+                    "correcao": (
+                        f"As fontes citadas divergem sobre a idade de {idade} anos. "
+                        "Apresente as condições 'a partir de' e 'mais de', atribuindo cada uma "
+                        "à sua fonte e sem tratá-las como equivalentes."
+                    ),
+                })
+            elif re.search(r"\b(?:uma|outra)\s+(?:fonte\s+)?informa\b", conclusao):
+                problemas.append({
+                    "item": numero, "trecho_rascunho": item["conclusao"],
+                    "criterio": "condicoes",
+                    "correcao": (
+                        "Nomeie cada fonte ao apresentar sua condição de idade, "
+                        "para que o leitor identifique qual fonte informa cada limite."
+                    ),
+                })
+        if re.search(r"R\$\s*\d", item["conclusao"], re.IGNORECASE):
+            for ref in item["trechos"]:
+                ano = ano_de_preco(por_id[ref]["texto"])
+                if ano:
+                    if ano not in item["conclusao"]:
+                        problemas.append({
+                            "item": numero,
+                            "trecho_rascunho": item["conclusao"],
+                            "criterio": "temporalidade",
+                            "correcao": f"Indique que o preço consta de uma fonte com informações de {ano}; não o apresente como atual confirmado.",
+                        })
         for frase in _FRASE.findall(item["conclusao"]):
             frase = frase.strip()
             faltam = sorted(p for p in _palavras(frase) if _radical(p) not in referencia)
@@ -360,8 +424,8 @@ class AgenteValidacao:
             problemas += [p for p in novos
                           if (p["item"], p["trecho_rascunho"]) not in vistos]
         if alertas:
-            # A regra prevalece: o modelo não aprova uma afirmação sem termos nas fontes.
-            criterios = {**criterios, "sustentacao": False}
+            for alerta in alertas:
+                criterios[alerta["criterio"]] = False
         return {
             "agente": "validacao",
             "aprovado": not problemas,

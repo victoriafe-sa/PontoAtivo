@@ -76,6 +76,49 @@ def test_numero_ausente_da_fonte_e_apontado():
     assert "20" in problema["correcao"] and "reais" in problema["correcao"]
 
 
+def test_preco_em_fonte_datada_exige_ano_mesmo_se_revisor_aprovar():
+    trechos = [{"id": "T1", "texto": "Renovação até 14/02/2025. Taxa semestral: R$ 60,00.",
+                "fonte": {"id": "DOC-033", "titulo": "Escola de Esporte"}}]
+    item = {"duvida": "Qual a taxa?", "estado": "sustentada",
+            "conclusao": "A taxa semestral é R$ 60,00.", "trechos": ["T1"],
+            "evidencias": [{"id": "T1", "passagem": "Taxa semestral: R$ 60,00."}]}
+    cliente = Mock(model="teste")
+    cliente.complete.return_value = _aprovacao()
+    parecer = AgenteValidacao(cliente).revisar("Qual a taxa?", [item], trechos)
+    assert not parecer["aprovado"]
+    assert not parecer["criterios"]["temporalidade"]
+    assert "2025" in parecer["problemas"][0]["correcao"]
+    item["conclusao"] = "Em 2025, a taxa semestral é R$ 60,00."
+    assert AgenteValidacao().revisar("Qual a taxa?", [item], trechos)["aprovado"]
+
+
+def test_divergencia_de_limite_de_idade_exige_as_duas_fontes():
+    trechos = [
+        {"id": "T1", "texto": "Adultos a partir de 18 anos: R$ 80,00.",
+         "fonte": {"id": "A", "titulo": "Programa A"}},
+        {"id": "T2", "texto": "Adultos com mais de 18 anos: R$ 80,00.",
+         "fonte": {"id": "B", "titulo": "Programa B"}},
+    ]
+    item = {"duvida": "Qual a taxa?", "estado": "sustentada",
+            "conclusao": "Adultos a partir de 18 anos pagam R$ 80,00.",
+            "trechos": ["T1"], "evidencias": [
+                {"id": "T1", "passagem": "Adultos a partir de 18 anos: R$ 80,00."}]}
+    cliente = Mock(model="teste")
+    cliente.complete.return_value = _aprovacao()
+    parecer = AgenteValidacao(cliente).revisar("Qual a taxa?", [item], trechos)
+    assert not parecer["aprovado"]
+    assert not parecer["criterios"]["condicoes"]
+    assert "divergem" in parecer["problemas"][0]["correcao"]
+    item.update(
+        estado="divergencia",
+        conclusao="Programa A: adultos a partir de 18 anos. Programa B: adultos com mais de 18 anos.",
+        trechos=["T1", "T2"],
+        evidencias=[{"id": "T1", "passagem": trechos[0]["texto"]},
+                    {"id": "T2", "passagem": trechos[1]["texto"]}],
+    )
+    assert AgenteValidacao().revisar("Qual a taxa?", [item], trechos)["aprovado"]
+
+
 def test_modelo_nao_aprova_etapa_que_a_regra_reprovou():
     cliente = Mock(model="teste")
     cliente.complete.return_value = _aprovacao()
