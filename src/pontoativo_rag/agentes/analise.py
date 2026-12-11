@@ -1,6 +1,7 @@
 """Prepara o rascunho que a Validação compara com os trechos da Pesquisa."""
 
 import json
+import re
 from collections.abc import Callable, Sequence
 from typing import TypedDict
 
@@ -30,6 +31,8 @@ Em uma lacuna, diga exatamente o que falta. Não transforme ausência de
 informação em uma resposta negativa. Liste somente IDs pertinentes, ou []
 quando não houver trecho pertinente. Preserve datas e ressalvas. Se a fonte
 trouxer uma data para um evento, inclua essa data na conclusão sobre ele;
+se informar um preço vinculado a um período, indique o período da fonte junto
+ao preço, sem apresentá-lo como valor atual confirmado.
 não apresente seus horários como uma programação recorrente. Escreva frases
 curtas usando EXCLUSIVAMENTE palavras e termos que aparecem nos trechos citados
 (evite sinônimos, abreviações novas ou termos ausentes da fonte, pois a validação
@@ -37,6 +40,11 @@ exige correspondência lexical com os trechos). Escreva a conclusão como uma re
 à pessoa, em linguagem natural, sem títulos de relatório nem jargão de análise.
 Comece pela informação ou ação que responde à pergunta. Em perguntas sobre como
 começar ou participar, priorize os passos de ingresso informados na fonte.
+Quando a fonte indicar inscrições por um sistema, informe o nome do sistema
+e os passos comprovados. Não mencione rótulos de menus, botões ou sua disponibilidade.
+Quando fontes citadas divergirem sobre a idade mínima, apresente as duas condições
+separadamente, nomeando o título de cada fonte junto da condição correspondente,
+e marque divergencia. Evite expressões como "uma fonte" e "outra fonte".
 Não inclua história, medalhas, estatísticas, listas extensas de modalidades ou
 descrições institucionais se isso não foi perguntado. Use de uma a três frases
 por dúvida, sem repetir a pergunta; preserve condições e ressalvas necessárias.
@@ -71,6 +79,18 @@ ESTADOS = ("sustentada", "lacuna", "divergencia", "precisa_esclarecimento")
 
 class AnaliseInvalida(RuntimeError):
     """A saída do modelo não segue o contrato de análise."""
+
+
+def ano_de_preco(texto: str) -> str | None:
+    if not re.search(r"R\$\s*\d", texto, re.IGNORECASE):
+        return None
+    anos = re.findall(
+        r"\b(?:primeiro|segundo|1[ºo]?|2[ºo]?)\s+semestre\s+(?:de\s+)?(20\d{2})\b",
+        texto, re.IGNORECASE,
+    )
+    if not anos:
+        anos = re.findall(r"\b\d{1,2}/\d{1,2}/(20\d{2})\b", texto)
+    return anos[0] if len(set(anos)) == 1 else None
 
 
 def verificar_pergunta(pergunta: str) -> None:
@@ -147,6 +167,18 @@ def analisar_duvidas(
                 raise
             entrada.update(erro_formato=str(erro), saida_anterior=bruto)
         else:
+            por_id = {trecho["id"]: trecho for trecho in resultados}
+            for item in itens:
+                if not re.search(r"R\$\s*\d", item["conclusao"], re.IGNORECASE):
+                    continue
+                anos = {ano for ref in item["trechos"]
+                        if (ano := ano_de_preco(por_id[ref]["texto"]))}
+                if len(anos) == 1:
+                    ano = next(iter(anos))
+                    if ano not in item["conclusao"]:
+                        item["conclusao"] = (
+                            f"Segundo o documento com informações de {ano}, " + item["conclusao"][:1].lower() + item["conclusao"][1:]
+                        )
             if registrar:
                 registrar({"etapa": "analise_para_validacao", "itens": itens,
                            "feedback_recebido": feedback or []})
