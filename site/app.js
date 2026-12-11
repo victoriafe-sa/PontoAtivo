@@ -413,7 +413,8 @@ function initMap() {
     const container = map.getContainer();
     let avisoTimer = null;
     container.addEventListener("touchmove", (e) => {
-      if (e.touches.length !== 1) return;
+      // Com um balão aberto o mapa está pausado: rolar o texto do balão não é "mover o mapa".
+      if (e.touches.length !== 1 || container.classList.contains("map-pausado")) return;
       container.classList.add("map-aviso-dois-dedos");
       clearTimeout(avisoTimer);
       avisoTimer = setTimeout(() => container.classList.remove("map-aviso-dois-dedos"), 1500);
@@ -764,9 +765,13 @@ document.addEventListener("click", (e) => {
 // O balão nunca passa da altura do mapa: o que não couber rola por dentro dele.
 // Desconta o pino, a seta do balão e uma folga para o mapa não precisar se mover tanto.
 function popupOptions() {
-  const height = map ? map.getSize().y : 430;
+  const size = map ? map.getSize() : { x: 360, y: 430 };
+  // Em celulares estreitos, 300 px de balão não cabiam ao lado dos botões de zoom e o
+  // nome do local saía cortado: a largura acompanha o mapa. Os 40 px são as bordas e
+  // a margem interna do balão.
+  const maxWidth = Math.max(180, Math.min(300, size.x - POPUP_PAD_LEFT - POPUP_PAD - 40));
   // autoPan desligado: o deslocamento é feito por fitPopupInMap, respeitando os limites do DF.
-  return { maxWidth: 300, maxHeight: Math.max(200, height - 110), autoPan: false };
+  return { maxWidth, minWidth: Math.min(200, maxWidth), maxHeight: Math.max(200, size.y - 110), autoPan: false };
 }
 
 // O mapa fica preso aos limites do DF, então nem sempre consegue se mover para
@@ -823,13 +828,30 @@ function fitPopupInMap(popup) {
   }
 }
 
+// No celular, com o balão aberto, os gestos do mapa (pinça, toque duplo) ficam
+// pausados: antes, tocar no balão ou rolar o texto dele também mexia no mapa e o
+// balão saía do lugar. Fechar o balão (×, ou tocar no mapa) devolve os gestos.
+const GESTOS_MAPA = ["touchZoom", "doubleClickZoom", "boxZoom"];
+function pausarMapa(pausar) {
+  if (!map || !L.Browser.mobile) return;
+  GESTOS_MAPA.forEach((g) => map[g] && (pausar ? map[g].disable() : map[g].enable()));
+  map.getContainer().classList.toggle("map-pausado", pausar);
+}
+
 function watchPopupFit() {
   map.on("popupopen", (e) => {
-    e.popup.options.maxHeight = popupOptions().maxHeight;
+    const opts = popupOptions();
+    e.popup.options.maxHeight = opts.maxHeight;
+    e.popup.options.maxWidth = opts.maxWidth;
+    e.popup.options.minWidth = opts.minWidth;
     e.popup.update();
+    const el = e.popup.getElement();
+    if (el) { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }
+    pausarMapa(true);
     // setTimeout em vez de requestAnimationFrame: este último fica pausado em abas em segundo plano.
     setTimeout(() => fitPopupInMap(e.popup), 0);
   });
+  map.on("popupclose", () => pausarMapa(false));
 }
 
 function makeMarker(r) {
