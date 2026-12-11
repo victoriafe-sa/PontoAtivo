@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=pergunta-abaixo" />
+  <link rel="stylesheet" href="styles.css?v=foco-filtros" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -729,13 +729,31 @@
         <h2 id="faq-title">Perguntas frequentes</h2>
 
         <div class="ask ask-duvidas" id="pergunte-duvidas" role="search" aria-labelledby="duv-title">
-          <h3 id="duv-title">Pesquisar dúvidas</h3>
-          <p class="ask-sub">Pesquise matrícula, regras e programas esportivos do DF.</p>
+          <h3 id="duv-title">Dúvidas sobre os programas e projetos de esporte do DF</h3>
+          <p class="ask-sub">Pergunte sobre inscrição, matrícula, regras, documentos, prazos e direitos nos programas e projetos públicos de esporte e lazer. As respostas vêm dos documentos oficiais.</p>
+          <details class="duv-programas">
+            <summary>Programas e temas que o assistente conhece</summary>
+            <ul>
+              <li><strong>Centros Olímpicos e Paralímpicos (COPs)</strong>, com os projetos Esporte Educa e Lazer para Todos</li>
+              <li><strong>Escola de Esporte</strong> (Complexo Aquático Cláudio Coutinho)</li>
+              <li><strong>Bolsa Atleta</strong> e <strong>Compete Brasília</strong> (apoio a atletas)</li>
+              <li><strong>Esporte Para Todos</strong>, <strong>Rua do Lazer</strong>, <strong>Programa de Apoio a Eventos</strong> e <strong>Voluntário Social Esportivo</strong></li>
+              <li><strong>Pontos de Encontro Comunitário (PECs)</strong> e espaços públicos de lazer</li>
+              <li><strong>Paradesporto e inclusão</strong>: TEAtivo, SEMEAR, Comitê Paralímpico e leis de acessibilidade</li>
+            </ul>
+          </details>
+          <div class="duv-exemplos" role="group" aria-labelledby="duv-ex-titulo">
+            <span id="duv-ex-titulo">Experimente:</span>
+            <button type="button" class="duv-ex">O Centro Olímpico é gratuito?</button>
+            <button type="button" class="duv-ex">Onde fica o Centro Olímpico de Ceilândia?</button>
+            <button type="button" class="duv-ex">Pessoa com deficiência pode fazer aula no Centro Olímpico?</button>
+            <button type="button" class="duv-ex">Como faço matrícula no Centro Olímpico?</button>
+            <button type="button" class="duv-ex">Qual o horário do Centro Olímpico de Ceilândia?</button>
+          </div>
           <p class="ask-hint">Anexe uma imagem para perguntar sobre um cartaz.</p>
-          <p class="ask-hint" id="duv-privacy">Evite incluir dados pessoais nas perguntas.</p>
           <form id="duv-form" class="ask-form">
             <label for="duv-q" class="sr-only">Sua dúvida</label>
-            <input type="text" id="duv-q" autocomplete="off" maxlength="1000" placeholder="Ex.: quais faltas são graves nos Centros Olímpicos?" />
+            <input type="text" id="duv-q" autocomplete="off" maxlength="1000" placeholder="Ex.: o Centro Olímpico é gratuito?" />
             <input type="file" id="duv-img" accept="image/png,image/jpeg,image/webp" hidden />
             <button type="button" class="ask-mic ask-attach" id="duv-attach" aria-label="Anexar imagem de um cartaz" aria-controls="duv-preview" title="Anexar imagem de um cartaz (PNG, JPEG ou WebP, até 5 MiB)"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
             <button type="submit" class="btn btn-primary" id="duv-submit">Pesquisar</button>

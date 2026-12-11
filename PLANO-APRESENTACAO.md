@@ -6,6 +6,8 @@ Planejamento para aprovação. Nenhuma implementação autorizada por este docum
 
 **Atualização posterior da pessoa usuária:**
 
+- **Atualização de acompanhamento (08/12):** outro integrante está trabalhando na arquitetura/deploy. P1 foi cancelado como requisito da apresentação; a política existente permanece, sem validação para uso com usuários reais. O usuário fará a verificação visual do bloqueio. Avaliação, métricas, drift, demonstração, slides e ensaio serão tratados no final da semana.
+
 - **Atualização:** deploy será na Azure. A remoção do Gemini e uso exclusivo de Gemma são possibilidade, ainda sem decisão final; não alterar provedores até confirmação.
 
 - **D02:** é necessário fazer deploy. A proposta anterior de implantação apenas local para demonstração não satisfaz essa decisão; plataforma, destino e acesso do deploy ao Ollama ainda não foram definidos.

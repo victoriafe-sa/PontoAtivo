@@ -293,7 +293,7 @@ class Chat:
             if route == "duvidas":
                 if self.pipeline is None:
                     settings = replace(self.settings, llm_simultaneas=self.settings.duvidas_simultaneas)
-                    if settings.llm_provider != "deepseek":
+                    if settings.llm_provider not in {"deepseek", "azure_deepseek"}:
                         settings = replace(settings, llm_provider="gemini",
                                            llm_api_model=MODELO_DUVIDAS, llm_validation_model="")
                     self.pipeline = criar_fluxo_documental(settings)

@@ -801,6 +801,14 @@ async function searchMap(raw) {
 
 $("#ask-form").addEventListener("submit", (e) => { e.preventDefault(); ask($("#ask-q").value); });
 $("#duv-form").addEventListener("submit", (e) => { e.preventDefault(); askDuvida($("#duv-q").value); });
+// Exemplos de dúvidas que as fontes respondem bem: um clique preenche e pesquisa.
+// Com um cartaz anexado, só preenche (a pergunta seria enviada junto da imagem).
+$$(".duv-ex").forEach((b) => b.addEventListener("click", () => {
+  if (duvPending) return;
+  $("#duv-q").value = b.textContent;
+  if (duvImage) { $("#duv-q").focus(); return; }
+  askDuvida(b.textContent);
+}));
 $("#duv-q").addEventListener("input", syncDuvClear);
 $("#duv-clear").addEventListener("click", clearDuvida);
 $("#duv-attach").addEventListener("click", () => $("#duv-img").click());

@@ -1250,14 +1250,14 @@ body { overflow-wrap: break-word; }
    Três pessoas atravessam a faixa no lugar de um contador de segundos. Com
    "menos movimento" (sistema ou painel de acessibilidade) as animações são
    desligadas pelas regras gerais acima e cada pessoa fica parada no seu lugar. */
-.caminhada { position: relative; height: 84px; margin: .4rem 0 0; overflow: hidden;
+.caminhada { position: relative; height: 40px; margin: .4rem 0 0; overflow: hidden;
   border-bottom: 3px dashed var(--line); }
-.caminhada .pessoa { position: absolute; bottom: 0; width: 72px; height: 72px;
+.caminhada .pessoa { position: absolute; bottom: 0; width: 34px; height: 34px;
   animation: atravessar 10s linear infinite; }
 .caminhada .jovem { left: 12%; color: var(--navy); animation-delay: -1s; }
 .caminhada .idoso { left: 45%; color: var(--green-d); animation-duration: 14s; animation-delay: -7s; }
 .caminhada .cadeirante { left: 75%; color: var(--blue); animation-duration: 11s; animation-delay: -4s; }
-@keyframes atravessar { from { left: -80px; } to { left: 100%; } }
+@keyframes atravessar { from { left: -40px; } to { left: 100%; } }
 
 .caminhada .perna-a, .caminhada .perna-b, .caminhada .braco-a, .caminhada .braco-b {
   transform-box: view-box; animation: passo .7s ease-in-out infinite alternate; }
@@ -1289,3 +1289,21 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
 
 /* A pergunta sobre locais fica abaixo do mapa: espaço entre os dois. */
 #pergunte { margin: 1.5rem 0; }
+
+/* Exemplos de dúvidas (botões abaixo da descrição da aba Dúvidas). */
+.duv-exemplos { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .3rem 0 .9rem; }
+.duv-exemplos span { font-size: .85rem; font-weight: 700; color: var(--navy); margin-right: .2rem; }
+@media (max-width: 760px) { .duv-ex { min-height: 44px; } }
+
+/* Lista dos programas que a aba Dúvidas cobre. */
+.duv-programas { margin: .2rem 0 .7rem; font-size: .88rem; color: var(--navy); }
+.duv-programas summary { cursor: pointer; font-weight: 700; }
+.duv-programas ul { margin: .4rem 0 0; padding-left: 1.2rem; }
+.duv-programas li { margin: .15rem 0; }
+
+/* Barra de filtros do mapa: o realce de foco fica dentro do campo (não cobre o
+   rótulo "Buscar no mapa") e o texto digitado não encosta na borda. */
+.map-filterbar .fb-item input, .map-filterbar .fb-item select { padding-left: .6rem; padding-right: .6rem; border-radius: .5rem; }
+.map-filterbar .fb-search .fb-label { padding-left: .6rem; margin-bottom: .2rem; }
+.map-filterbar .fb-item input:focus-visible, .map-filterbar .fb-item select:focus-visible {
+  outline: 3px solid var(--orange); outline-offset: -3px; }

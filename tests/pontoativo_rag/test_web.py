@@ -523,3 +523,55 @@ def test_cache_de_respostas_expira_e_tem_tamanho_maximo():
     agora[0] = 61
     assert cache.obter("c") is None  # passou da validade
     assert CacheRespostas(validade_s=0).obter("a") is None
+
+
+def test_exemplos_da_aba_duvidas_sao_lidos_da_pagina():
+    from pontoativo_rag.web import exemplos_da_pagina
+
+    html = ('<button type="button" class="duv-ex">O Centro Olímpico é gratuito?</button>'
+            '<button class="ask-ex">mapa</button><button type="button" class="duv-ex">O que é um PEC?</button>')
+    assert exemplos_da_pagina(html) == ["O Centro Olímpico é gratuito?", "O que é um PEC?"]
+
+
+def test_preaquecer_guarda_os_exemplos_e_repete_quem_falhou(chat, monkeypatch):
+    from pontoativo_rag.web import preaquecer_exemplos
+
+    modos = iter(["recuperacao_sem_geracao", "rag", "rag"])
+    chamadas = []
+
+    def documentos(pergunta, rota):
+        chamadas.append(pergunta)
+        return {"rota": rota, "modo": next(modos), "resposta": "r", "fontes": []}
+
+    monkeypatch.setattr(chat, "_documents", documentos)
+    preaquecer_exemplos(chat, ["Como faço matrícula?", "É gratuito?"], tentativas=2)
+    assert chamadas == ["Como faço matrícula?", "Como faço matrícula?", "É gratuito?"]
+    # Os dois ficaram no cache: novos cliques não chamam o modelo.
+    chat.answer("como faço matrícula", foco="duvidas")
+    chat.answer("é gratuito", foco="duvidas")
+    assert len(chamadas) == 3
+
+
+def test_preaquecer_nao_derruba_o_servidor_se_o_modelo_falhar(chat, monkeypatch):
+    from pontoativo_rag.web import preaquecer_exemplos
+
+    def falha(pergunta, rota):
+        raise RuntimeError("sem chave")
+
+    monkeypatch.setattr(chat, "_documents", falha)
+    preaquecer_exemplos(chat, ["É gratuito?"], tentativas=2)  # não levanta
+
+
+def test_duvidas_usa_azure_quando_selecionado(chat, monkeypatch):
+    from dataclasses import replace
+    chat.settings = replace(chat.settings, llm_provider="azure_deepseek", llm_api_model="deployment")
+    criacoes = []
+    def criar(settings):
+        criacoes.append(settings)
+        return SimpleNamespace(responder=lambda pergunta: (GroundedAnswer(pergunta, "abstencao", "", []), 0.0))
+    monkeypatch.setattr(coordenador, "criar_fluxo_documental", criar)
+    chat.documents("Como participar?", "duvidas")
+    chat.documents("Como se inscrever?", "duvidas")
+    assert len(criacoes) == 1
+    assert criacoes[0].llm_provider == "azure_deepseek"
+    assert criacoes[0].llm_api_model == "deployment"

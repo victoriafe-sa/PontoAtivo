@@ -158,6 +158,15 @@ class OpenAIClient(TransporteHTTP):
             }}
         if self.provider == "deepseek":
             self._adaptar_deepseek(payload, schema, images)
+        if self.provider == "azure_deepseek":
+            for campo in ("store", "reasoning_effort"):
+                payload.pop(campo, None)
+            payload["max_tokens"] = payload.pop("max_completion_tokens")
+            if schema is not None:
+                payload["response_format"] = {"type": "json_object"}
+                payload["messages"][0]["content"] += (
+                    "\nResponda somente com um objeto JSON que siga este esquema: "
+                    + json.dumps(schema, ensure_ascii=False))
         try:
             limite = min(self.timeout_seconds, timeout_seconds) if timeout_seconds is not None else self.timeout_seconds
             prazo = time.monotonic() + limite
@@ -195,10 +204,13 @@ class OpenAIClient(TransporteHTTP):
                 raise LLMUnavailable("A API não devolveu uma resposta completa.")
             if self.provider == "deepseek" and schema is not None:
                 content = json.dumps(_sem_campos_extras(json.loads(content), schema), ensure_ascii=False)
+            if self.provider == "azure_deepseek" and schema is not None and not isinstance(json.loads(content), dict):
+                raise LLMUnavailable("A API não devolveu um objeto JSON.")
             if lista:
                 envelope = json.loads(content)
-                return json.dumps(envelope.get("itens") if isinstance(envelope, dict) else envelope,
-                                  ensure_ascii=False)
+                if not isinstance(envelope, dict) or not isinstance(envelope.get("itens"), list):
+                    raise LLMUnavailable("A API não devolveu a lista estruturada.")
+                return json.dumps(envelope["itens"], ensure_ascii=False)
             return content.strip()
         except (httpx.HTTPError, KeyError, IndexError, TypeError, AttributeError, ValueError):
             # Não incluir corpo HTTP, chave ou pergunta nos erros apresentados ao usuário.
