@@ -139,3 +139,18 @@ async function carregarEncontros() {
 
 // O botão de acessibilidade do cabeçalho abre o mesmo painel do botão flutuante.
 document.querySelector("[data-m-a11y]")?.addEventListener("click", () => document.getElementById("a11y-toggle")?.click());
+
+// Dúvidas no celular: os cartões por assunto mandam a pergunta ao assistente,
+// e a primeira pergunta frequente já vem aberta, como na Central de Ajuda.
+document.querySelectorAll("[data-m-pergunta]").forEach((botao) => botao.addEventListener("click", () => {
+  const campo = document.getElementById("duv-q");
+  const form = document.getElementById("duv-form");
+  if (!campo || !form) return;
+  campo.value = botao.dataset.mPergunta;
+  form.requestSubmit();
+  document.getElementById("pergunte-duvidas")?.scrollIntoView({ block: "start", behavior: "smooth" });
+}));
+if (matchMedia("(max-width: 760px)").matches) {
+  const primeira = document.querySelector("#faq .faq details");
+  if (primeira) primeira.open = true;
+}

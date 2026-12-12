@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=encontros-mobile-4" />
+  <link rel="stylesheet" href="styles.css?v=duvidas-mobile-3" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -805,6 +805,8 @@
         <h2 id="faq-title">Perguntas frequentes</h2>
 
         <div class="ask ask-duvidas" id="pergunte-duvidas" role="search" aria-labelledby="duv-title">
+          <p class="m-duv-pill"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Central de Ajuda &amp; Dúvidas</p>
+          <p class="m-duv-titulo" aria-hidden="true">Como podemos ajudar hoje?</p>
           <h3 id="duv-title">Dúvidas sobre os programas e projetos de esporte do DF</h3>
           <p class="ask-sub">Pergunte sobre inscrição, matrícula, regras, documentos, prazos e direitos nos programas e projetos públicos de esporte e lazer. As respostas vêm dos documentos oficiais.</p>
           <details class="duv-programas">
@@ -829,7 +831,7 @@
           <p class="ask-hint">Anexe uma imagem para perguntar sobre um cartaz.</p>
           <form id="duv-form" class="ask-form">
             <label for="duv-q" class="sr-only">Sua dúvida</label>
-            <input type="text" id="duv-q" autocomplete="off" maxlength="1000" placeholder="Ex.: o Centro Olímpico é gratuito?" />
+            <input type="text" id="duv-q" autocomplete="off" maxlength="1000" placeholder="Digite sua dúvida (ex.: matrícula, PEC)..." />
             <input type="file" id="duv-img" accept="image/png,image/jpeg,image/webp" hidden />
             <button type="button" class="ask-mic ask-attach" id="duv-attach" aria-label="Anexar imagem de um cartaz" aria-controls="duv-preview" title="Anexar imagem de um cartaz (PNG, JPEG ou WebP, até 5 MiB)"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
             <button type="submit" class="btn btn-primary" id="duv-submit">Pesquisar</button>
@@ -855,6 +857,13 @@
           <p class="ask-privacy"><small>Confira vagas, prazos e horários na fonte citada. A leitura automática do cartaz pode errar.</small></p>
         </div>
 
+        <div class="m-duv-temas" role="group" aria-label="Assuntos">
+          <button type="button" data-m-pergunta="O que são os PECs, quais equipamentos têm e como usar?"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h2M19 12h2M5 9v6M8 7v10M16 7v10M19 9v6M8 12h8"/></svg><b>Sobre os PECs</b><span>O que são, equipamentos, conservação e uso.</span></button>
+          <button type="button" data-m-pergunta="Pessoa com deficiência pode fazer aula no Centro Olímpico?"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.8"/><path d="M8 8.5h7M11.5 8.5V14h4l2 5M11.5 14A4.5 4.5 0 1 0 15 19.5"/></svg><b>Acessibilidade PCD</b><span>Programas e esporte adaptado para pessoas com deficiência.</span></button>
+          <a href="#encontros"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.2 0 3.8 1.4 4.3 4"/></svg><b>Encontros &amp; Treinos</b><span>Como criar e participar de encontros.</span></a>
+          <a href="#participe"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-5"/></svg><b>Ajude a Verificar</b><span>Como colaborar e corrigir dados do mapa.</span></a>
+        </div>
+        <h3 class="m-duv-faq-titulo">Dúvidas Frequentes</h3>
         <div class="faq">
           <details><summary>O que é um PEC?</summary><p>Ponto de Encontro Comunitário: equipamento público com aparelhos de exercício ao ar livre, presente em todas as regiões do DF. Pode ser usado por qualquer pessoa, de graça.</p></details>
           <details><summary>Os dados do mapa são oficiais?</summary><p>Sim. Quadras, PECs, campos, pistas de skate e parques urbanos vêm da IDE-DF (GDF). Os Centros Olímpicos vêm da Secretaria de Esporte e Lazer, e os parques ecológicos, do Ibram. O levantamento de equipamentos da IDE-DF é de 2015–2017, por isso a data aparece em cada local.</p></details>
@@ -863,6 +872,11 @@
           <details><summary>Preciso compartilhar minha localização?</summary><p>Não. A localização só é usada se você clicar no botão, e é usada no navegador para buscar locais próximos. Se pedir um trajeto, sua posição de partida é enviada ao servidor e ao serviço de rotas. Você também pode filtrar por região administrativa.</p></details>
           <details><summary>Marcar um encontro reserva o espaço?</summary><p>O encontro combina quem vai participar. Confirme a disponibilidade e eventuais regras de reserva com o local.</p></details>
           <details><summary>Encontrei um erro. Como corrijo?</summary><p>Informe o local e descreva o erro. A equipe vai conferir o relato antes de atualizar a base.</p>
+          <div class="m-duv-colabore">
+            <p class="m-duv-pill"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>Colabore com a Comunidade</p>
+            <p>Viu um PEC desatualizado, com lâmpada quebrada ou sem rampa? Ajude a verificar e informe a comunidade!</p>
+            <a href="#participe" class="m-duv-verificar"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="12" rx="2"/><circle cx="12" cy="13" r="3"/><path d="M9 7l1.5-2.5h3L15 7"/></svg>Verificar um local agora</a>
+          </div>
           <form class="cta-form" id="report-form" data-contribution-form action="/api/contribuicoes" method="POST">
           <div class="cta-field">
             <label for="report-perfil">Seu perfil</label>

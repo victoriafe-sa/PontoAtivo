@@ -1609,3 +1609,63 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
   .meetings-section button.m-enc-mais { padding: .4rem 0; border: 0; border-radius: 0; background: none; color: var(--green-d); font-weight: 700; text-decoration: underline; min-height: 0; }
 }
 @media (max-width: 760px) { .meetings-section .m-enc-dias { margin: .9rem 0 0; padding: 0 0 .2rem; } }
+
+/* ---------- Dúvidas no celular (Central de Ajuda) ---------- */
+.m-duv-pill, .m-duv-titulo, .m-duv-temas, .m-duv-faq-titulo, .m-duv-colabore { display: none; }
+@media (max-width: 760px) {
+  #faq.section { padding-top: 0; }
+  #faq > .container > .eyebrow, #faq-title { display: none; }
+  /* Topo com degradê verde-claro e amarelo, a pergunta e a busca. */
+  #faq .ask-duvidas { margin: 0 -4.2% 1.2rem; padding: 1.3rem 1.1rem 1.4rem; border: 0; border-radius: 0 0 26px 26px; box-shadow: none;
+    background: linear-gradient(120deg, #d6f3e3 0%, #eaf6dc 55%, #fbefc9 100%); }
+  #faq .ask-duvidas > h3, #faq .duv-programas, #faq .duv-exemplos { display: none; }
+  .m-duv-pill { display: inline-flex; align-items: center; gap: .35rem; margin: 0 0 .7rem; padding: .3rem .7rem; border-radius: 999px;
+    background: rgba(255,255,255,.75); color: var(--green-d); font-size: .85rem; font-weight: 700; }
+  .m-duv-pill svg { width: 1rem; height: 1rem; fill: none; stroke: #d48806; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .m-duv-titulo { display: block; margin: 0 0 .9rem; color: var(--navy); font-size: 1.7rem; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; }
+  #faq #duv-form { display: flex; align-items: center; gap: .4rem; padding: .35rem .4rem .35rem .9rem; border-radius: 16px; background: #fff;
+    box-shadow: 0 6px 18px rgba(15, 26, 54, .1); }
+  #faq #duv-q { flex: 1; min-width: 0; border: 0; outline: 0; padding: .55rem 0; font-size: .95rem; background: none; }
+  #faq #duv-form .btn { min-height: 40px; padding: .45rem .9rem; border-radius: 12px; font-size: .92rem; background: #fff; color: var(--navy); border: 1px solid var(--line); box-shadow: none; }
+  #faq #duv-form .ask-attach { flex: none; width: 2.4rem; height: 2.4rem; }
+  /* Cartões por assunto, dois por linha. */
+  .m-duv-temas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: 0 0 1.4rem; }
+  .m-duv-temas > * { display: grid; grid-template-columns: auto 1fr; column-gap: .55rem; align-content: start; padding: .9rem .85rem; border-radius: 16px;
+    border: 1px solid #e3e8ef; background: #fff; color: var(--navy); font: inherit; text-align: left; text-decoration: none; box-shadow: 0 3px 10px rgba(15, 26, 54, .05); cursor: pointer; }
+  .m-duv-temas svg { grid-row: span 2; width: 1.5rem; height: 1.5rem; fill: none; stroke: #19b36b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .m-duv-temas b { font-size: .98rem; line-height: 1.25; }
+  .m-duv-temas span { margin-top: .2rem; color: #56637a; font-size: .82rem; line-height: 1.35; }
+  /* Perguntas frequentes em cartões. */
+  .m-duv-faq-titulo { display: block; margin: 0 0 .7rem; color: var(--navy); font-size: 1.25rem; }
+  #faq .faq { display: grid; gap: .6rem; }
+  #faq .faq > details { margin: 0; padding: .95rem 1rem; border: 1px solid #e3e8ef; border-radius: 16px; background: #fff; box-shadow: 0 3px 10px rgba(15, 26, 54, .04); }
+  #faq .faq > details > summary { list-style: none; display: flex; gap: .6rem; align-items: flex-start; font-weight: 700; color: var(--navy); cursor: pointer; }
+  #faq .faq > details > summary::-webkit-details-marker { display: none; }
+  #faq .faq > details > summary::before { content: ""; flex: none; margin-top: .4rem; border-style: solid; border-width: .35rem 0 .35rem .5rem;
+    border-color: transparent transparent transparent var(--navy); transition: transform .15s; }
+  #faq .faq > details[open] > summary::before { transform: rotate(90deg); }
+  #faq .faq > details > p { margin: .55rem 0 0 1.1rem; color: #3d4a63; font-size: .92rem; line-height: 1.5; }
+  /* Colabore com a Comunidade. */
+  .m-duv-colabore { display: block; margin: .6rem 0 1rem; padding: 1.1rem; border-radius: 20px; border: 1px solid #b9e8c7;
+    background: linear-gradient(135deg, #e6f8ee, #f3fbf6); color: var(--navy); }
+  .m-duv-colabore > p:not(.m-duv-pill) { margin: 0 0 .9rem; font-size: .98rem; line-height: 1.45; }
+  .m-duv-colabore .m-duv-pill svg { stroke: var(--green-d); }
+  .m-duv-verificar { display: inline-flex; align-items: center; gap: .45rem; min-height: 46px; padding: 0 1.1rem; border-radius: 12px;
+    background: #19b36b; color: #fff; font-weight: 700; text-decoration: none; }
+  .m-duv-verificar svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+}
+@media (max-width: 760px) {
+  #faq .ask-duvidas > .ask-sub, #faq .ask-duvidas > .ask-hint, #faq .ask-duvidas > .ask-privacy { display: none; }
+  #faq .ask-duvidas { margin-left: calc(-4vw); margin-right: calc(-4vw); }
+  .m-duv-temas > * { grid-template-columns: auto minmax(0, 1fr); }
+  .m-duv-temas b { font-size: .92rem; overflow-wrap: anywhere; hyphens: auto; }
+  .m-duv-temas svg { width: 1.35rem; height: 1.35rem; }
+  #faq .faq > details > summary { justify-content: flex-start; text-align: left; }
+}
+@media (max-width: 760px) {
+  /* Ícone em cima e o texto com a largura toda do cartão: as palavras não quebram no meio. */
+  .m-duv-temas > * { display: flex; flex-direction: column; gap: .25rem; }
+  .m-duv-temas svg { width: 1.5rem; height: 1.5rem; margin-bottom: .2rem; }
+  .m-duv-temas b { font-size: .98rem; overflow-wrap: normal; hyphens: manual; }
+  .m-duv-temas span { margin-top: 0; }
+}
