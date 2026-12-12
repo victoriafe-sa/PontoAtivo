@@ -1085,12 +1085,15 @@ import {montarPublicacao} from "./encontros-util.mjs";
     authForm.elements.idade.required = register;
     authForm.elements.apelido.disabled = !register;
     authForm.elements.idade.disabled = !register;
+    authForm.elements.email.required = register;
+    authForm.elements.email.disabled = !register;
+    byId("meeting-forgot").hidden = register;
     regFields.disabled = !register;
     authForm.elements.genero.disabled = !register;
     authForm.querySelector("[data-pref-gender-visible]").disabled = !register;
     byId("meeting-password-hint").hidden = !register;
     authForm.elements.senha.minLength = register ? 8 : 1;
-    authForm.elements.senha.maxLength = register ? 12 : 128;
+    authForm.elements.senha.maxLength = register ? 64 : 128;
     authForm.elements.senha.autocomplete = register ? "new-password" : "current-password";
     byId("meeting-auth-title").textContent = register ? "Criar conta" : "Entrar";
     byId("meeting-auth-submit").textContent = register ? "Criar conta" : "Entrar";
@@ -1121,6 +1124,66 @@ import {montarPublicacao} from "./encontros-util.mjs";
       await refresh();
     } catch (error) {
       byId("meeting-auth-status").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // Esqueci a senha: pede o link por e-mail; o link volta com #redefinir-senha=<token>.
+  const forgotDialog = byId("forgot-dialog");
+  const resetDialog = byId("reset-dialog");
+  let resetToken = "";
+  byId("meeting-forgot").addEventListener("click", () => {
+    const login = authForm.elements.login.value.trim();
+    authDialog.close();
+    byId("forgot-form").reset();
+    byId("forgot-form").elements.identificacao.value = login;
+    byId("forgot-status").textContent = "";
+    forgotDialog.showModal();
+  });
+  byId("forgot-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const button = e.target.querySelector('[type="submit"]');
+    button.disabled = true;
+    byId("forgot-status").textContent = "Enviando…";
+    try {
+      const result = await api("/api/conta/esqueci-senha", {method: "POST", body: Object.fromEntries(new FormData(e.target))});
+      byId("forgot-status").textContent = result.mensagem + " Confira também a caixa de spam.";
+    } catch (error) {
+      byId("forgot-status").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  const resetMatch = location.hash.match(/^#redefinir-senha=([A-Za-z0-9_-]{20,100})$/);
+  if (resetMatch) {
+    resetToken = resetMatch[1];
+    // Tira o token do endereço (e do histórico) assim que ele é lido.
+    history.replaceState(null, "", location.pathname + location.search);
+    byId("reset-status").textContent = "";
+    resetDialog.showModal();
+  }
+  byId("reset-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const form = e.target;
+    if (form.elements.senha_nova.value !== form.elements.repetir.value) {
+      byId("reset-status").textContent = "As duas senhas não são iguais.";
+      return;
+    }
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    byId("reset-status").textContent = "Salvando…";
+    try {
+      const result = await api("/api/conta/redefinir-senha", {method: "POST", body: {token: resetToken, senha_nova: form.elements.senha_nova.value}});
+      form.reset();
+      resetToken = "";
+      setUser(result.usuario);
+      resetDialog.close();
+      applyPreferences();
+      await refresh();
+      alert("Senha nova salva. Você já entrou na sua conta.");
+    } catch (error) {
+      byId("reset-status").textContent = error.message;
     } finally {
       button.disabled = false;
     }
@@ -1272,7 +1335,33 @@ import {montarPublicacao} from "./encontros-util.mjs";
     for (const f of securityDialog.querySelectorAll("form")) f.reset();
     byId("password-status").textContent = "";
     byId("delete-account-status").textContent = "";
+    byId("email-status").textContent = "";
+    showEmail();
     securityDialog.showModal();
+  });
+  function showEmail() {
+    const atual = user?.email || "";
+    byId("email-atual").textContent = atual
+      ? "E-mail cadastrado: " + atual
+      : "Sua conta ainda não tem e-mail. Sem ele, não dá para recuperar a senha se você esquecer.";
+    byId("email-form").elements.email.value = atual;
+  }
+  byId("email-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const button = e.target.querySelector('[type="submit"]');
+    button.disabled = true;
+    byId("email-status").textContent = "Salvando…";
+    try {
+      const result = await api("/api/conta/email", {method: "PUT", body: Object.fromEntries(new FormData(e.target))});
+      if (user) user.email = result.email;
+      e.target.elements.senha.value = "";
+      showEmail();
+      byId("email-status").textContent = "E-mail salvo.";
+    } catch (error) {
+      byId("email-status").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
   });
   byId("password-form").addEventListener("submit", async e => {
     e.preventDefault();

@@ -2,10 +2,15 @@
 import hashlib
 import hmac
 import json
+import logging
+import os
 import re
 import secrets
+import smtplib
 import sqlite3
+import ssl
 import time
+from email.message import EmailMessage
 from uuid import uuid4
 
 from .moderacao import termo_improprio
@@ -27,6 +32,49 @@ ADMIN_LOGIN = "admin"
 PASSWORD_MIN = 8
 # Até 64: cabe uma frase-senha, que é mais fácil de lembrar e mais difícil de adivinhar.
 PASSWORD_MAX = 64
+RESET_SECONDS = 60 * 60
+EMAIL_MAX = 254
+EMAIL_RE = re.compile(r"[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+")
+REMETENTE = "pontoativo.org@gmail.com"
+log = logging.getLogger(__name__)
+
+
+def clean_email(value):
+    """E-mail de recuperação, em minúsculas; vazio quando não veio."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ApiError(400, "Informe um e-mail válido.")
+    value = value.strip().casefold()
+    if value and (len(value) > EMAIL_MAX or not EMAIL_RE.fullmatch(value)):
+        raise ApiError(400, "Informe um e-mail válido.")
+    return value
+
+
+def recuperacao_configurada():
+    return bool(os.environ.get("PONTOATIVO_GMAIL_APP_PASSWORD", "").strip())
+
+
+def enviar_link_redefinicao(email, apelido, link):
+    """Manda o link pelo Gmail do projeto. Roda numa thread: falhas só vão para o log."""
+    senha = os.environ.get("PONTOATIVO_GMAIL_APP_PASSWORD", "").replace(" ", "").strip()
+    mensagem = EmailMessage()
+    mensagem["From"] = f"PontoAtivo <{REMETENTE}>"
+    mensagem["To"] = email
+    mensagem["Subject"] = "PontoAtivo — redefinir sua senha"
+    mensagem.set_content(
+        f"Olá, {apelido}!\n\n"
+        "Recebemos um pedido para redefinir a senha da sua conta no PontoAtivo.\n"
+        f"Para escolher uma senha nova, abra este link (vale por 1 hora e só uma vez):\n\n{link}\n\n"
+        "Se não foi você, ignore este e-mail: sua senha continua a mesma.\n"
+    )
+    try:
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15,
+                              context=ssl.create_default_context()) as smtp:
+            smtp.login(REMETENTE, senha)
+            smtp.send_message(mensagem, from_addr=REMETENTE, to_addrs=[email])
+    except (OSError, smtplib.SMTPException) as erro:
+        log.warning("Falha ao enviar o e-mail de redefinição: %s", type(erro).__name__)
 
 
 def password_hash(password, salt=None):
@@ -38,13 +86,17 @@ def password_hash(password, salt=None):
 def public_user(row, preferences=None):
     if row["login"] == ADMIN_LOGIN:
         return {"admin": True, "id": row["id"], "apelido": row["nickname"]}
-    return {
+    user = {
         "admin": False,
         "id": row["id"], "apelido": row["nickname"], "idade": row["age"],
         "genero": row["gender"] if "gender" in row.keys() else "",
         "genero_visivel": bool(row["gender_visible"]),
         "preferencias": preferences or {"esportes": [], "regiao": ""},
     }
+    # Só a própria pessoa recebe o e-mail (as consultas de perfil não leem essa coluna).
+    if "email" in row.keys():
+        user["email"] = row["email"]
+    return user
 
 
 def _read_preferences(db, user_id):
@@ -168,20 +220,22 @@ class Accounts:
         if not gender:
             raise ApiError(400, "Selecione um gênero ou a opção Prefiro não informar.")
         visible = self.clean_gender_visibility(data)
+        email = clean_email(data.get("email"))
         user_id = uuid4().hex
         hashed = password_hash(password)
         try:
             with self.db.transaction() as db:
                 db.execute(
-                    "INSERT INTO users(id, login, nickname, age, password, gender, gender_visible) VALUES(?,?,?,?,?,?,?)",
-                    (user_id, login, nickname, age, hashed, gender, visible),
+                    "INSERT INTO users(id, login, nickname, age, password, gender, gender_visible, email)"
+                    " VALUES(?,?,?,?,?,?,?,?)",
+                    (user_id, login, nickname, age, hashed, gender, visible, email),
                 )
                 if preferences["esportes"] or preferences["regiao"]:
                     self._save_preferences(db, user_id, preferences)
         except sqlite3.IntegrityError:
             raise ApiError(409, "Esse usuário já está cadastrado.") from None
         return {"id": user_id, "apelido": nickname, "idade": age, "genero": gender,
-                "genero_visivel": visible, "preferencias": preferences}
+                "genero_visivel": visible, "preferencias": preferences, "email": email}
 
     def ensure_admin(self, password):
         if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
@@ -265,6 +319,58 @@ class Accounts:
                 return _open_session(db, user_id, time.time())
         raise ApiError(403, "A senha atual está incorreta.")
 
+    def set_email(self, user_id, email, password, address):
+        """Grava (ou apaga, se vier vazio) o e-mail de recuperação; pede a senha atual."""
+        email = clean_email(email)
+        with self.db.transaction() as db:
+            if self._check_password(db, user_id, password, address, "email") is not None:
+                db.execute("UPDATE users SET email=? WHERE id=? AND login<>?", (email, user_id, ADMIN_LOGIN))
+                return email
+        raise ApiError(403, "A senha está incorreta.")
+
+    def request_reset(self, identificacao):
+        """Cria um link para cada conta com esse usuário (ou e-mail) que tenha e-mail.
+
+        Devolve [(email, apelido, token)] para enviar; a resposta ao navegador é sempre a
+        mesma, para não revelar se a conta existe. Cada pedido novo invalida o anterior."""
+        if not isinstance(identificacao, str) or not identificacao.strip() or len(identificacao) > EMAIL_MAX:
+            raise ApiError(400, "Informe seu usuário ou e-mail.")
+        valor = identificacao.strip().casefold()
+        coluna = "email" if "@" in valor else "login"
+        now = time.time()
+        pedidos = []
+        with self.db.transaction() as db:
+            db.execute("DELETE FROM password_resets WHERE expires < ?", (now,))
+            rows = db.execute(f"SELECT id, nickname, email FROM users WHERE {coluna}=? AND email<>'' AND login<>?",
+                              (valor, ADMIN_LOGIN)).fetchall()
+            for row in rows:
+                token = secrets.token_urlsafe(32)
+                db.execute("DELETE FROM password_resets WHERE user_id=?", (row["id"],))
+                db.execute("INSERT INTO password_resets VALUES(?,?,?)",
+                           (hashlib.sha256(token.encode()).hexdigest(), row["id"], now + RESET_SECONDS))
+                pedidos.append((row["email"], row["nickname"], token))
+        return pedidos
+
+    def reset_password(self, token, new):
+        """Troca a senha pelo link do e-mail, encerra todas as sessões e abre uma nova."""
+        if not isinstance(new, str) or not PASSWORD_MIN <= len(new) <= PASSWORD_MAX:
+            raise ApiError(400, f"Escolha uma senha nova de {PASSWORD_MIN} a {PASSWORD_MAX} caracteres.")
+        if isinstance(token, str) and 0 < len(token) <= 100:
+            now = time.time()
+            with self.db.transaction() as db:
+                found = db.execute("SELECT user_id FROM password_resets WHERE token=? AND expires>?",
+                                   (hashlib.sha256(token.encode()).hexdigest(), now)).fetchone()
+                if found:
+                    user_id = found["user_id"]
+                    db.execute("UPDATE users SET password=? WHERE id=?", (password_hash(new), user_id))
+                    db.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+                    db.execute("DELETE FROM password_resets WHERE user_id=?", (user_id,))
+                    db.execute("DELETE FROM login_attempts WHERE expires < ?", (now,))
+                    session = _open_session(db, user_id, now)
+                    row = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+                    return session, public_user(row, _read_preferences(db, user_id))
+        raise ApiError(400, "Este link de redefinição é inválido ou já expirou. Peça um novo.")
+
     def delete_account(self, user_id, password, address):
         """Apaga a conta e tudo o que é da pessoa (LGPD, art. 18, VI).
 
@@ -291,6 +397,7 @@ class Accounts:
                 db.execute("DELETE FROM notas WHERE rater=? OR rated=?", (user_id, user_id))
                 db.execute("DELETE FROM blocks WHERE blocker=? OR blocked=?", (user_id, user_id))
                 db.execute("DELETE FROM inscricoes_push WHERE user_id=?", (user_id,))
+                db.execute("DELETE FROM password_resets WHERE user_id=?", (user_id,))
                 db.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
                 db.execute("DELETE FROM users WHERE id=? AND login<>?", (user_id, ADMIN_LOGIN))
         if not ok:

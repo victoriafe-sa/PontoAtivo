@@ -1715,3 +1715,7 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
   #map .leaflet-bottom.leaflet-right { margin-bottom: 6.2rem; }
   #map .map-creditos-info { margin: 0 .5rem .3rem 0; }
 }
+/* "Esqueci a senha": link discreto logo abaixo do campo de senha. */
+.meeting-dialog button.auth-esqueci { justify-self: start; display: inline-block; margin: -.4rem 0 .4rem; padding: .3rem 0; border: 0; background: none;
+  color: #0d7a3e; font-size: .92rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.meeting-dialog button.auth-esqueci[hidden] { display: none; }

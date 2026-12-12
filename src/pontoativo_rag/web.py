@@ -18,7 +18,7 @@ from threading import Event, Lock, Thread
 
 from .persistencia import Database, ApiError
 from .contribuicoes import enviar_contribuicao, listar_contribuicoes_mapa, salvar_contribuicao_mapa
-from .contas import Accounts, SESSION_SECONDS
+from .contas import Accounts, SESSION_SECONDS, enviar_link_redefinicao, recuperacao_configurada
 from . import denuncias, metricas
 from .limites import limites_padrao
 from .logs import contexto_erro
@@ -124,8 +124,10 @@ def conteudo_gzip(caminho, assinatura):
 class Handler(SimpleHTTPRequestHandler):
     def __init__(
         self, *args, chat, accounts=None, meetings=None, public_origin=None,
-        trust_proxy=False, services=None, friends=None, push=None, limits=None, **kwargs,
+        trust_proxy=False, services=None, friends=None, push=None, limits=None, mailer=None, **kwargs,
     ):
+        # Quem manda o link de redefinição de senha (os testes trocam por um falso).
+        self.mailer = mailer
         self.chat = chat
         self.services = services or ServicosExternos()
         self.accounts = accounts
@@ -166,6 +168,16 @@ class Handler(SimpleHTTPRequestHandler):
             if hops:
                 return ip_sem_porta(hops[-1])
         return self.client_address[0]
+
+    def origem_dos_links(self):
+        """Endereço do site nos e-mails. Nunca vem do cabeçalho Host de quem pediu (ele pode
+        ser forjado), exceto na própria máquina, para testar localmente."""
+        if self.public_origin:
+            return self.public_origin
+        host = (self.headers.get("Host") or "").strip()
+        if re.fullmatch(r"(127\.0\.0\.1|localhost)(:\d{1,5})?", host):
+            return f"http://{host}"
+        return "https://pontoativo.azurewebsites.net"
 
     def limit(self, name):
         """Recusa com 429 quando este IP passou do limite da rota (sem limites, nada muda)."""
@@ -571,6 +583,28 @@ class Handler(SimpleHTTPRequestHandler):
                 except (TypeError, ValueError, IndexError):
                     raise ApiError(400, "Coordenada inválida.") from None
                 return self.reply(200, self.services.rota(origem, destino, data.get("perfil")))
+            if path == "/api/conta/esqueci-senha" and method == "POST":
+                self.limit("senha")
+                mailer = self.mailer or (enviar_link_redefinicao if recuperacao_configurada() else None)
+                if mailer is None:
+                    raise ApiError(503, "A recuperação de senha por e-mail ainda não está configurada.")
+                origem = self.origem_dos_links()
+                for email_destino, apelido, token in self.accounts.request_reset(self.read_json().get("identificacao")):
+                    # O token vai depois do "#": não chega aos logs de nenhum servidor.
+                    Thread(target=mailer, args=(email_destino, apelido, f"{origem}/#redefinir-senha={token}"),
+                           daemon=True).start()
+                return self.reply(200, {"mensagem": "Se houver uma conta com esse usuário ou e-mail e com e-mail "
+                                        "cadastrado, enviamos um link para redefinir a senha. Ele vale por 1 hora."})
+            if path == "/api/conta/redefinir-senha" and method == "POST":
+                self.limit("senha")
+                data = self.read_json()
+                token, user = self.accounts.reset_password(data.get("token"), data.get("senha_nova"))
+                return self.reply(200, {"usuario": user}, self.cookie(token))
+            if path == "/api/conta/email" and method == "PUT":
+                user = self.social_user()
+                data = self.read_json()
+                email_novo = self.accounts.set_email(user["id"], data.get("email"), data.get("senha"), self.client_ip())
+                return self.reply(200, {"email": email_novo})
             if path == "/api/conta/senha" and method == "PUT":
                 user = self.social_user()
                 data = self.read_json()

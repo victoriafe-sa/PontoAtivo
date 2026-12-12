@@ -88,4 +88,7 @@ def limites_padrao():
                        global_max=1800, global_janela=24 * 3600),
         "clima": Limite(120, 60, "Muitas consultas de clima desta rede. Aguarde um minuto e tente de novo."),
         "conta": Limite(20, 3600, "Muitas contas criadas a partir desta rede. Tente de novo mais tarde."),
+        # Cada pedido manda um e-mail: poucos por rede, para não virar spam.
+        "senha": Limite(5, 900, "Muitos pedidos de redefinição desta rede. Aguarde alguns minutos e tente de novo.",
+                        global_max=300, global_janela=DIA),
     }

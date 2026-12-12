@@ -133,6 +133,11 @@ class Database:
             ensure_column("events", "local_publico_confirmado",
                           "local_publico_confirmado INTEGER NOT NULL DEFAULT 0 CHECK(local_publico_confirmado IN (0, 1))")
             ensure_column("events", "audience", "audience TEXT NOT NULL DEFAULT 'misto'")
+            # E-mail só para recuperar a senha (nunca aparece para os outros).
+            ensure_column("users", "email", "email TEXT NOT NULL DEFAULT ''")
+            db.execute("""CREATE TABLE IF NOT EXISTS password_resets (
+                token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires REAL NOT NULL
+            )""")
 
     @contextmanager
     def transaction(self):

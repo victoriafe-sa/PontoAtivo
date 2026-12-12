@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=ajustes-mobile-4" />
+  <link rel="stylesheet" href="styles.css?v=esqueci-senha-1" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -78,7 +78,7 @@
           <button type="button" id="account-contributions" hidden>Contribuições</button>
           <button type="button" id="account-agenda">Minha agenda</button>
           <button type="button" id="account-friends">Amigos <span class="account-badge" id="account-friends-badge" hidden></span></button>
-          <button type="button" id="account-security">Senha e exclusão da conta</button>
+          <button type="button" id="account-security">Senha, e-mail e exclusão da conta</button>
           <hr />
           <button type="button" id="meeting-logout">Sair da conta</button>
         </div>
@@ -462,8 +462,10 @@
         <div class="meeting-dialog-heading"><h2 id="meeting-auth-title">Entrar</h2><button type="button" data-close-dialog aria-label="Fechar acesso à conta">✕</button></div>
         <label>Usuário<input name="login" autocomplete="username" pattern="[A-Za-z0-9_.-]{3,50}" minlength="3" maxlength="50" required /><small>De 3 a 50 letras, números, pontos ou traços.</small></label>
         <label>Senha<input name="senha" type="password" autocomplete="current-password" maxlength="128" aria-describedby="meeting-password-hint" required /><small id="meeting-password-hint" hidden>De 8 a 64 caracteres. Uma frase fácil de lembrar é uma boa senha.</small></label>
+        <button type="button" class="auth-esqueci" id="meeting-forgot">Esqueci a senha</button>
         <div id="meeting-registration" hidden>
           <label>Apelido público<input name="apelido" minlength="2" maxlength="50" autocomplete="nickname" /><small>Seu apelido aparece nos encontros que você organizar.</small></label>
+          <label>E-mail<input name="email" type="email" maxlength="254" autocomplete="email" disabled /><small>Só para recuperar a senha se você esquecer. Ninguém mais vê.</small></label>
           <label>Sua faixa etária<select name="idade"><option value="">Selecione</option><option>18-24</option><option>25-34</option><option>35-44</option><option>45-59</option><option>60+</option></select><small>Ao criar a conta, você declara ter 18 anos ou mais.</small></label>
           <label>Gênero<select name="genero" data-pref-gender required disabled><option value="">Selecione</option><option value="nao_informar">Prefiro não informar</option><option value="mulher">Mulher</option><option value="homem">Homem</option><option value="outro">Outro</option></select></label>
           <label class="pref-gender-visibility"><input type="checkbox" data-pref-gender-visible disabled /> Mostrar gênero no meu perfil de amigos</label>
@@ -477,6 +479,27 @@
         <p id="meeting-auth-status" class="meetings-status" role="status"></p>
         <button type="submit" class="btn btn-primary" id="meeting-auth-submit">Entrar</button>
         <button type="button" id="meeting-auth-toggle">Criar uma conta</button>
+      </form>
+    </dialog>
+
+    <dialog id="forgot-dialog" class="meeting-dialog" aria-labelledby="forgot-title">
+      <form id="forgot-form">
+        <div class="meeting-dialog-heading"><h2 id="forgot-title">Esqueci a senha</h2><button type="button" data-close-dialog aria-label="Fechar esqueci a senha">✕</button></div>
+        <p class="pref-help">Informe seu usuário ou o e-mail da conta. Enviamos um link para você escolher uma senha nova. Ele vale por 1 hora.</p>
+        <label>Usuário ou e-mail<input name="identificacao" maxlength="254" autocomplete="username" required /></label>
+        <p id="forgot-status" class="meetings-status" role="status"></p>
+        <button type="submit" class="btn btn-primary">Enviar link</button>
+        <p class="pref-help">Conta sem e-mail cadastrado não recebe o link. Depois de entrar, cadastre um em <strong>Senha, e-mail e exclusão da conta</strong>.</p>
+      </form>
+    </dialog>
+
+    <dialog id="reset-dialog" class="meeting-dialog" aria-labelledby="reset-title">
+      <form id="reset-form">
+        <div class="meeting-dialog-heading"><h2 id="reset-title">Escolha uma senha nova</h2><button type="button" data-close-dialog aria-label="Fechar senha nova">✕</button></div>
+        <label>Senha nova<input name="senha_nova" type="password" autocomplete="new-password" minlength="8" maxlength="64" required /><small>De 8 a 64 caracteres. Uma frase fácil de lembrar é uma boa senha.</small></label>
+        <label>Repita a senha nova<input name="repetir" type="password" autocomplete="new-password" minlength="8" maxlength="64" required /></label>
+        <p id="reset-status" class="meetings-status" role="status"></p>
+        <button type="submit" class="btn btn-primary">Salvar senha nova</button>
       </form>
     </dialog>
 
@@ -553,7 +576,16 @@
     </dialog>
 
     <dialog id="security-dialog" class="meeting-dialog" aria-labelledby="security-title">
-      <div class="meeting-dialog-heading"><h2 id="security-title">Senha e exclusão da conta</h2><button type="button" data-close-dialog aria-label="Fechar senha e exclusão da conta">✕</button></div>
+      <div class="meeting-dialog-heading"><h2 id="security-title">Senha, e-mail e exclusão da conta</h2><button type="button" data-close-dialog aria-label="Fechar senha, e-mail e exclusão da conta">✕</button></div>
+      <form id="email-form">
+        <h3>E-mail de recuperação</h3>
+        <p class="pref-help" id="email-atual"></p>
+        <label>E-mail<input name="email" type="email" maxlength="254" autocomplete="email" required /><small>Usado só para mandar o link de "Esqueci a senha". Ninguém mais vê.</small></label>
+        <label>Sua senha atual<input name="senha" type="password" autocomplete="current-password" maxlength="128" required /></label>
+        <p id="email-status" class="meetings-status" role="status"></p>
+        <button type="submit" class="btn btn-primary">Salvar e-mail</button>
+      </form>
+      <hr />
       <form id="password-form">
         <h3>Trocar a senha</h3>
         <label>Senha atual<input name="senha_atual" type="password" autocomplete="current-password" maxlength="128" required /></label>
