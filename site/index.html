@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=inicio-atalhos-4" />
+  <link rel="stylesheet" href="styles.css?v=inicio-mobile-4" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -41,6 +41,8 @@
           <small>Esporte &amp; Acessibilidade</small>
         </span>
       </a>
+      <a href="#participe" class="m-verificar" aria-label="Ajude a verificar" title="Ajude a verificar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="m-verificar-txt">Ajude a verificar</span></a>
+      <button type="button" class="m-a11y" data-m-a11y aria-label="Opções de acessibilidade"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.8"/><path d="M8 8.5h7M11.5 8.5V14h4l2 5M11.5 14A4.5 4.5 0 1 0 15 19.5"/></svg></button>
       <button class="menu-toggle" aria-expanded="false" aria-controls="menu" aria-label="Abrir menu">
         <span></span><span></span><span></span>
       </button>
@@ -85,6 +87,35 @@
   </header>
 
   <main id="conteudo">
+    <!-- INÍCIO NO CELULAR (inicio-mobile.js) -->
+    <section class="m-inicio" data-tela="inicio" aria-labelledby="m-hero-title">
+      <p class="m-ola"><span>Olá, <span id="m-ola-nome">atleta</span>!</span> <span class="m-sep" aria-hidden="true">•</span> <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg> Brasília, DF</p>
+      <div class="m-hero-card">
+        <h1 id="m-hero-title">Onde <span class="m-rot" id="m-rotating-word">treinar no PEC</span> em Brasília?</h1>
+        <p>Encontre Pontos de Encontro Comunitários, quadras e parques em todo o DF.</p>
+        <a href="#mapa" class="m-btn-mapa"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Abrir Mapa Interativo<span aria-hidden="true">→</span></a>
+        <a href="#como-funciona" class="m-btn-cf">Como funciona</a>
+      </div>
+      <div class="m-chips">
+        <a href="#mapa"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg><span><span data-count="pec">403</span> PECs</span></a>
+        <a href="#mapa" data-m-acessiveis><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.8"/><path d="M8 8.5h7M11.5 8.5V14h4l2 5M11.5 14A4.5 4.5 0 1 0 15 19.5"/></svg><span>Acessíveis</span></a>
+        <a href="#encontros"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.8.8-3 1.8-4 .2 1.6 1 2.5 2.2 2.5 0-2.5-.5-4.5 0-7z"/></svg><span id="m-hoje">Encontros</span></a>
+      </div>
+      <div class="m-sec-head">
+        <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>Próximos de você</h2>
+        <a href="#mapa">Ver tudo <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="m-proximos" id="m-proximos">
+        <div class="m-local m-local-convite">
+          <b>Locais perto de você</b>
+          <small>Permita a localização para ver os mais próximos. Ela fica só no seu aparelho.</small>
+          <button type="button" class="m-usar-local" data-m-usar-local>Usar minha localização</button>
+        </div>
+      </div>
+      <div class="m-sec-head"><h2><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.2 0 3.8 1.4 4.3 4"/></svg>Atividades da Comunidade</h2></div>
+      <div class="m-atividades" id="m-atividades"></div>
+    </section>
+
     <!-- HERO -->
     <section class="hero" id="inicio" data-tela="inicio" aria-labelledby="hero-title">
       <div class="hero-bg" aria-hidden="true"></div>
@@ -985,6 +1016,13 @@
     </div>
   </footer>
 
+  <nav class="m-tabbar" aria-label="Navegação principal">
+    <a href="#inicio" data-nav-tela="inicio"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V20h-5v-6H9v6H4z"/></svg>Início</a>
+    <a href="#mapa" data-nav-tela="mapa"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Mapa</a>
+    <a href="#encontros" data-nav-tela="encontros"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.2 0 3.8 1.4 4.3 4"/></svg>Encontros</a>
+    <a href="#duvidas" data-nav-tela="duvidas"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Dúvidas</a>
+  </nav>
+
   <a href="#topo" class="to-top" aria-label="Voltar ao topo">↑</a>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
@@ -995,6 +1033,6 @@
   <script src="data/locais.js?v=lai-1" defer></script>
   <script src="data/seguranca-ras.js" defer></script>
   <script src="amigos.js?v=consulta-usuarios" defer></script>
-  <script type="module" src="iniciar.mjs"></script>
+  <script type="module" src="iniciar.mjs?v=inicio-mobile"></script>
 </body>
 </html>

@@ -51,7 +51,7 @@ from .chat import (
 )
 
 # Só o site é público; ferramentas, documentos internos e pastas ocultas não.
-PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.js", "/chat.js", "/encontros.js", "/telas.js", "/amigos.js", "/push-clima.js", "/contribuicoes.js", "/privacidade.html", "/iniciar.mjs", "/mapa-util.mjs", "/encontros-util.mjs"}
+PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.js", "/chat.js", "/encontros.js", "/telas.js", "/amigos.js", "/push-clima.js", "/contribuicoes.js", "/inicio-mobile.js", "/privacidade.html", "/iniciar.mjs", "/mapa-util.mjs", "/encontros-util.mjs"}
 PUBLIC_DIRS = ("/assets/", "/data/")
 EVENT_ROUTE = re.compile(r"/api/encontros/([a-f0-9]{32})/(participacao|cancelamento|denuncias)")
 FRIEND_ROUTE = re.compile(r"/api/amigos/([a-f0-9]{32})(?:/(pedido|aceite|nota|bloqueio))?")
