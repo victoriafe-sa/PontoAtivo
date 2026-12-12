@@ -1552,3 +1552,60 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
   /* Com o cartão aberto, ouvir e rota ficam no próprio cartão; os botões da direita saem. */
   #mapa.m-folha-aberta .m-map-ctrl { display: none; }
 }
+
+/* ---------- Encontros no celular ---------- */
+.m-enc-topo, .mc-selos, .mc-local, .mc-org, .mc-tags, .mc-pessoas { display: none; }
+@media (max-width: 760px) {
+  .meetings-section .meetings-heading { display: none; }
+  .m-enc-topo { display: block; margin-bottom: 1rem; }
+  .m-enc-titulo { margin: 0; color: var(--navy); font-size: 1.75rem; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; }
+  .m-enc-sub { margin: .4rem 0 1rem; color: #56637a; font-size: .98rem; line-height: 1.45; }
+  .m-enc-busca { display: flex; gap: .6rem; }
+  .m-enc-campo { flex: 1; display: flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 .85rem; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+  .m-enc-campo svg { width: 1.2rem; height: 1.2rem; flex: none; fill: none; stroke: #6b7690; stroke-width: 2; stroke-linecap: round; }
+  .m-enc-campo input { flex: 1; min-width: 0; border: 0; outline: 0; font: inherit; font-size: .95rem; background: none; }
+  .m-enc-criar { flex: none; min-height: 48px; padding: 0 1.1rem; border: 0; border-radius: 14px; background: #19b36b; color: #fff; font: inherit; font-weight: 700; font-size: 1.02rem; cursor: pointer; }
+  .m-enc-dias { display: flex; gap: .5rem; margin: .9rem -1rem 0; padding: 0 1rem .2rem; overflow-x: auto; scrollbar-width: none; }
+  .m-enc-dias button { flex: none; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--navy); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+  .m-enc-dias button[aria-pressed="true"] { background: #19b36b; border-color: #19b36b; color: #fff; }
+  .m-enc-mais { margin-top: .8rem; padding: .4rem 0; border: 0; background: none; color: var(--green-d); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+  #encontros:not(.m-enc-mais-aberto) .meetings-tabs, #encontros:not(.m-enc-mais-aberto) .meetings-filters { display: none; }
+
+  /* Cartão: selos, título, local, quem organiza, etiquetas, pessoas e o botão. */
+  .meetings-section .meeting-card { padding: 1.1rem 1.1rem 1rem; border-radius: 20px; border: 1px solid #e6eaf0; background: #fff; box-shadow: 0 6px 20px rgba(15, 26, 54, .07); }
+  .meetings-section .meeting-card > :is(.meeting-place-name, .meta, time, .meeting-audience, .meeting-bar, .meeting-vacancies, .meeting-by, .meeting-rating, .meeting-fav) { display: none; }
+  .meetings-section .meeting-card header { margin: .55rem 0 .25rem; }
+  .meetings-section .meeting-card header .meeting-state { display: none; }
+  .meetings-section .meeting-card h3 { font-size: 1.25rem; line-height: 1.25; }
+  .mc-selos { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .mc-selo { padding: .25rem .6rem; border-radius: 8px; font-size: .82rem; font-weight: 700; }
+  .mc-selo-quando { background: #fff4d6; border: 1px solid #f1d58a; color: #8a5a00; }
+  .mc-selo-estado { background: #e5f7ec; border: 1px solid #b9e8c7; color: var(--green-d); }
+  .mc-estado-lotado, .mc-estado-cancelado { background: #fde2e1; border-color: #f3b8b4; color: #a1271f; }
+  .mc-estado-passado { background: #eef1f5; border-color: #dde2ea; color: #56637a; }
+  .mc-local { display: block; margin: 0 0 .55rem; color: #56637a; font-size: .92rem; text-decoration: underline; text-underline-offset: 2px; }
+  .mc-org { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: 0 0 .55rem; color: var(--navy); font-size: .95rem; }
+  .mc-avatar { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #dcf5e3; color: var(--green-d); font-weight: 800; font-size: .9rem; }
+  .mc-org-nota { padding: .15rem .55rem; border-radius: 8px; background: #eaf1ff; color: #1e4fa8; font-size: .8rem; font-weight: 700; }
+  .mc-tags { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem; }
+  .mc-tags span { padding: .25rem .65rem; border: 1px solid #dde2ea; border-radius: 8px; font-size: .82rem; color: var(--navy); }
+  .mc-tags span:first-child { background: #e5f7ec; border-color: #b9e8c7; color: var(--green-d); }
+  .mc-pessoas { display: grid; margin: .6rem 0 0; }
+  .mc-pessoas b { font-size: 1rem; color: var(--navy); }
+  .mc-pessoas small { color: #6b7690; font-size: .84rem; }
+  .meetings-section .meeting-card .place-actions { margin-top: .7rem; padding-top: 0; gap: .5rem; align-items: center; }
+  .meetings-section .meeting-card .place-actions .mc-participar { order: -1; flex: 1 1 100%; min-height: 48px; border: 0; border-radius: 14px; background: #19b36b; color: #fff; font-weight: 700; font-size: 1.02rem; }
+  .meetings-section .meeting-card .place-actions .mc-participar::before { content: "✓  "; }
+}
+@media (max-width: 760px) {
+  .site-header .account-login[hidden], .site-header .account-menu[hidden] { display: none !important; }
+  .meetings-section .m-enc-criar { min-height: 48px; padding: 0 1.1rem; border: 0; border-radius: 14px; background: #19b36b; color: #fff; font-weight: 700; font-size: 1.02rem; }
+  .meetings-section .m-enc-dias button { padding: .5rem .8rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--navy); font-size: .88rem; font-weight: 600; min-height: 0; }
+  .meetings-section .m-enc-dias button[aria-pressed="true"] { background: #19b36b; border-color: #19b36b; color: #fff; }
+  .meetings-section .m-enc-mais { padding: .4rem 0; border: 0; background: none; color: var(--green-d); font-weight: 700; text-decoration: underline; min-height: 0; }
+}
+@media (max-width: 760px) {
+  .meetings-section button.m-enc-criar { min-height: 48px; padding: 0 1.1rem; border: 0; border-radius: 14px; background: #19b36b; color: #fff; font-weight: 700; font-size: 1.02rem; }
+  .meetings-section button.m-enc-mais { padding: .4rem 0; border: 0; border-radius: 0; background: none; color: var(--green-d); font-weight: 700; text-decoration: underline; min-height: 0; }
+}
+@media (max-width: 760px) { .meetings-section .m-enc-dias { margin: .9rem 0 0; padding: 0 0 .2rem; } }

@@ -336,11 +336,52 @@ import {montarPublicacao} from "./encontros-util.mjs";
     dialog.showModal();
   }
 
+  // Dia do encontro em Brasília: "Hoje", "Amanhã" ou "Sáb 13/12", mais a hora.
+  const diaCurto = new Intl.DateTimeFormat("pt-BR", {timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit"});
+  const horaCurta = new Intl.DateTimeFormat("pt-BR", {timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit"});
+  const chaveDia = new Intl.DateTimeFormat("en-CA", {timeZone: "America/Sao_Paulo"});
+  function quandoCurto(inicio) {
+    const data = new Date(inicio);
+    const hoje = chaveDia.format(new Date());
+    const amanha = chaveDia.format(new Date(Date.now() + 86400000));
+    const dia = chaveDia.format(data);
+    const rotulo = dia === hoje ? "Hoje" : dia === amanha ? "Amanhã" : diaCurto.format(data).replace(".", "").replace(",", "");
+    return `${rotulo.charAt(0).toUpperCase() + rotulo.slice(1)} · ${horaCurta.format(data)}`;
+  }
+
+  // Partes do cartão que só aparecem no celular (no computador ficam escondidas).
+  function partesCelular(event, item, header) {
+    const selos = node("div", undefined, "mc-selos");
+    selos.append(node("span", quandoCurto(event.inicio), "mc-selo mc-selo-quando"));
+    const estado = event.estado === "aberto" ? (event.vagas === 1 ? "Última vaga" : "Vagas abertas") : labels[event.estado];
+    const publico = event.publico === "mulheres" ? "Só mulheres · " : event.publico === "homens" ? "Só homens · " : "";
+    selos.append(node("span", publico + estado, "mc-selo mc-selo-estado mc-estado-" + event.estado));
+    item.insertBefore(selos, header);
+
+    const regiao = event.local.regiao && !event.local.nome.toLowerCase().includes(event.local.regiao.toLowerCase()) ? " — " + event.local.regiao : "";
+    const local = node("a", event.local.nome + regiao, "mc-local");
+    local.href = "#place-" + event.local.id;
+    local.dataset.meetingFocus = event.local.id;
+    const org = node("p", undefined, "mc-org");
+    const avatar = node("span", (event.organizador || "?").trim().charAt(0).toUpperCase(), "mc-avatar");
+    avatar.setAttribute("aria-hidden", "true");
+    org.append(avatar, node("span", event.organizador || "Organizador", "mc-org-nome"));
+    if (event.organizador_nota) {
+      org.append(node("span", `★ ${String(event.organizador_nota.media).replace(".", ",")} · ${event.organizador_nota.total} notas`, "mc-org-nota"));
+    }
+    const tags = node("p", undefined, "mc-tags");
+    const age = event.idade === "todos" ? "Todos os adultos" : event.idade + " anos";
+    [labels[event.nivel], labels[event.formato], age].filter(Boolean).forEach((t) => tags.append(node("span", t)));
+    return [local, org, tags];
+  }
+
   function eventCard(event) {
     const item = node("li", undefined, "meeting-card");
     const header = node("header");
     header.append(node("h3", event.esporte), node("span", labels[event.estado], "meeting-state meeting-state-" + event.estado));
     item.append(header);
+    const celularPartes = partesCelular(event, item, header);
+    item.append(...celularPartes);
     if (preferences().esportes.includes(event.esporte)) {
       item.classList.add("meeting-card-fav");
       item.append(node("p", "Um dos seus esportes", "meeting-fav"));
@@ -427,6 +468,10 @@ import {montarPublicacao} from "./encontros-util.mjs";
       const nomes = event.amigos.length > 2 ? `${event.amigos.slice(0, 2).join(", ")} e mais ${event.amigos.length - 2}` : event.amigos.join(" e ");
       item.append(node("p", `Amigos neste encontro: ${nomes}`, "meeting-friends"));
     }
+    const pessoas = node("p", undefined, "mc-pessoas");
+    pessoas.append(node("b", `${event.participantes} ${event.participantes === 1 ? "pessoa vai" : "pessoas vão"}`),
+      node("small", event.vagas > 0 ? `${event.vagas} ${event.vagas === 1 ? "vaga restante" : "vagas restantes"}` : "Sem vagas"));
+    item.append(pessoas);
     const actions = node("div", undefined, "place-actions");
     const future = ["aberto", "lotado"].includes(event.estado);
     if (user?.admin) {
@@ -439,6 +484,7 @@ import {montarPublicacao} from "./encontros-util.mjs";
       actionButton(actions, "Sair do encontro", "sair", event.id);
     } else if (event.estado === "aberto") {
       actionButton(actions, "Participar", "participacao", event.id);
+      actions.lastChild.classList.add("mc-participar");
     }
     if (event.posso_denunciar) {
       actionButton(actions, "Denunciar encontro", "denunciar", event.id);
@@ -964,6 +1010,52 @@ import {montarPublicacao} from "./encontros-util.mjs";
   });
 
   filters.addEventListener("change", () => { byId("meeting-pref-note").hidden = true; refresh(); });
+
+  // ---------- Topo dos encontros no celular ----------
+  const dias = byId("m-enc-dias");
+  if (dias) {
+    const nomeDia = new Intl.DateTimeFormat("pt-BR", {timeZone: "America/Sao_Paulo", weekday: "short"});
+    const numDia = new Intl.DateTimeFormat("pt-BR", {timeZone: "America/Sao_Paulo", day: "numeric"});
+    const mesDia = new Intl.DateTimeFormat("pt-BR", {timeZone: "America/Sao_Paulo", month: "short"});
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(Date.now() + i * 86400000);
+      const rotulo = i === 0 ? "Hoje" : i === 1 ? "Amanhã" : nomeDia.format(d).replace(".", "");
+      const extra = i < 2 ? `${numDia.format(d)} ${mesDia.format(d).replace(".", "")}` : numDia.format(d);
+      const b = node("button", `${rotulo.charAt(0).toUpperCase() + rotulo.slice(1)} · ${extra}`);
+      b.type = "button";
+      b.dataset.dia = chaveDia.format(d);
+      b.setAttribute("aria-pressed", "false");
+      dias.append(b);
+    }
+    dias.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-dia]");
+      if (!b) return;
+      const ativo = b.getAttribute("aria-pressed") === "true";
+      dias.querySelectorAll("[data-dia]").forEach((x) => x.setAttribute("aria-pressed", "false"));
+      b.setAttribute("aria-pressed", String(!ativo));
+      filters.elements.data.value = ativo ? "" : b.dataset.dia;
+      filters.dispatchEvent(new Event("change"));
+    });
+    filters.elements.data.addEventListener("change", () => {
+      dias.querySelectorAll("[data-dia]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.dia === filters.elements.data.value)));
+    });
+    filters.addEventListener("reset", () => dias.querySelectorAll("[data-dia]").forEach((x) => x.setAttribute("aria-pressed", "false")));
+    byId("m-enc-criar").addEventListener("click", () => byId("meeting-create").click());
+    byId("m-enc-mais").addEventListener("click", (ev) => {
+      const aberto = byId("encontros").classList.toggle("m-enc-mais-aberto");
+      ev.currentTarget.setAttribute("aria-expanded", String(aberto));
+    });
+    // A busca filtra os cartões já carregados pelo texto (esporte, local, organizador).
+    const busca = byId("m-enc-q");
+    const filtrarBusca = () => {
+      const q = busca.value.trim().toLocaleLowerCase("pt-BR");
+      byId("meeting-list").querySelectorAll(":scope > .meeting-card").forEach((card) => {
+        card.hidden = Boolean(q) && !card.textContent.toLocaleLowerCase("pt-BR").includes(q);
+      });
+    };
+    busca.addEventListener("input", filtrarBusca);
+    new MutationObserver(filtrarBusca).observe(byId("meeting-list"), {childList: true});
+  }
   filters.addEventListener("submit", e => { e.preventDefault(); refresh(); });
   filters.addEventListener("reset", () => setTimeout(refresh, 0));
   form.elements.formato.addEventListener("change", () => {

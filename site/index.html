@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <link rel="stylesheet" href="styles.css?v=mapa-mobile-4" />
+  <link rel="stylesheet" href="styles.css?v=encontros-mobile-4" />
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -380,6 +380,19 @@
 
     <section class="section meetings-section" id="encontros" data-tela="encontros" aria-labelledby="meetings-title">
       <div class="container">
+        <div class="m-enc-topo">
+          <p class="m-enc-titulo" aria-hidden="true">Encontros Comunitários</p>
+          <p class="m-enc-sub">Participe de treinos, caminhadas e atividades gratuitas nos espaços públicos do DF.</p>
+          <div class="m-enc-busca">
+            <label class="m-enc-campo">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+              <input type="search" id="m-enc-q" placeholder="Buscar treino, local, esporte..." aria-label="Buscar nos encontros" autocomplete="off" />
+            </label>
+            <button type="button" class="m-enc-criar" id="m-enc-criar"><span aria-hidden="true">+</span> Criar</button>
+          </div>
+          <div class="m-enc-dias" id="m-enc-dias" role="group" aria-label="Escolher o dia"></div>
+          <button type="button" class="m-enc-mais" id="m-enc-mais" aria-expanded="false">Mais filtros e minha agenda</button>
+        </div>
         <div class="meetings-heading">
           <div>
             <h2 id="meetings-title" tabindex="-1">Encontros esportivos</h2>
