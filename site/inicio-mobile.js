@@ -16,10 +16,10 @@ if (raiz) {
     new MutationObserver(copiar).observe(origem, { childList: true, characterData: true, subtree: true });
   }
 
-  // "Olá, <apelido>!" para quem entrou na conta; "Olá, atleta!" para os outros.
+  // "Olá, <apelido>!" para quem entrou na conta; só "Olá!" para os outros.
   document.addEventListener("pa:conta", (e) => {
     const apelido = e.detail && (e.detail.apelido || e.detail.nickname);
-    $("#m-ola-nome").textContent = apelido || "atleta";
+    $("#m-ola-nome").textContent = apelido ? `, ${apelido}` : "";
   });
 
   // O atalho "Acessíveis" abre o mapa já filtrado pelos programas para PcD.
@@ -138,7 +138,16 @@ async function carregarEncontros() {
 }
 
 // O botão de acessibilidade do cabeçalho abre o mesmo painel do botão flutuante.
-document.querySelector("[data-m-a11y]")?.addEventListener("click", () => document.getElementById("a11y-toggle")?.click());
+{
+  const flutuante = document.querySelector(".a11y-float");
+  const toggle = document.getElementById("a11y-toggle");
+  document.querySelector("[data-m-a11y]")?.addEventListener("click", () => {
+    // Aberto pelo cabeçalho, o painel aparece logo abaixo dele.
+    flutuante?.classList.add("a11y-pelo-topo");
+    toggle?.click();
+  });
+  toggle?.addEventListener("click", (e) => { if (e.isTrusted) flutuante?.classList.remove("a11y-pelo-topo"); });
+}
 
 // Dúvidas no celular: os cartões por assunto mandam a pergunta ao assistente,
 // e a primeira pergunta frequente já vem aberta, como na Central de Ajuda.

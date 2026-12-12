@@ -143,7 +143,8 @@ const a11yToggle = $("#a11y-toggle");
 const a11yPanel = $("#a11y-panel");
 const openA11y = (open) => { a11yPanel.hidden = !open; a11yToggle.setAttribute("aria-expanded", String(open)); };
 a11yToggle.addEventListener("click", () => openA11y(a11yPanel.hidden));
-document.addEventListener("click", (e) => { if (!e.target.closest(".a11y-float")) openA11y(false); });
+// O ícone de acessibilidade do cabeçalho (celular) também abre o painel: não conta como "clicar fora".
+document.addEventListener("click", (e) => { if (!e.target.closest(".a11y-float, [data-m-a11y]")) openA11y(false); });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !a11yPanel.hidden) { openA11y(false); a11yToggle.focus(); }
 });
@@ -442,6 +443,30 @@ function initMap() {
   map.addControl(new ClearControl());
   watchPopupFit();
   iniciarMapaCelular();
+  if (map.attributionControl) {
+    // Créditos sem o prefixo "Leaflet". No celular ficam escondidos atrás de um botão ⓘ
+    // (a licença do OpenStreetMap exige o crédito). O botão fica fora da caixa de
+    // créditos, que o Leaflet reescreve a cada camada nova.
+    map.attributionControl.setPrefix(false);
+    const InfoCreditos = L.Control.extend({
+      options: { position: "bottomright" },
+      onAdd() {
+        const info = L.DomUtil.create("button", "map-creditos-info");
+        info.type = "button";
+        info.textContent = "i";
+        info.setAttribute("aria-label", "Créditos do mapa");
+        info.setAttribute("aria-expanded", "false");
+        L.DomEvent.disableClickPropagation(info);
+        info.addEventListener("click", () => {
+          const caixa = map.attributionControl.getContainer();
+          const aberto = caixa.classList.toggle("map-creditos-aberto");
+          info.setAttribute("aria-expanded", String(aberto));
+        });
+        return info;
+      },
+    });
+    map.addControl(new InfoCreditos());
+  }
   loadSafetyLayer();
   loadBasemap();
 }
@@ -1319,6 +1344,7 @@ function abrirFolha(r) {
   const tags = etiquetasAcessibilidade(r).map((t) => `<span>${esc(t)}</span>`).join("");
   folha.innerHTML = `
     <button type="button" class="m-sheet-alca" data-m-fechar aria-label="Fechar o cartão do local"></button>
+    <button type="button" class="m-sheet-fechar" data-m-fechar aria-label="Fechar o cartão do local">×</button>
     <h3>${esc(r.n)}</h3>
     <p class="m-sheet-tipo">${esc(tipo.label)}</p>
     <p class="m-sheet-end"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>${esc(r.end || r.ra || "")}${esc(distTxt)}</p>

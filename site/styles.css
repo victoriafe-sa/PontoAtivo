@@ -1694,3 +1694,24 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
   /* O "Limpar" do mapa ficava atrás do cartão de busca: no celular, apagar a busca limpa o mapa. */
   #map .map-clear { display: none !important; }
 }
+@media (max-width: 760px) {
+  /* Painel de acessibilidade aberto pelo ícone do cabeçalho: logo abaixo dele. */
+  .a11y-float.a11y-pelo-topo .a11y-panel { position: fixed; top: 4rem; right: .75rem; left: auto; bottom: auto; }
+  /* Botão de fechar no cartão do local. */
+  .m-sheet-fechar { position: absolute; top: .55rem; right: .6rem; display: grid; place-items: center; width: 2.2rem; height: 2.2rem;
+    border: 0; border-radius: 50%; background: #eef1f5; color: var(--navy); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+  .m-sheet h3 { padding-right: 2.6rem; }
+  /* Créditos do mapa num botão ⓘ: o texto aparece só ao tocar. */
+  #map .leaflet-control-attribution { display: flex; align-items: center; gap: .35rem; margin: 0 .4rem 6.2rem 0; padding: 0; background: none; font-size: .68rem; }
+  #map .leaflet-control-attribution:not(.map-creditos-aberto) > :not(.map-creditos-info) { display: none; }
+  #map .leaflet-control-attribution.map-creditos-aberto { padding: .2rem .5rem .2rem .2rem; border-radius: 999px; background: rgba(255,255,255,.92); }
+  .map-creditos-info { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(255,255,255,.92); color: var(--navy); font: 700 .8rem/1 Georgia, serif; font-style: italic; box-shadow: 0 1px 4px rgba(0,0,0,.2); cursor: pointer; }
+}
+@media (min-width: 761px) { .map-creditos-info { display: none; } }
+@media (max-width: 760px) {
+  #map .leaflet-control-attribution:not(.map-creditos-aberto) { display: none; }
+  #map .leaflet-control-attribution.map-creditos-aberto { display: block; margin: 0 .4rem .3rem 0; padding: .2rem .5rem; border-radius: 8px; background: rgba(255,255,255,.92); }
+  #map .leaflet-bottom.leaflet-right { margin-bottom: 6.2rem; }
+  #map .map-creditos-info { margin: 0 .5rem .3rem 0; }
+}
