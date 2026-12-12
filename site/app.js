@@ -441,6 +441,7 @@ function initMap() {
   });
   map.addControl(new ClearControl());
   watchPopupFit();
+  iniciarMapaCelular();
   loadSafetyLayer();
   loadBasemap();
 }
@@ -860,6 +861,7 @@ function makeMarker(r) {
   const m = L.marker([r.lat, r.lon], { icon: icon(r), title, alt: title, keyboard: false,
     zIndexOffset: n ? 2000 : TYPES[r.t].featured ? 1000 : 0 });
   m.bindPopup(() => popupHtml(r), popupOptions());
+  m._paPlace = r; // o cartão do local no celular usa os dados do pino
   markerById.set(r.id, m);
   placeByMarkerId.set(r.id, r);
   return m;
@@ -1256,6 +1258,148 @@ window.PontoAtivoFocus = (id) => {
     document.body.classList.toggle("rolando-para-baixo", !aberto && y > antes && y > 120);
   }, { capture: true, passive: true });
 })();
+
+
+// ---------- Mapa no celular: busca e filtros por cima, botões e cartão do local ----------
+// Só vale abaixo de 760 px. No computador o mapa continua com os balões.
+const celular = () => matchMedia("(max-width: 760px)").matches;
+let localAberto = null;
+
+function avisoMapa(texto) {
+  const el = $("#m-map-aviso");
+  if (!el) return;
+  el.textContent = texto;
+  el.hidden = false;
+  clearTimeout(avisoMapa.t);
+  avisoMapa.t = setTimeout(() => { el.hidden = true; }, 3500);
+}
+
+const CHIP_TIPOS = { pec: ["pec", "ginastica"], quadra: ["quadra"], parque: ["parque"] };
+function aplicarChips() {
+  const ativos = $$("[data-m-chip][aria-pressed='true']").map((b) => b.dataset.mChip);
+  const tipos = ativos.flatMap((c) => CHIP_TIPOS[c] || []);
+  $$("#f-tipos input").forEach((i) => { i.checked = !tipos.length || tipos.includes(i.value); });
+  $("#f-pcd").checked = ativos.includes("pcd");
+  $("#f-luz").checked = ativos.includes("luz");
+  $("#filters").dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function etiquetasAcessibilidade(r) {
+  const out = [];
+  Object.entries(ACC_LABELS).forEach(([k, label]) => {
+    const st = r.acc && r.acc[k];
+    if (st === "ok" || st === "info") out.push(label + (st === "info" ? " (informado)" : ""));
+  });
+  if (r.luz === true) out.push("Iluminação noturna");
+  if (/gratuit/i.test(r.custo || "")) out.push("Gratuito");
+  return out;
+}
+
+function abrirFolha(r) {
+  const folha = $("#m-sheet");
+  if (!folha) return;
+  localAberto = r;
+  const tipo = TYPES[r.t] || { label: r.t };
+  const dist = userPos && r.lat != null ? km(userPos, [r.lat, r.lon]) : null;
+  const distTxt = dist == null ? "" : ` · ${dist < 1 ? Math.round(dist * 1000) + " m" : dist.toFixed(1).replace(".", ",") + " km"}`;
+  const n = meetupCount(r);
+  const tags = etiquetasAcessibilidade(r).map((t) => `<span>${esc(t)}</span>`).join("");
+  folha.innerHTML = `
+    <button type="button" class="m-sheet-alca" data-m-fechar aria-label="Fechar o cartão do local"></button>
+    <h3>${esc(r.n)}</h3>
+    <p class="m-sheet-tipo">${esc(tipo.label)}</p>
+    <p class="m-sheet-end"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>${esc(r.end || r.ra || "")}${esc(distTxt)}</p>
+    ${tags ? `<div class="m-sheet-tags">${tags}</div>` : ""}
+    <p class="m-sheet-fonte">Fonte: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.fonte)}</a>${r.data ? ` · ${esc(r.data)}` : ""}</p>
+    ${r.lat != null ? `<button type="button" class="m-sheet-rota" data-m-rota><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 3L3 10.5l7.5 3L14 21z"/></svg>Traçar rota · Iniciar</button>` : ""}
+    <div class="m-sheet-linha">
+      ${n ? `<a class="m-sheet-encontros" href="#encontros">Ver ${n} ${n === 1 ? "encontro agendado" : "encontros agendados"}</a>`
+        : podeMarcarEncontro(r) ? `<button type="button" class="m-sheet-encontros" data-meeting-place="${esc(r.id)}">Marcar encontro</button>` : ""}
+      <button type="button" class="m-sheet-icone" data-m-ouvir aria-label="Ouvir os detalhes deste local"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+      <button type="button" class="m-sheet-icone" data-m-compartilhar aria-label="Compartilhar este local"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M5 13v6h14v-6"/></svg></button>
+    </div>`;
+  folha.hidden = false;
+  $("#mapa").classList.add("m-folha-aberta");
+}
+
+function fecharFolha() {
+  const folha = $("#m-sheet");
+  if (folha) folha.hidden = true;
+  localAberto = null;
+  $("#mapa")?.classList.remove("m-folha-aberta");
+}
+
+function rotaDoLocal() {
+  if (!localAberto) { avisoMapa("Toque num local do mapa para traçar a rota."); return; }
+  if (rotasDisponiveis) traceRoute(localAberto.id, "a_pe");
+  else window.open(routeUrl(localAberto), "_blank", "noopener");
+}
+
+function ouvirLocal() {
+  if (!("speechSynthesis" in window)) { avisoMapa("Este aparelho não lê textos em voz alta."); return; }
+  if (!localAberto) { avisoMapa("Toque num local do mapa para ouvir os detalhes."); return; }
+  const r = localAberto;
+  const partes = [r.n, (TYPES[r.t] || {}).label, r.end || r.ra];
+  const acc = etiquetasAcessibilidade(r);
+  if (acc.length) partes.push("Informações: " + acc.join(", "));
+  speechSynthesis.cancel();
+  const fala = new SpeechSynthesisUtterance(partes.filter(Boolean).join(". "));
+  fala.lang = "pt-BR";
+  speechSynthesis.speak(fala);
+}
+
+function iniciarMapaCelular() {
+  if (!$("#m-busca") || !map) return;
+  // O pino abre o cartão de baixo, e não o balão, no celular.
+  map.on("popupopen", (e) => {
+    const r = e.popup._source && e.popup._source._paPlace;
+    if (!celular() || !r) return;
+    map.closePopup(e.popup);
+    abrirFolha(r);
+  });
+  map.on("click", () => { if (celular()) fecharFolha(); });
+  $("#m-sheet").addEventListener("click", (e) => {
+    if (e.target.closest("[data-m-fechar]")) fecharFolha();
+    if (e.target.closest("[data-m-rota]")) rotaDoLocal();
+    if (e.target.closest("[data-m-ouvir]")) ouvirLocal();
+    if (e.target.closest("[data-m-compartilhar]") && localAberto) {
+      const dados = { title: localAberto.n, text: `${localAberto.n} no PontoAtivo`, url: location.origin + "/#mapa" };
+      if (navigator.share) navigator.share(dados).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(`${dados.text}: ${dados.url}`).then(() => avisoMapa("Link copiado."));
+    }
+  });
+  // A busca do topo usa a "Pergunte sobre locais" (entende frases e aceita voz).
+  $("#m-busca").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = $("#m-busca-q").value.trim();
+    if (!q) return;
+    $("#ask-q").value = q;
+    $("#ask-form").requestSubmit();
+    avisoMapa("Buscando… os resultados também aparecem abaixo do mapa.");
+  });
+  $("#m-busca-mic").addEventListener("click", () => $("#ask-mic").click());
+  $("#ask-q").addEventListener("input", () => { $("#m-busca-q").value = $("#ask-q").value; });
+  $$("[data-m-chip]").forEach((b) => b.addEventListener("click", () => {
+    b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
+    aplicarChips();
+  }));
+  $("#m-mais-filtros").addEventListener("click", (e) => {
+    const aberto = $("#mapa").classList.toggle("m-filtros-abertos");
+    e.currentTarget.setAttribute("aria-expanded", String(aberto));
+    if (aberto) $("#filters").scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+  $$("[data-m-ctrl]").forEach((b) => b.addEventListener("click", () => {
+    const acao = b.dataset.mCtrl;
+    if (acao === "camadas") {
+      const caixa = $(".safety-layers-minimal");
+      if (caixa) caixa.classList.toggle("leaflet-control-layers-expanded");
+      else avisoMapa("As camadas de segurança ainda estão carregando.");
+    }
+    if (acao === "ouvir") ouvirLocal();
+    if (acao === "rota") rotaDoLocal();
+    if (acao === "local") $("#btn-near").click();
+  }));
+}
 
 export { $, $$, TYPES, ORDER, esc, fmt, LOCAIS, RAS, routeLinks, podeMarcarEncontro,
   sortList, update, syncClearSearch, focusPlace, definirReferenciaDaConsulta, mostrarReferenciaDaConsulta, ACC_KEYS_EXT };

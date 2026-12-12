@@ -1465,3 +1465,90 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
   .m-verificar-txt { display: none; }
   .m-verificar svg { width: 1.1rem; height: 1.1rem; }
 }
+
+/* ---------- Mapa no celular ----------
+   O mapa ocupa a tela abaixo do cabeçalho, com a busca e os filtros por cima,
+   os botões à direita e o cartão do local embaixo. Filtros, pergunta e lista
+   continuam abaixo do mapa, rolando a página. */
+.m-map-top, .m-map-ctrl, .m-sheet, .m-map-aviso { display: none; }
+@media (max-width: 760px) {
+  #mapa.section { padding-top: 0; }
+  #mapa > .container { padding-left: 0; padding-right: 0; }
+  #mapa > .container > *:not(.map-layout) { margin-left: 1rem; margin-right: 1rem; }
+  #mapa > .container > .eyebrow, #mapa-title, #mapa-sub { display: none; }
+  #mapa:not(.m-filtros-abertos) #filters { display: none; }
+  #mapa #filters { margin-top: 1rem; }
+  .map-layout { display: block; }
+  .map-col { position: relative; }
+  #map, body[data-tela-atual="mapa"] #map { height: calc(100vh - 58px); height: calc(100dvh - 58px); border-radius: 0; border: 0; box-shadow: none; }
+  .map-meet { margin: 1rem; }
+  /* Cartão de busca e filtros. */
+  .m-map-top { display: block; position: absolute; z-index: 600; top: .75rem; left: .75rem; right: .75rem; padding: .7rem;
+    border-radius: 22px; background: rgba(255,255,255,.95); box-shadow: 0 8px 24px rgba(15, 26, 54, .18); backdrop-filter: blur(8px); }
+  .m-busca { display: flex; align-items: center; gap: .5rem; padding: 0 .4rem 0 .8rem; min-height: 46px; border-radius: 14px;
+    border: 1px solid var(--line); background: #fff; }
+  .m-busca > svg { width: 1.2rem; height: 1.2rem; flex: none; fill: none; stroke: #6b7690; stroke-width: 2; stroke-linecap: round; }
+  .m-busca input { flex: 1; min-width: 0; border: 0; outline: 0; font: inherit; font-size: .95rem; background: none; color: var(--navy); }
+  .m-busca-mic { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%; background: none; color: var(--navy); cursor: pointer; }
+  .m-busca-mic svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .m-map-chips { display: flex; gap: .5rem; margin-top: .6rem; overflow-x: auto; scrollbar-width: none; padding-bottom: .1rem; }
+  .m-map-chips button { flex: none; display: flex; flex-direction: column; align-items: center; gap: .2rem; min-width: 5.2rem; padding: .5rem .7rem;
+    border-radius: 14px; border: 1px solid var(--line); background: #fff; color: var(--navy); font: inherit; font-size: .74rem; font-weight: 600;
+    box-shadow: 0 2px 6px rgba(15, 26, 54, .06); cursor: pointer; }
+  .m-map-chips svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: var(--green-d); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .m-map-chips button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+  .m-map-chips button[aria-pressed="true"] svg { stroke: #fff; }
+  .m-map-chips .m-mais[aria-expanded="true"] { border-color: var(--navy); }
+  /* Botões redondos à direita. */
+  .m-map-ctrl { display: grid; gap: .55rem; position: absolute; z-index: 600; right: .75rem; top: 11.5rem; }
+  .m-map-ctrl button { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border: 0; border-radius: 14px; background: #fff;
+    color: var(--navy); box-shadow: 0 4px 14px rgba(15, 26, 54, .18); cursor: pointer; }
+  .m-map-ctrl svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  /* No celular os botões + e − do zoom saem (aproxima com dois dedos) e a caixa de camadas abre pelo botão. */
+  #map .leaflet-control-zoom { display: none; }
+  #map .safety-layers-minimal:not(.leaflet-control-layers-expanded) { display: none; }
+  #map .safety-layers-minimal.leaflet-control-layers-expanded { margin-bottom: 7rem; }
+  /* Cartão do local. */
+  .m-sheet:not([hidden]) { display: block; position: absolute; z-index: 650; left: .75rem; right: .75rem; bottom: 5.6rem; max-height: 62%; overflow-y: auto;
+    padding: .5rem 1.1rem 1rem; border-radius: 22px; background: rgba(255,255,255,.97); box-shadow: 0 -6px 28px rgba(15, 26, 54, .22); color: var(--navy); }
+  .m-sheet-alca { display: block; width: 3rem; height: .35rem; margin: .1rem auto .6rem; padding: 0; border: 0; border-radius: 999px; background: #cfd5df; cursor: pointer; }
+  .m-sheet h3 { margin: 0; font-size: 1.25rem; line-height: 1.25; }
+  .m-sheet-tipo { margin: .15rem 0 .35rem; color: var(--green-d); font-weight: 700; font-size: .85rem; }
+  .m-sheet-end { display: flex; gap: .35rem; align-items: flex-start; margin: 0 0 .6rem; color: #56637a; font-size: .88rem; }
+  .m-sheet-end svg { width: 1rem; height: 1rem; flex: none; margin-top: .15rem; fill: none; stroke: currentColor; stroke-width: 2; }
+  .m-sheet-tags { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+  .m-sheet-tags span { padding: .3rem .65rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: .8rem; font-weight: 600; }
+  .m-sheet-fonte { margin: 0 0 .8rem; font-size: .76rem; color: #6b7690; }
+  .m-sheet-rota { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 48px; border: 0; border-radius: 14px;
+    background: var(--green); color: #fff; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
+  .m-sheet-rota svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+  .m-sheet-linha { display: flex; gap: .5rem; margin-top: .55rem; }
+  .m-sheet-encontros { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 48px; border: 0; border-radius: 14px;
+    background: var(--navy); color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .m-sheet-icone { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border: 1px solid var(--line); border-radius: 14px;
+    background: #fff; color: var(--navy); cursor: pointer; }
+  .m-sheet-icone svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .m-map-aviso:not([hidden]) { display: block; position: absolute; z-index: 700; left: 50%; bottom: 6rem; transform: translateX(-50%); width: max-content; max-width: 85%;
+    padding: .6rem .9rem; border-radius: 12px; background: var(--navy); color: #fff; font-size: .88rem; text-align: center; }
+  #mapa.m-folha-aberta .m-map-aviso { bottom: auto; top: 12rem; }
+}
+@media (max-width: 760px) {
+  /* O mapa vai de uma borda à outra da tela. */
+  #mapa > .container { width: 100%; max-width: none; padding-inline: 0; margin-inline: 0; }
+}
+@media (max-width: 760px) {
+  /* Cartão do local mais baixo, para não cobrir os botões da direita. */
+  .m-map-ctrl { top: 10rem; gap: .5rem; }
+  .m-map-ctrl button { width: 2.75rem; height: 2.75rem; }
+  .m-sheet:not([hidden]) { max-height: 46%; padding-bottom: .85rem; }
+  .m-sheet h3 { font-size: 1.12rem; }
+  .m-sheet-tipo { margin: .1rem 0 .25rem; }
+  .m-sheet-end, .m-sheet-tags { margin-bottom: .45rem; }
+  .m-sheet-fonte { margin-bottom: .6rem; }
+  .m-sheet-rota, .m-sheet-encontros { min-height: 44px; }
+  .m-sheet-icone { width: 44px; height: 44px; }
+}
+@media (max-width: 760px) {
+  /* Com o cartão aberto, ouvir e rota ficam no próprio cartão; os botões da direita saem. */
+  #mapa.m-folha-aberta .m-map-ctrl { display: none; }
+}
