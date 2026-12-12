@@ -1669,3 +1669,28 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
   .m-duv-temas b { font-size: .98rem; overflow-wrap: normal; hyphens: manual; }
   .m-duv-temas span { margin-top: 0; }
 }
+
+/* ---------- Ajustes do celular ---------- */
+@media (max-width: 760px) {
+  /* Bolinha verde da aba atual dentro da barra, centralizada embaixo do nome. */
+  .m-tabbar a { padding-bottom: .65rem; }
+  .m-tabbar a[aria-current="page"]::after { bottom: 0; left: 50%; transform: translateX(-50%); width: .38rem; height: .38rem; }
+  /* Ícone de cadeirante preenchido (símbolo internacional de acesso). */
+  svg.ico-cheio { fill: currentColor !important; stroke: none !important; }
+  .m-map-chips svg.ico-cheio { fill: var(--green-d) !important; }
+  .m-map-chips button[aria-pressed="true"] svg.ico-cheio { fill: #fff !important; }
+  .m-duv-temas svg.ico-cheio { fill: #19b36b !important; }
+  /* Título do início sempre em três linhas: a palavra que gira não empurra a tela. */
+  .m-hero-card h1 { font-size: clamp(1.7rem, 8.2vw, 2.4rem); }
+  .m-h1-linha { display: block; }
+  .m-rot { display: table; margin: .08em 0; white-space: nowrap; max-width: 100%; }
+  .m-chips a, .m-sec-head h2, .m-sec-head a { white-space: nowrap; }
+  .m-sec-head { gap: .5rem; }
+  .m-sec-head h2 { font-size: clamp(1rem, 4.6vw, 1.2rem); }
+}
+@media (max-width: 760px) {
+  .m-sec-head h2 { white-space: normal; min-width: 0; }
+  .m-sec-head a { flex: none; }
+  /* O "Limpar" do mapa ficava atrás do cartão de busca: no celular, apagar a busca limpa o mapa. */
+  #map .map-clear { display: none !important; }
+}

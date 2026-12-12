@@ -1274,13 +1274,26 @@ function avisoMapa(texto) {
   avisoMapa.t = setTimeout(() => { el.hidden = true; }, 3500);
 }
 
+// Palavras simples da busca do celular que viram filtro de tipo, sem o assistente.
+const BUSCA_TIPOS = [
+  [/^parques?$/, ["parque"]], [/^(pecs?|ponto de encontro( comunitario)?)$/, ["pec"]],
+  [/^(quadras?|quadras? poliesportivas?)$/, ["quadra", "areia", "tenis"]], [/^(campos?|campos? de futebol|futebol)$/, ["campo"]],
+  [/^(pracas?)$/, ["praca"]], [/^(skate|pistas? de skate)$/, ["skate"]], [/^(piscinas?|natacao)$/, ["piscina"]],
+  [/^(parquinhos?|playground|parque infantil)$/, ["parquinho"]], [/^(cops?|centros? olimpicos?)$/, ["cop"]],
+  [/^(academias? ao ar livre|ginastica|aparelhos( de ginastica)?)$/, ["ginastica", "pec"]],
+];
+function tiposDaBusca(texto) {
+  const q = texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+  const achado = BUSCA_TIPOS.find(([re]) => re.test(q));
+  return achado ? achado[1] : null;
+}
+
 const CHIP_TIPOS = { pec: ["pec", "ginastica"], quadra: ["quadra"], parque: ["parque"] };
 function aplicarChips() {
   const ativos = $$("[data-m-chip][aria-pressed='true']").map((b) => b.dataset.mChip);
   const tipos = ativos.flatMap((c) => CHIP_TIPOS[c] || []);
   $$("#f-tipos input").forEach((i) => { i.checked = !tipos.length || tipos.includes(i.value); });
   $("#f-pcd").checked = ativos.includes("pcd");
-  $("#f-luz").checked = ativos.includes("luz");
   $("#filters").dispatchEvent(new Event("input", { bubbles: true }));
 }
 
@@ -1373,11 +1386,26 @@ function iniciarMapaCelular() {
     e.preventDefault();
     const q = $("#m-busca-q").value.trim();
     if (!q) return;
+    // Uma ou duas palavras com um tipo de espaço ("parques", "quadras", "PEC") filtram
+    // o mapa na hora, sem esperar o assistente.
+    const tipos = tiposDaBusca(q);
+    if (tipos) {
+      $$("[data-m-chip][aria-pressed='true']").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      $$("#f-tipos input").forEach((i) => { i.checked = tipos.includes(i.value); });
+      $("#f-pcd").checked = false;
+      $("#filters").dispatchEvent(new Event("input", { bubbles: true }));
+      avisoMapa(`Mostrando: ${tipos.map((t) => (TYPES[t] || { label: t }).label).join(", ")}.`);
+      return;
+    }
     $("#ask-q").value = q;
     $("#ask-form").requestSubmit();
     avisoMapa("Buscando… os resultados também aparecem abaixo do mapa.");
   });
   $("#m-busca-mic").addEventListener("click", () => $("#ask-mic").click());
+  // Apagar a busca (o "x" do campo ou deixar vazio) volta o mapa ao normal.
+  $("#m-busca-q").addEventListener("input", () => {
+    if (!$("#m-busca-q").value.trim()) $("#filters [data-clear-search]")?.click();
+  });
   $("#ask-q").addEventListener("input", () => { $("#m-busca-q").value = $("#ask-q").value; });
   $$("[data-m-chip]").forEach((b) => b.addEventListener("click", () => {
     b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
