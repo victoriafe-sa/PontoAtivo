@@ -1312,21 +1312,22 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
    Quatro atalhos dizem para que serve cada parte. Os números do mapa ficam em
    "Como funciona". No celular, o desenho dos telefones sai para a explicação
    aparecer na primeira tela. */
-.hero-oque { list-style: none; padding: 0; margin: 1.3rem 0 0; display: grid; gap: .6rem; max-width: 34rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Só no celular: no computador o início já mostra o mapa e os encontros ao lado. */
+.hero-oque { display: none; }
+@media (max-width: 760px) {
+  .hero-oque { list-style: none; padding: 0; margin: 1.2rem 0 0; display: grid; gap: .55rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-oque a { display: flex; align-items: center; gap: .5rem; min-height: 48px; height: 100%;
+    padding: .55rem .85rem .55rem .55rem; border-radius: 999px; background: var(--green-d); color: #fff;
+    text-decoration: none; border: 1px solid rgba(255,255,255,.28); box-shadow: 0 3px 10px rgba(5, 40, 20, .18); }
+  .hero-oque a:active { background: #0b5a22; }
+  .hero-oque a:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  .hero-oque b { font-size: clamp(.86rem, 3.6vw, .95rem); font-weight: 700; line-height: 1.2; }
+  .oque-icone { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+    background: rgba(255,255,255,.16); color: #fff; }
+  .oque-icone svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+}
 @media (max-width: 340px) { .hero-oque { grid-template-columns: 1fr; } }
-.hero-oque a { display: grid; grid-template-columns: auto 1fr; column-gap: .6rem; row-gap: .1rem; align-items: center;
-  height: 100%; padding: clamp(.7rem, 2.5vw, .95rem) clamp(.75rem, 2.5vw, 1rem); border-radius: 16px;
-  background: rgba(255,255,255,.94); color: var(--navy); text-decoration: none;
-  box-shadow: 0 4px 14px rgba(10, 40, 30, .12); transition: background .15s ease, box-shadow .15s ease; }
-.hero-oque a:hover, .hero-oque a:focus-visible { background: #fff; box-shadow: 0 8px 20px rgba(10, 40, 30, .2); }
-.hero-oque a:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-.hero-oque b { font-size: clamp(.92rem, 2.6vw, 1rem); line-height: 1.25; }
-.hero-oque .oque-txt { grid-column: 1 / -1; font-size: clamp(.78rem, 2.2vw, .84rem); line-height: 1.35; color: #56637a; }
-/* Ícones no mesmo tom, discretos: só o traço, na cor do texto. */
-.oque-icone { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 10px;
-  background: #eef3f0; color: var(--green-d); }
-.oque-icone svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cf-numeros { max-width: 46rem; margin: -.4rem 0 1.6rem; color: #dbe2ef; }
 .cf-numeros strong { color: #fff; }
 @media (max-width: 760px) {
