@@ -1745,3 +1745,13 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
   #faq .duv-lupa { margin-right: .25rem; }
   #faq #duv-form .ask-mic { width: 2.3rem; height: 2.3rem; }
 }
+@media (max-width: 760px) {
+  /* "Limpar" vira um × pequeno logo depois do texto, longe da seta de enviar. */
+  #faq #duv-form .duv-lupa, #faq #duv-q { order: 0; }
+  #faq #duv-form #duv-clear { order: 1; }
+  #faq #duv-form .ask-mic, #faq #duv-form #duv-submit { order: 2; }
+  #faq #duv-form #duv-clear { position: relative; width: 1.6rem; height: 1.6rem; min-height: 0; padding: 0; margin: 0 .15rem; border: 0; border-radius: 50%;
+    background: #e8edf3; color: #56637a; font-size: 0; box-shadow: none; }
+  #faq #duv-form #duv-clear::before { content: "×"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.15rem; line-height: 1; }
+  #faq #duv-form #duv-clear:hover, #faq #duv-form #duv-clear:focus-visible { background: #d9e1ea; color: var(--navy); }
+}
