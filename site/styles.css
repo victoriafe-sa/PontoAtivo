@@ -1719,3 +1719,29 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
 .meeting-dialog button.auth-esqueci { justify-self: start; display: inline-block; margin: -.4rem 0 .4rem; padding: .3rem 0; border: 0; background: none;
   color: #0d7a3e; font-size: .92rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .meeting-dialog button.auth-esqueci[hidden] { display: none; }
+/* Barra de dúvidas: lupa e seta só no celular; no computador fica como antes. */
+.duv-lupa, .duv-submit-ico { display: none; }
+@media (max-width: 760px) {
+  #faq #duv-form { gap: .2rem; min-height: 3.5rem; padding: .3rem .3rem .3rem .85rem; border: 1px solid #e1e7ef; border-radius: 999px;
+    background: #fff; box-shadow: 0 8px 24px rgba(15, 26, 54, .09); transition: border-color .15s, box-shadow .15s; }
+  #faq #duv-form:focus-within { border-color: #19b36b; box-shadow: 0 0 0 3px rgba(25, 179, 107, .18), 0 8px 24px rgba(15, 26, 54, .09); }
+  #faq .duv-lupa { display: block; flex: none; width: 1.25rem; height: 1.25rem; margin-right: .35rem; fill: none; stroke: #8a95a8; stroke-width: 2.2; stroke-linecap: round; }
+  #faq #duv-q { font-size: 1rem; color: var(--navy); }
+  #faq #duv-q::placeholder { color: #8a95a8; }
+  /* Imagem e microfone: ícones discretos, sem borda. */
+  #faq #duv-form .ask-mic { flex: none; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #56637a; }
+  #faq #duv-form .ask-mic svg { width: 1.3rem; height: 1.3rem; }
+  #faq #duv-form .ask-mic:hover, #faq #duv-form .ask-mic:focus-visible { background: #eef3f7; color: var(--navy); }
+  #faq #duv-form .ask-mic.on { background: #d93025; color: #fff; }
+  /* Enviar: botão verde redondo com seta. */
+  #faq #duv-form #duv-submit { flex: none; display: grid; place-items: center; width: 2.75rem; min-height: 0; height: 2.75rem; padding: 0; border: 0; border-radius: 50%;
+    background: linear-gradient(135deg, #19b36b, #0d8a4f); color: #fff; box-shadow: 0 4px 12px rgba(13, 138, 79, .3); }
+  #faq #duv-submit .duv-submit-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #faq #duv-submit .duv-submit-ico { display: block; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #faq #duv-form #duv-clear { flex: none; padding: .4rem .7rem; border-radius: 999px; font-size: .85rem; }
+}
+@media (max-width: 760px) {
+  #faq #duv-form { padding-left: .75rem; }
+  #faq .duv-lupa { margin-right: .25rem; }
+  #faq #duv-form .ask-mic { width: 2.3rem; height: 2.3rem; }
+}

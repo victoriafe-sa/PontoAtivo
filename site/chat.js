@@ -341,7 +341,8 @@ function setDuvImage(file) {
   $("#duv-preview-meta").textContent = `${IMAGE_TYPES[file.type]} · ${fmtBytes(file.size)}`;
   $("#duv-preview").hidden = false;
   $("#duv-q").placeholder = "Ex.: quais atividades acontecem pela manhã e onde?";
-  $("#duv-submit").textContent = "Perguntar";
+  $("#duv-submit .duv-submit-txt").textContent = "Perguntar";
+  $("#duv-submit").setAttribute("aria-label", "Perguntar");
   status.textContent = "Imagem anexada. Agora escreva sua pergunta sobre o cartaz.";
   syncDuvClear();
 }
@@ -353,7 +354,8 @@ function clearDuvImage() {
   $("#duv-preview").hidden = true;
   $("#duv-preview-img").removeAttribute("src");
   $("#duv-q").placeholder = DUV_PLACEHOLDER;
-  $("#duv-submit").textContent = "Pesquisar";
+  $("#duv-submit .duv-submit-txt").textContent = "Pesquisar";
+  $("#duv-submit").setAttribute("aria-label", "Pesquisar");
   syncDuvClear();
 }
 
@@ -868,23 +870,23 @@ $("#ask-answer").addEventListener("click", (e) => {
 });
 
 // Ditado por voz (Web Speech API). Sem suporte: orienta a digitar.
-(function setupMic() {
-  const btn = $("#ask-mic"), input = $("#ask-q"), status = $("#ask-status");
+// Usado na busca do mapa e na barra de dúvidas; ao terminar de falar, envia a pergunta.
+function setupMic(btn, input, status, ask, palavra = "pergunta") {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    btn.addEventListener("click", () => { status.textContent = "Seu navegador não tem ditado por voz. Use Chrome, Edge ou Safari, ou digite a pergunta."; });
+    btn.addEventListener("click", () => { status.textContent = `Seu navegador não tem ditado por voz. Use Chrome, Edge ou Safari, ou digite a ${palavra}.`; });
     return;
   }
   const rec = new SR();
   rec.lang = "pt-BR"; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
   let listening = false, finalText = "";
-  const setOn = (on) => { listening = on; btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on); btn.setAttribute("aria-label", on ? "Parar de gravar" : "Falar a pergunta (gravar áudio)"); };
+  const setOn = (on) => { listening = on; btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on); btn.setAttribute("aria-label", on ? "Parar de gravar" : `Falar a ${palavra} (gravar áudio)`); };
   btn.addEventListener("click", () => {
     if (listening) { rec.stop(); return; }
     finalText = ""; input.value = "";
     try { rec.start(); } catch { /* já iniciado */ }
   });
-  rec.onstart = () => { setOn(true); status.textContent = "Ouvindo… fale sua pergunta. Toque no microfone de novo para parar."; };
+  rec.onstart = () => { setOn(true); status.textContent = `Ouvindo… fale sua ${palavra}. Toque no microfone de novo para parar.`; };
   rec.onresult = (ev) => {
     let interim = "";
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
@@ -897,12 +899,14 @@ $("#ask-answer").addEventListener("click", (e) => {
     setOn(false);
     status.textContent = ev.error === "not-allowed" || ev.error === "service-not-allowed"
       ? "Permissão do microfone negada. Libere o microfone no navegador ou digite a pergunta."
-      : ev.error === "no-speech" ? "Não ouvi nada. Tente de novo, mais perto do microfone." : "Não consegui usar o ditado agora. Digite a pergunta.";
+      : ev.error === "no-speech" ? "Não ouvi nada. Tente de novo, mais perto do microfone." : `Não consegui usar o ditado agora. Digite a ${palavra}.`;
   };
   rec.onend = () => {
     const was = listening; setOn(false);
     if (was && input.value.trim()) { status.textContent = `Você disse: “${input.value.trim()}”`; ask(input.value); }
     else if (was && !status.textContent.startsWith("Não")) status.textContent = "";
   };
-})();
+}
+setupMic($("#ask-mic"), $("#ask-q"), $("#ask-status"), (texto) => ask(texto));
+setupMic($("#duv-mic"), $("#duv-q"), $("#duv-status"), () => $("#duv-form").requestSubmit(), "dúvida");
 
