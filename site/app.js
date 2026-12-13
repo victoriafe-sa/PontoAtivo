@@ -486,6 +486,7 @@ function loadSafetyLayer() {
     });
     // Caixa minimalista no canto inferior esquerdo (recolhida por padrão para não cobrir o mapa nem balões).
     const controls = L.control.layers(null, {"Indicador anual por RA · SSP-DF 2025": layer}, {position: "bottomleft", collapsed: true}).addTo(map);
+    map.on("overlayadd overlayremove", fecharListaDeCamadasDepois);
     const controlsContainer = controls.getContainer();
     if (controlsContainer) {
       controlsContainer.classList.add("safety-layers-minimal");
@@ -504,6 +505,7 @@ function loadSafetyLayer() {
       const el = L.DomUtil.create("div", "safety-legend");
       el.textContent = "SSP-DF 2025 · Laranja: ≥1,5× média DF · Azul: abaixo do limiar · Cinza: sem dado. Dado anual, sem recorte por gênero.";
       L.DomEvent.disableClickPropagation(el);
+      legendaPassageira(el);
       return el;
     };
     map.on("overlayadd", event => { if (event.layer === layer) legend.addTo(map); });
@@ -514,6 +516,30 @@ function loadSafetyLayer() {
     notice.onAdd = () => { const el = L.DomUtil.create("div", "safety-legend"); el.textContent = "Indicador por RA indisponível."; return el; };
     notice.addTo(map);
   }
+}
+
+// No celular as legendas cobriam o mapa: aparecem ao ligar a camada, ficam alguns
+// segundos para explicar as cores e somem (tocar nelas fecha na hora). Ligar a
+// camada de novo mostra outra vez.
+const NO_CELULAR = matchMedia("(max-width: 760px)");
+function legendaPassageira(el) {
+  if (!NO_CELULAR.matches) return;
+  const sumir = () => {
+    el.classList.add("safety-legend-saindo");
+    setTimeout(() => { el.hidden = true; }, 400);
+  };
+  const espera = setTimeout(sumir, 6000);
+  el.addEventListener("click", () => { clearTimeout(espera); sumir(); });
+}
+
+// A lista de camadas também fecha sozinha no celular, 3 s depois da última escolha.
+let fecharCamadas = null;
+function fecharListaDeCamadasDepois() {
+  if (!NO_CELULAR.matches) return;
+  clearTimeout(fecharCamadas);
+  fecharCamadas = setTimeout(() => {
+    document.querySelector(".safety-layers-minimal")?.classList.remove("leaflet-control-layers-expanded");
+  }, 3000);
 }
 
 function addReportedIncidentsLayer(boundaries, controls, indicador) {
@@ -547,6 +573,7 @@ function addReportedIncidentsLayer(boundaries, controls, indicador) {
     const el = L.DomUtil.create("div", "safety-legend");
     el.textContent = `${indicador.titulo} · SSP-DF ${data.ano} · ${indicador.tom} claro: menos de ${fmt(baixo)} registros · Médio: ${fmt(baixo)}–${fmt(alto - 1)} · Escuro: ${fmt(alto)} ou mais · Cinza: sem dado separado. As contagens não medem risco em espaços esportivos.`;
     L.DomEvent.disableClickPropagation(el);
+    legendaPassageira(el);
     return el;
   };
   map.on("overlayadd", event => { if (event.layer === layer) legend.addTo(map); });

@@ -1755,3 +1755,8 @@ body.no-motion .caminhada .braco-b { transform: rotate(28deg); }
   #faq #duv-form #duv-clear::before { content: "×"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.15rem; line-height: 1; }
   #faq #duv-form #duv-clear:hover, #faq #duv-form #duv-clear:focus-visible { background: #d9e1ea; color: var(--navy); }
 }
+/* Legenda das camadas some com um fade no celular. */
+.safety-legend { transition: opacity .4s ease; }
+.safety-legend.safety-legend-saindo { opacity: 0; }
+.safety-legend[hidden] { display: none; }
+@media (max-width: 760px) { .safety-legend { cursor: pointer; } }
