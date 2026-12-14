@@ -189,3 +189,44 @@ def test_bonus_da_regiao_acompanha_a_escala_do_modelo() -> None:
     e5 = Retriever(QueryEmbedder(), RegionStore(), distance_scale=0.12 / 0.45).search(pergunta, top_k=2)
     assert minilm[0].chunk_id == "target"
     assert e5[0].chunk_id == "generic"
+
+
+def _trecho(chunk_id, source_id, text):
+    from pontoativo_rag.recuperacao import RetrievedChunk
+
+    return RetrievedChunk(
+        chunk_id=chunk_id, source_id=source_id, title="", institution="",
+        location="", text=text, distance=0.1, matched_segments=1,
+    )
+
+
+def test_diversidade_limita_trechos_do_mesmo_documento():
+    from pontoativo_rag.recuperacao import _diversify
+
+    ranking = [
+        _trecho("a1", "DOC-A", "centros olimpicos regioes brazlandia gama"),
+        _trecho("a2", "DOC-A", "matricula idade documentos exigidos"),
+        _trecho("a3", "DOC-A", "modalidades oferecidas natacao judo"),
+        _trecho("b1", "DOC-B", "edital vagas inscricao calendario"),
+    ]
+    escolhidos = [c.chunk_id for c in _diversify(ranking, 3)]
+    assert escolhidos == ["a1", "a2", "b1"]
+
+
+def test_diversidade_pula_secao_repetida_em_outro_documento():
+    from pontoativo_rag.recuperacao import _diversify
+
+    secao = "coordenacao pessoas deficiencia atendimento esporte adaptado professores"
+    ranking = [
+        _trecho("x", "DOC-004", secao),
+        _trecho("y", "DOC-005", secao),
+        _trecho("z", "DOC-022", "escola paralimpica esportes inscricao criancas"),
+    ]
+    assert [c.chunk_id for c in _diversify(ranking, 2)] == ["x", "z"]
+
+
+def test_diversidade_completa_com_pulados_quando_faltam_candidatos():
+    from pontoativo_rag.recuperacao import _diversify
+
+    ranking = [_trecho(f"a{i}", "DOC-A", f"texto distinto numero {i} item{i}") for i in range(4)]
+    assert [c.chunk_id for c in _diversify(ranking, 4)] == ["a0", "a1", "a2", "a3"]

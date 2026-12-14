@@ -28,6 +28,12 @@ SECTION_MATCH_BONUS = 0.10
 # 0,06 e 0,21), então os bônus são multiplicados por ``distance_scale``
 # (limiar do modelo ÷ 0,45). Com o MiniLM, a escala é 1 e nada muda.
 REFERENCE_MAX_DISTANCE = 0.45
+# Diversidade do top-k: um mesmo documento ocupava 3 das 4 vagas (Q01) e duas
+# diretrizes de COPs diferentes repetiam a mesma seção (Q11), tirando do topo
+# fontes do gabarito. As vagas vão primeiro a trechos de documentos ainda pouco
+# representados; os excedentes só voltam se faltarem candidatos.
+MAX_CHUNKS_PER_SOURCE = 2
+NEAR_DUPLICATE_JACCARD = 0.8
 _TOKEN = re.compile(r"[a-z0-9]{3,}", re.IGNORECASE)
 _STOPWORDS = frozenset(
     "a ao aos as com da das de do dos e em entre para por que qual quais "
@@ -207,6 +213,40 @@ def _tokens(value: str) -> set[str]:
     }
 
 
+def _diversify(chunks: list[RetrievedChunk], k: int) -> list[RetrievedChunk]:
+    """Escolhe ``k`` trechos na ordem do ranking, limitando repetições.
+
+    Pula trechos quase idênticos a um já escolhido e mais de
+    ``MAX_CHUNKS_PER_SOURCE`` trechos do mesmo documento. Se sobrarem vagas, os
+    pulados voltam na ordem original, então nunca se devolve menos que antes.
+    """
+    chosen: list[RetrievedChunk] = []
+    skipped: list[RetrievedChunk] = []
+    per_source: dict[str, int] = {}
+    chosen_terms: list[set[str]] = []
+    for chunk in chunks:
+        if len(chosen) >= k:
+            break
+        terms = _tokens(chunk.text)
+        duplicate = any(
+            terms and other and len(terms & other) / len(terms | other) >= NEAR_DUPLICATE_JACCARD
+            for other in chosen_terms
+        )
+        if duplicate or per_source.get(chunk.source_id, 0) >= MAX_CHUNKS_PER_SOURCE:
+            skipped.append(chunk)
+            continue
+        chosen.append(chunk)
+        chosen_terms.append(terms)
+        per_source[chunk.source_id] = per_source.get(chunk.source_id, 0) + 1
+    for chunk in skipped:
+        if len(chosen) >= k:
+            break
+        chosen.append(chunk)
+    # Mantém a ordem do ranking para o gerador e para as referências [F1], [F2]…
+    order = {id(chunk): index for index, chunk in enumerate(chunks)}
+    return sorted(chosen, key=lambda chunk: order[id(chunk)])
+
+
 def _lexical_overlap(chunk: RetrievedChunk, query_terms: set[str]) -> float:
     searchable = _tokens(
         " ".join(
@@ -320,4 +360,4 @@ class Retriever:
             chunks = _aggregate(list(combinados.values()),
                                 missing_filter_keys=set(clean_filters) or None,
                                 query_terms=_tokens(question), scale=self.distance_scale)
-        return chunks[:k]
+        return _diversify(chunks, k)
