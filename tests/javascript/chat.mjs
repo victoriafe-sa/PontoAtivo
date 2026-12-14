@@ -9,8 +9,9 @@ const chat = read('site/chat.js');
 const html = read('site/index.html');
 const start = read('site/iniciar.mjs');
 new vm.Script(read('site/amigos.js'), { filename: 'amigos.js' });
-assert(html.includes('type="module" src="iniciar.mjs"'));
-assert(html.indexOf('src="amigos.js') < html.indexOf('src="iniciar.mjs"'));
+// O ?v= renova o cache do navegador a cada versão publicada.
+assert(/type="module" src="iniciar\.mjs(\?v=[^"]*)?"/.test(html));
+assert(html.indexOf('src="amigos.js') < html.indexOf('src="iniciar.mjs'));
 assert(start.indexOf('./app.js') < start.indexOf('./chat.js'));
 assert(start.indexOf('./contribuicoes.js') < start.indexOf('./encontros.js'));
 // Exercita o parser extraído com o catálogo real, sem DOM ou rede.
